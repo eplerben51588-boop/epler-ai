@@ -2,20 +2,66 @@ package ai.epler.mobile
 
 import android.app.Activity
 import android.os.Bundle
-import android.webkit.SafeBrowsingResponse
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import android.content.Intent
 import android.net.Uri
-import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var pendingFileChooser: android.webkit.ValueCallback<Array<Uri>>? = null
     private val trustedHost = Uri.parse(BuildConfig.EPLER_AI_URL).host
+    private val appPackages = mapOf(
+        "gmail" to "com.google.android.gm",
+        "facebook" to "com.facebook.katana",
+        "instagram" to "com.instagram.android",
+        "threads" to "com.instagram.barcelona",
+        "tiktok" to "com.zhiliaoapp.musically",
+        "whatsapp" to "com.whatsapp",
+        "telegram" to "org.telegram.messenger"
+    )
+
+    private fun isTrustedPage(): Boolean {
+        val uri = Uri.parse(webView.url ?: return false)
+        return uri.scheme == "https" && uri.host == trustedHost
+    }
+
+    inner class EplerBridge {
+        @JavascriptInterface
+        fun openApp(appId: String): Boolean {
+            if (!isTrustedPage()) return false
+            val packageName = appPackages[appId.lowercase()] ?: return false
+            val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+            return try {
+                startActivity(launch)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun shareText(text: String): Boolean {
+            if (!isTrustedPage() || text.length > 10000) return false
+            return try {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                startActivity(Intent.createChooser(intent, "Share with"))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    private val filePicker = 4107
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,11 +78,9 @@ class MainActivity : Activity() {
             settings.setSupportMultipleWindows(false)
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.safeBrowsingEnabled = true
+            addJavascriptInterface(EplerBridge(), "EplerNative")
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
                     if (uri.scheme == "https" && uri.host == trustedHost) return false
                     if (uri.scheme == "https" || uri.scheme == "mailto" || uri.scheme == "tel") {
@@ -44,18 +88,49 @@ class MainActivity : Activity() {
                     }
                     return true
                 }
-
-                override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                    super.onPageStarted(view, url, favicon)
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView,
+                    filePathCallback: android.webkit.ValueCallback<Array<Uri>>,
+                    fileChooserParams: FileChooserParams
+                ): Boolean {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = filePathCallback
+                    return try {
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                        }
+                        startActivityForResult(intent, filePicker)
+                        true
+                    } catch (_: Exception) {
+                        pendingFileChooser = null
+                        false
+                    }
                 }
             }
-            webChromeClient = WebChromeClient()
         }
         setContentView(webView)
-        if (savedInstanceState == null) {
-            webView.loadUrl(BuildConfig.EPLER_AI_URL)
-        } else {
-            webView.restoreState(savedInstanceState)
+        if (savedInstanceState == null) webView.loadUrl(BuildConfig.EPLER_AI_URL)
+        else webView.restoreState(savedInstanceState)
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == filePicker) {
+            val results = if (resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                when {
+                    clip != null -> Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                    data.data != null -> arrayOf(data.data!!)
+                    else -> null
+                }
+            } else null
+            pendingFileChooser?.onReceiveValue(results)
+            pendingFileChooser = null
         }
     }
 
@@ -71,8 +146,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         if (::webView.isInitialized) {
             webView.stopLoading()
+            webView.removeJavascriptInterface("EplerNative")
             webView.destroy()
         }
         super.onDestroy()
