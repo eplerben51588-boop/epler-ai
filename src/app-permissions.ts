@@ -58,3 +58,44 @@ export async function recheckAppPermission(
   const current = await checkActiveAppPermission(db, scope);
   return current.allowed && current.permissionVersion === expectedVersion;
 }
+
+/**
+ * Register a task only if the same permission version is still approved.
+ * Call recheckAppPermission again immediately before making the provider request.
+ */
+export async function registerPermissionTask(
+  db: D1Database | undefined,
+  taskId: string,
+  scope: AppPermissionScope,
+  permissionVersion: number,
+  now = new Date()
+): Promise<boolean> {
+  if (!db) return false;
+  const timestamp = now.toISOString();
+  const result = await db.prepare(
+    "INSERT INTO app_permission_tasks (task_id, permission_id, owner_id, permission_version, status, started_at, updated_at) SELECT ?, permission_id, owner_id, ?, 'running', ?, ? FROM app_permissions WHERE permission_id = ? AND owner_id = ? AND provider = ? AND account_id = ? AND status = 'approved' AND permission_version = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM app_permissions WHERE permission_id = ? AND owner_id = ? AND provider = ? AND account_id = ? AND status = 'approved' AND permission_version = ? AND expires_at > ?)"
+  ).bind(
+    taskId, permissionVersion, timestamp, timestamp, scope.permissionId, scope.ownerId,
+    scope.provider, scope.accountId, permissionVersion, timestamp, scope.permissionId,
+    scope.ownerId, scope.provider, scope.accountId, permissionVersion, timestamp
+  ).run();
+  return result.meta.changes === 1;
+}
+
+export async function isPermissionTaskActive(
+  db: D1Database | undefined,
+  taskId: string,
+  ownerId: string,
+  permissionVersion: number
+): Promise<boolean> {
+  if (!db) return false;
+  const task = await db.prepare(
+    "SELECT t.status AS task_status, t.permission_version, p.status AS permission_status, p.permission_version AS current_version, p.expires_at FROM app_permission_tasks t JOIN app_permissions p ON p.permission_id = t.permission_id AND p.owner_id = t.owner_id WHERE t.task_id = ? AND t.owner_id = ? LIMIT 1"
+  ).bind(taskId, ownerId).first<{
+    task_status: string; permission_version: number; permission_status: string;
+    current_version: number; expires_at: string | null;
+  }>();
+  return !!task && task.task_status === "running" && task.permission_status === "approved" &&
+    task.permission_version === permissionVersion && task.current_version === permissionVersion &&
+    !!task.expires_at && Date.parse(task.expires_at) > Date.now();
+}
