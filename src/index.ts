@@ -93,7 +93,7 @@ export default {
         note: "No account data has been accessed. Approval to read never grants permission to send or publish." }, 201);
     }
 
-    const appPermissionAction = url.pathname.match(/^\\/api\\/app-permissions\\/([0-9a-f-]{36})\\/(approve|deny|revoke)$/i);
+    const appPermissionAction = url.pathname.match(/^\/api\/app-permissions\/([0-9a-f-]{36})\/(approve|deny|revoke)$/i);
     if (appPermissionAction) {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
