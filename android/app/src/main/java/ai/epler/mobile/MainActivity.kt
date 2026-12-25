@@ -193,7 +193,19 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) textToSpeech?.language = Locale.getDefault()
+            if (status == TextToSpeech.SUCCESS) {
+                textToSpeech?.let { engine ->
+                    engine.language = Locale.getDefault()
+                    // Prefer a locally available voice explicitly labelled male when the
+                    // installed engine exposes one. Otherwise use its normal device voice.
+                    val preferredVoice = engine.voices
+                        ?.filter { it.locale.language == Locale.getDefault().language }
+                        ?.firstOrNull { it.name.contains("male", ignoreCase = true) }
+                    if (preferredVoice != null) engine.voice = preferredVoice
+                    engine.setPitch(0.92f)
+                    engine.setSpeechRate(0.96f)
+                }
+            }
         }
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
