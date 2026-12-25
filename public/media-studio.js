@@ -269,6 +269,22 @@
     }
     if (!options.length) { const option=document.createElement("option"); option.value=""; option.textContent="No enabled models for this provider"; select.append(option); }
   }
+  async function loadApprovalHistory() {
+    try {
+      const response = await fetch("/api/campaigns/approvals", {headers:{"accept":"application/json"}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Approval history unavailable.");
+      const records = data.approvals || [];
+      const active = records.find(item => item.status === "approved" && Date.parse(item.expires_at) > Date.now());
+      if (active) { activeApprovalId = active.approval_id; revokeButton.disabled = false; }
+      if (records.length) {
+        const lines = records.slice(0,8).map(item => item.campaign_id + " · " + item.status + " · estimate $" + item.estimated_cost_usd + " / cap $" + item.max_spend_usd + " · expires " + item.expires_at);
+        approvalStatus.textContent = (active ? "An active approval is available to revoke.\n" : "") + "SAVED APPROVAL HISTORY\n" + lines.join("\n");
+      }
+    } catch (error) {
+      approvalStatus.textContent = error instanceof Error ? error.message : "Approval history could not be loaded.";
+    }
+  }
   async function loadApprovalCatalog() {
     try {
       const response = await fetch("/api/campaigns/approvals/catalog", {headers:{"accept":"application/json"}});
@@ -404,6 +420,7 @@
   loadProviderStatus();
   loadApprovalAccounts();
   loadApprovalCatalog();
+  loadApprovalHistory();
 
   form.addEventListener("submit",event=>{
     event.preventDefault();
