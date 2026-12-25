@@ -94,6 +94,18 @@ export default {
       return handleMediaAssets(request, env, url);
     }
 
+    if (url.pathname === "/api/campaigns/approvals/catalog") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const catalog = parseReviewedModelCatalog(env.MEDIA_MODEL_CATALOG_JSON);
+      if (!catalog.ok) return json({ error: catalog.error }, 503);
+      return json({ revision: catalog.catalog.revision, models: catalog.catalog.models.filter(model => model.enabled).map(model => ({
+        provider: model.provider, modelId: model.modelId, estimateCostUsd: model.estimateCostUsd,
+        maxDurationSeconds: model.maxDurationSeconds, aspectRatios: model.aspectRatios, resolutions: model.resolutions
+      })) });
+    }
+
     if (url.pathname === "/api/campaigns/approvals/accounts") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
@@ -152,6 +164,10 @@ export default {
           plan.postingTimes.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) {
         return json({ error: "Campaign dates, timezone, niche, schedule, and reviewed provider/model catalog details are required." }, 400);
       }
+      const catalog = parseReviewedModelCatalog(env.MEDIA_MODEL_CATALOG_JSON);
+      if (!catalog.ok || catalog.catalog.revision !== plan.catalogRevision) return json({ error: "The reviewed model catalog is unavailable or has changed. Refresh the model list and review the campaign again." }, 409);
+      const reviewedModel = catalog.catalog.models.find(model => model.provider === plan.provider && model.modelId === plan.modelId && model.enabled);
+      if (!reviewedModel) return json({ error: "The selected provider/model is not enabled in the current reviewed catalog." }, 400);
       const precheck = await validateCampaignApproval({ ownerId: owner.ownerId, actorId: owner.ownerId, plan, accounts: connected });
       if (precheck.reason !== "Campaign has not been approved." || !precheck.planSnapshot || !precheck.planDigest) {
         return json({ error: precheck.reason || "Campaign plan did not pass approval checks." }, 400);
