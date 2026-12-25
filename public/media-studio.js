@@ -83,7 +83,7 @@
   }
 
   function buildScenes(data) {
-    const duration = Number(data.duration);
+    const duration = Number(data.durationSeconds);
     const count = duration === 15 ? 4 : duration === 30 ? 5 : 7;
     const facts = data.facts.split(/[\n.;]+/).map(s => s.trim()).filter(Boolean);
     const benefit = facts[0] || "Introduce the confirmed product benefit";
