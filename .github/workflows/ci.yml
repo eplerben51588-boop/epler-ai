@@ -36,6 +36,7 @@ jobs:
           node --check public/connections.js
           node --check public/auth.js
           node --check public/bybit-testnet.js
+          node --check public/trading.js
       - name: Type-check and validate Worker bundle
         run: npm run check
       - name: Run unit tests
