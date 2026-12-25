@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { assertCoinsSpotTradingKey, validateCoinsphLimitOrder } from "./coinsph-trading";
 
 describe("Coins.ph Spot trading key scope", () => {
-  it("accepts an enabled Spot-only key with optional Account permission", () => {
+  it("requires exactly the enabled Spot and Account permissions", () => {
     expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account"] }, "spot-key")).not.toThrow();
-    expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot"] }, "spot-key")).toThrow(/Spot only/i);
+    expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot"] }, "spot-key")).toThrow(/Spot and Account/i);
   });
   it("rejects disabled keys, read-only keys, and any wallet, fiat, or convert permissions", () => {
     for (const row of [
