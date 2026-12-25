@@ -171,7 +171,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     auth.searchParams.set("state", state); auth.searchParams.set("code_challenge", challenge); auth.searchParams.set("code_challenge_method", "S256");
     return reply({ authorizationUrl: auth.toString(), expiresAt: expires, provider, note: "Continue on the provider's official sign-in page. EPLER AI never asks for your password." });
   }
-  const refresh = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})\\/refresh$/i);
+  const refresh = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})\/refresh$/i);
   if (refresh && request.method === "POST") {
     const account = await env.MEDIA_DB.prepare("SELECT provider,account_id,token_ciphertext,status FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status IN ('connected','needs_reauthorization')")
       .bind(refresh[1], owner).first<{ provider:string; account_id:string; token_ciphertext:string|null; status:string }>();
