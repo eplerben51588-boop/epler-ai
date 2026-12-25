@@ -795,6 +795,10 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
 
 async function handleChatRequest(request: Request, env: Env): Promise<Response> {
   try {
+    // Chat is private owner data: never allow anonymous access to Workers AI.
+    const owner = await requireSessionOwner(request, env);
+    if (owner instanceof Response) return owner;
+
     const declaredLength = Number(request.headers.get("content-length") || "0");
     if (declaredLength > MAX_BODY_BYTES) {
       return json({ error: "Request is too large." }, 413);
