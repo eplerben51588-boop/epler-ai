@@ -1,6 +1,11 @@
 package ai.epler.mobile
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.pm.ServiceInfo
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
@@ -20,6 +25,7 @@ class FloatingAssistantService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startVisibleForegroundNotification()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -72,6 +78,35 @@ class FloatingAssistantService : Service() {
             windowManager.addView(container, params)
         } catch (_: Exception) {
             stopSelf()
+        }
+    }
+
+    private fun startVisibleForegroundNotification() {
+        val channelId = "epler-floating-assistant"
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "Floating assistant", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val pending = launch?.let {
+            PendingIntent.getActivity(this, 1002, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val notification = Notification.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("EPLER AI is ready")
+            .setContentText("Your floating assistant is active. Tap its bubble to open EPLER AI.")
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setContentIntent(pending)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1001, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1001, notification)
         }
     }
 
