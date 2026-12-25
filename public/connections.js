@@ -68,6 +68,15 @@ function render(){
    for(const account of accounts){
     const line=document.createElement("div");line.className="foot";line.style.marginTop="9px";
     const label=document.createElement("span");label.className="kind";label.textContent=account.account_label+" · "+account.status;
+    const actions=document.createElement("div");actions.className="foot";
+    const rename=document.createElement("button");rename.type="button";rename.className="btn";rename.textContent="Rename";
+    rename.addEventListener("click",async()=>{
+     const next=prompt("Account label (1–80 characters):",account.account_label||"");
+     if(next===null)return;
+     rename.disabled=true;
+     try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({label:next})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Rename failed.");await loadAccounts()}
+     catch(error){alert(error.message||"Rename failed.");rename.disabled=false}
+    });
     const remove=document.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Disconnect";
     remove.addEventListener("click",async()=>{
      if(!confirm("Disconnect "+account.account_label+"? This removes its local token and revokes its EPLER AI permissions."))return;
@@ -75,7 +84,7 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Disconnect failed.");await loadAccounts()}
      catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
     });
-    line.append(label,remove);card.append(line);
+    actions.append(rename,remove);line.append(label,actions);card.append(line);
    }
    grid.append(card);
   }
