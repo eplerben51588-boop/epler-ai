@@ -20,6 +20,10 @@ const services=[
  {id:"x",name:"X",initials:"X",group:"other",desc:"Account features depend on current API access and plan."},
  {id:"linkedin",name:"LinkedIn",initials:"in",group:"other",desc:"Page and professional publishing features subject to API approval."}
 ];
+const DEFAULT_ACCOUNT_LIMIT=3;
+const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
+const providerLimits={telegram:1};
+const accountLimit=service=>providerLimits[service.id]??DEFAULT_ACCOUNT_LIMIT;
 const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
 const catalog=document.getElementById("catalog");
 function render(){
@@ -39,10 +43,12 @@ function render(){
    const kind=document.createElement("div");kind.className="kind";kind.textContent=labels[group];nameWrap.append(name,kind);head.append(logo,nameWrap);
    const desc=document.createElement("p");desc.className="desc";desc.textContent=service.desc;
    const foot=document.createElement("div");foot.className="foot";
-   const state=document.createElement("span");state.className="state";state.textContent="Not connected · setup pending";
-   const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Connect";connect.disabled=true;
-   connect.title="Official authorization is not configured yet.";
-   foot.append(state,connect);card.append(head,desc,foot);grid.append(card);
+   const count=accountCounts[service.id]||0,limit=accountLimit(service);
+   const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
+   const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Add account";
+   connect.disabled=true;connect.title="Official multi-account authorization and secure account storage are not configured yet.";
+   const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
+   foot.append(state,connect);card.append(head,desc,accountHint,foot);grid.append(card);
   }
   section.append(grid);catalog.append(section);
  }
