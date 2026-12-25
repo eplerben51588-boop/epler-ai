@@ -25,6 +25,7 @@ import { listPaperPortfolios, createPaperPortfolio, getPaperPortfolio, executePa
 import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./scheduled-trades";
 import { handleTradingAuthorizationRoutes } from "./trading-authorizations";
 import { handleBybitTestnetVault } from "./bybit-testnet-vault";
+import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -57,6 +58,10 @@ export default {
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/bybit-testnet/orders" || url.pathname.startsWith("/api/bybit-testnet/orders/")) {
+      return handleBybitTestnetOrderRoutes(request, env, url);
+    }
 
     if (url.pathname === "/api/bybit-testnet/credentials" || url.pathname.startsWith("/api/bybit-testnet/credentials/")) {
       return handleBybitTestnetVault(request, env, url);
