@@ -8,6 +8,9 @@ const MAX_BODY = 4096;
 export function isValidOwnerPassword(password: string): boolean {
   return typeof password === "string" && password.length >= 12 && password.length <= 128;
 }
+export function isValidPasswordChange(currentPassword: string, newPassword: string): boolean {
+  return currentPassword.length > 0 && isValidOwnerPassword(newPassword) && currentPassword !== newPassword;
+}
 export function isSameOriginRequest(request: Request): boolean {
   const url = new URL(request.url);
   return url.protocol === "https:" && request.headers.get("origin") === url.origin;
@@ -78,6 +81,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 async function createSession(db: D1Database, ownerId: string): Promise<{ token: string; expiresAt: string }> {
+  await db.prepare("DELETE FROM auth_sessions WHERE expires_at<=?").bind(new Date().toISOString()).run();
   const token = encode(crypto.getRandomValues(new Uint8Array(32)));
   const now = new Date(), expires = new Date(now.getTime() + SESSION_SECONDS * 1000);
   await db.prepare("INSERT INTO auth_sessions (session_id, owner_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
@@ -121,11 +125,11 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
   }
 
   if (url.pathname === "/api/auth/bootstrap") {
-    if (!env.BOOTSTRAP_SETUP_KEY || env.BOOTSTRAP_SETUP_KEY.length < 32) {
+    if (!env.BOOTSTRAP_SETUP_KEY || env.BOOTSTRAP_SETUP_KEY.length < 32 || env.BOOTSTRAP_SETUP_KEY.length > 256) {
       return reply({ error: "First-owner setup is locked until the owner configures a strong one-time bootstrap secret in Worker settings." }, 503);
     }
     const supplied = request.headers.get("x-epler-setup-key") || "";
-    if (!constantTimeEqual(supplied, env.BOOTSTRAP_SETUP_KEY)) return reply({ error: "Setup authorization failed." }, 403);
+    if (supplied.length > 256 || !constantTimeEqual(supplied, env.BOOTSTRAP_SETUP_KEY)) return reply({ error: "Setup authorization failed." }, 403);
     const body = await readBody(request);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
@@ -162,6 +166,7 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const ipHash = await digest("ip:" + ip);
     const accountHash = await digest("email:" + email);
     const now = new Date(), windowStart = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE window_started_at<=?").bind(windowStart).run();
     const attempts = await env.MEDIA_DB.prepare("SELECT ip_hash, failures, window_started_at FROM auth_login_limits WHERE ip_hash IN (?,?)")
       .bind(ipHash, accountHash).all<{ ip_hash: string; failures: number; window_started_at: string }>();
     if ((attempts.results || []).some(row => row.window_started_at > windowStart && row.failures >= 8)) {
@@ -200,7 +205,7 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const body = await readBody(request);
     const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
     const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
-    if (!currentPassword || !isValidOwnerPassword(newPassword)) {
+    if (!isValidPasswordChange(currentPassword, newPassword)) {
       return reply({ error: "Enter your current password and a new password of 12–128 characters." }, 400);
     }
     const user = await env.MEDIA_DB.prepare("SELECT password_hash FROM auth_users WHERE user_id=?")
