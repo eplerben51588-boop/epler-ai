@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Check browser JavaScript syntax
+        run: node --check public/chat.js && node --check public/media-studio.js
       - name: Type-check and validate Worker bundle
         run: npm run check
       - name: Run unit tests
