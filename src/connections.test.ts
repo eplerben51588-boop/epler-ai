@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { isValidOAuthProviderConfig } from "./connections";
+
+const valid = {
+  clientId: "test-client",
+  clientSecret: "test-secret",
+  authorizeUrl: "https://identity.example.test/oauth/authorize",
+  tokenUrl: "https://identity.example.test/oauth/token",
+  userInfoUrl: "https://identity.example.test/oauth/userinfo",
+  scopes: ["profile", "email"]
+};
+
+describe("OAuth provider configuration validation", () => {
+  it("accepts a standard HTTPS OAuth provider configuration", () => {
+    expect(isValidOAuthProviderConfig(valid)).toBe(true);
+  });
+
+  it("rejects insecure HTTP endpoints", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, tokenUrl: "http://identity.example.test/token" })).toBe(false);
+  });
+
+  it("rejects endpoint URLs containing embedded credentials", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, userInfoUrl: "https://user:pass@identity.example.test/me" })).toBe(false);
+  });
+
+  it("rejects endpoint fragments", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, authorizeUrl: "https://identity.example.test/authorize#fragment" })).toBe(false);
+  });
+
+  it("rejects empty or excessive scope lists", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, scopes: [] })).toBe(false);
+    expect(isValidOAuthProviderConfig({ ...valid, scopes: Array.from({ length: 31 }, (_, i) => "scope-" + i) })).toBe(false);
+  });
+
+  it("rejects blank scope names and overlong client credentials", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, scopes: [" "] })).toBe(false);
+    expect(isValidOAuthProviderConfig({ ...valid, clientSecret: "x".repeat(4001) })).toBe(false);
+  });
+
+  it("accepts a bounded provider-specific account limit", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 5 })).toBe(true);
+    expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 0 })).toBe(false);
+    expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 101 })).toBe(false);
+    expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 2.5 })).toBe(false);
+  });
+});
