@@ -15,6 +15,7 @@
   let project = null;
   let latestCampaignPlan = null;
   let activeApprovalId = null;
+  let reviewedModels = [];
 
   const styleNames = {
     cinematic: "Cinematic product commercial",
@@ -256,6 +257,29 @@
   const approveButton = document.getElementById("approve-campaign");
   const revokeButton = document.getElementById("revoke-campaign");
 
+  function refreshModelOptions() {
+    const select = document.getElementById("approval-model");
+    const provider = document.getElementById("approval-provider").value;
+    select.replaceChildren();
+    const options = reviewedModels.filter(model => model.provider === provider);
+    for (const model of options) {
+      const option = document.createElement("option"); option.value = model.modelId;
+      option.textContent = model.modelId + (typeof model.estimateCostUsd === "number" ? " · estimated unit price $" + model.estimateCostUsd : " · price not listed");
+      select.append(option);
+    }
+    if (!options.length) { const option=document.createElement("option"); option.value=""; option.textContent="No enabled models for this provider"; select.append(option); }
+  }
+  async function loadApprovalCatalog() {
+    try {
+      const response = await fetch("/api/campaigns/approvals/catalog", {headers:{"accept":"application/json"}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Reviewed model catalog could not be loaded.");
+      reviewedModels = data.models || [];
+      document.getElementById("approval-catalog").value = data.revision || "";
+      refreshModelOptions();
+    } catch (error) { approvalStatus.textContent = error instanceof Error ? error.message : "Reviewed model catalog unavailable."; }
+  }
+  document.getElementById("approval-provider").addEventListener("change", refreshModelOptions);
   async function loadApprovalAccounts() {
     approvalAccounts.replaceChildren();
     approvalStatus.textContent = "Checking connected accounts…";
@@ -276,7 +300,7 @@
       approvalStatus.textContent = error instanceof Error ? error.message : "Account lookup unavailable. Check private access and database setup.";
     }
   }
-  document.getElementById("reload-accounts").addEventListener("click", loadApprovalAccounts);
+  document.getElementById("reload-accounts").addEventListener("click", () => { loadApprovalAccounts(); loadApprovalCatalog(); });
   approvalForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!latestCampaignPlan) { approvalStatus.textContent = "Calculate the campaign plan above first."; return; }
@@ -379,6 +403,7 @@
 
   loadProviderStatus();
   loadApprovalAccounts();
+  loadApprovalCatalog();
 
   form.addEventListener("submit",event=>{
     event.preventDefault();
