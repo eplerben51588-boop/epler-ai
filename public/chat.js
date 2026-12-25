@@ -25,7 +25,7 @@ userInput.addEventListener("keydown", (event) => {
   }
 });
 
-sendButton.addEventListener("click", sendMessage);
+document.getElementById("chat-form").addEventListener("submit", (event) => {\n  event.preventDefault();\n  sendMessage();\n});
 clearButton?.addEventListener("click", clearConversation);
 
 function renderMessage(role, content) {
