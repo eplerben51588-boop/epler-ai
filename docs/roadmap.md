@@ -6,7 +6,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 
 - [x] Keep the existing D1 database and applied migrations as the current metadata store.
 - [x] Do not require a payment card, paid Cloudflare plan, or paid add-on as a prerequisite for continued development.
-- [x] Replace Cloudflare Access as the mandatory owner-authentication dependency in the development code with EPLER-owned first-owner authentication and server-side sessions. Production use remains blocked pending secret configuration, deployment approval, and security integration tests.
+- [x] Replace Cloudflare Access as the mandatory owner-authentication dependency in the development code with EPLER-owned first-owner authentication and server-side sessions. Production use remains blocked pending secret configuration, deployment approval, safe recovery design, and security integration tests.
 - [ ] Keep R2 optional. Use device-local storage for temporary phone media in the initial release; introduce a cloud object-storage adapter only after a no-card option, its limits, privacy, and export path have been verified.
 - [ ] Keep large media uploads and paid generation disabled until storage, quotas, retention, and explicit cost approval are implemented.
 
@@ -20,13 +20,15 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a basic API health route.
 - [x] Remove unsafe HTML insertion from chat rendering.
 - [x] Rebrand the browser UI and improve small-screen layout.
-- [ ] Run TypeScript checks and Worker dry-run.
-- [ ] Add automated tests for validation and streaming behavior.
+- [x] Run TypeScript checks and Worker dry-run in GitHub Actions.
+- [ ] Add deeper automated tests for authentication route/session lifecycle, validation, and streaming behavior.
 - [ ] Verify model inference against the configured Cloudflare account.
 
 ## Phase 1 — Secure application foundation
 
-- [ ] Authentication and session management.
+- [x] First-owner authentication, PBKDF2 password hashing, secure server-side sessions, logout, and owner-scoped session checks in development code (not deployed).
+- [x] Authenticated password change with current-password verification and revocation of other active sessions (not deployed).
+- [ ] Safe owner account recovery and email verification; no recovery backdoor.
 - [ ] Per-user and per-IP rate limiting with privacy-conscious controls.
 - [ ] Structured request/response schemas and versioned API.
 - [ ] Redacted audit events and operational health metrics.
@@ -65,7 +67,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
-- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Latest Android CI build was blocked by Maven Central HTTP 429 throttling; CI now retries transient dependency-resolution failures.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
