@@ -445,3 +445,7 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Verify official Coins.ph partner/API account scope; implement only after confirming read-only wallet balance access.
 - [ ] Evaluate Maya wallet-link eligibility separately from Maya merchant funding-account balance; do not conflate these products.
 - [ ] Keep GCash unavailable until a supported official consumer account integration is documented and approved.
+
+
+- [x] Add Coins.ph HMAC-SHA256 read-only key verification using the official API key information endpoint; require exactly the enabled `Read only` API type.
+- [x] Add Coins.ph account identity verification and read-only crypto balance retrieval.
