@@ -23,6 +23,14 @@ describe("OAuth provider configuration validation", () => {
     expect(isValidOAuthProviderConfig({ ...valid, userInfoUrl: "https://user:pass@identity.example.test/me" })).toBe(false);
   });
 
+  it("accepts an explicitly configured RFC 7009 revocation endpoint", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, revocationUrl: "https://identity.example.test/oauth/revoke" })).toBe(true);
+  });
+
+  it("rejects an insecure revocation endpoint", () => {
+    expect(isValidOAuthProviderConfig({ ...valid, revocationUrl: "http://identity.example.test/revoke" })).toBe(false);
+  });
+
   it("rejects endpoint fragments", () => {
     expect(isValidOAuthProviderConfig({ ...valid, authorizeUrl: "https://identity.example.test/authorize#fragment" })).toBe(false);
   });
