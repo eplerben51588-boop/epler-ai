@@ -1,104 +1,125 @@
-/**
- * LLM Chat Application Template
- *
- * A simple chat application using Cloudflare Workers AI.
- * This template demonstrates how to implement an LLM-powered chat interface with
- * streaming responses using Server-Sent Events (SSE).
- *
- * @license MIT
- */
 import { Env, ChatMessage } from "./types";
 
-// Model ID for Workers AI model
-// https://developers.cloudflare.com/workers-ai/models/
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct-fp8";
-
-// Default system prompt
+const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const SYSTEM_PROMPT =
-	"You are a helpful, friendly assistant. Provide concise and accurate responses.";
+  "You are EPLER AI, a helpful, honest, and practical personal AI assistant. Be clear, accurate, and concise. Distinguish facts from uncertainty and never claim to have taken an action you did not take.";
+
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 12000;
 
 export default {
-	/**
-	 * Main request handler for the Worker
-	 */
-	async fetch(
-		request: Request,
-		env: Env,
-		ctx: ExecutionContext,
-	): Promise<Response> {
-		const url = new URL(request.url);
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
 
-		// Handle static assets (frontend)
-		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
-			return env.ASSETS.fetch(request);
-		}
+    if (url.pathname === "/api/health") {
+      if (request.method !== "GET") {
+        return new Response("Method not allowed", {
+          status: 405,
+          headers: { Allow: "GET", "Cache-Control": "no-store" },
+        });
+      }
+      return Response.json(
+        { ok: true, service: "EPLER AI", model: MODEL_ID },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
 
-		// API Routes
-		if (url.pathname === "/api/chat") {
-			// Handle POST requests for chat
-			if (request.method === "POST") {
-				return handleChatRequest(request, env);
-			}
+    if (url.pathname === "/api/chat") {
+      if (request.method !== "POST") {
+        return new Response("Method not allowed", {
+          status: 405,
+          headers: { Allow: "POST", "Cache-Control": "no-store" },
+        });
+      }
+      return handleChatRequest(request, env);
+    }
 
-			// Method not allowed for other request types
-			return new Response("Method not allowed", { status: 405 });
-		}
+    if (url.pathname.startsWith("/api/")) {
+      return new Response("Not found", { status: 404 });
+    }
 
-		// Handle 404 for unmatched routes
-		return new Response("Not found", { status: 404 });
-	},
+    return env.ASSETS.fetch(request);
+  },
 } satisfies ExportedHandler<Env>;
 
-/**
- * Handles chat API requests
- */
-async function handleChatRequest(
-	request: Request,
-	env: Env,
-): Promise<Response> {
-	try {
-		// Parse JSON request body
-		const { messages = [] } = (await request.json()) as {
-			messages: ChatMessage[];
-		};
+async function handleChatRequest(request: Request, env: Env): Promise<Response> {
+  try {
+    const contentType = request.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return Response.json({ error: "Content-Type must be application/json" }, {
+        status: 415,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
 
-		// Add system prompt if not present
-		if (!messages.some((msg) => msg.role === "system")) {
-			messages.unshift({ role: "system", content: SYSTEM_PROMPT });
-		}
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 256_000) {
+      return Response.json({ error: "Request is too large" }, {
+        status: 413,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
 
-		const stream = await env.AI.run(
-			MODEL_ID,
-			{
-				messages,
-				max_tokens: 1024,
-				stream: true,
-			},
-			{
-				// Uncomment to use AI Gateway
-				// gateway: {
-				//   id: "YOUR_GATEWAY_ID", // Replace with your AI Gateway ID
-				//   skipCache: false,      // Set to true to bypass cache
-				//   cacheTtl: 3600,        // Cache time-to-live in seconds
-				// },
-			},
-		);
+    const body = (await request.json()) as { messages?: unknown };
+    if (!body || !Array.isArray(body.messages)) {
+      return Response.json({ error: "A messages array is required" }, {
+        status: 400,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
 
-		return new Response(stream, {
-			headers: {
-				"content-type": "text/event-stream; charset=utf-8",
-				"cache-control": "no-cache",
-				connection: "keep-alive",
-			},
-		});
-	} catch (error) {
-		console.error("Error processing chat request:", error);
-		return new Response(
-			JSON.stringify({ error: "Failed to process request" }),
-			{
-				status: 500,
-				headers: { "content-type": "application/json" },
-			},
-		);
-	}
+    if (body.messages.length === 0 || body.messages.length > MAX_MESSAGES) {
+      return Response.json({ error: `Send between 1 and ${MAX_MESSAGES} messages` }, {
+        status: 400,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    const messages: ChatMessage[] = [];
+    for (const item of body.messages) {
+      if (!item || typeof item !== "object") {
+        return Response.json({ error: "Each message must be an object" }, {
+          status: 400,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+      const candidate = item as { role?: unknown; content?: unknown };
+      if (
+        (candidate.role !== "user" && candidate.role !== "assistant") ||
+        typeof candidate.content !== "string" ||
+        candidate.content.trim().length === 0 ||
+        candidate.content.length > MAX_MESSAGE_CHARS
+      ) {
+        return Response.json({ error: "Message role or content is invalid" }, {
+          status: 400,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+      messages.push({ role: candidate.role, content: candidate.content });
+    }
+
+    const stream = await env.AI.run(
+      MODEL_ID,
+      {
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        max_tokens: 1024,
+        stream: true,
+      },
+    );
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+        Connection: "keep-alive",
+      },
+    });
+  } catch (error) {
+    console.error("EPLER AI chat request failed:", error);
+    return Response.json(
+      { error: "EPLER AI could not process this request. Please try again." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
