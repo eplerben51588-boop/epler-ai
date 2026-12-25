@@ -3,8 +3,13 @@
   "description": "EPLER AI personal assistant foundation powered by Cloudflare Workers AI",
   "cloudflare": {
     "label": "EPLER AI",
-    "products": ["Workers", "Workers AI"],
-    "categories": ["ai"],
+    "products": [
+      "Workers",
+      "Workers AI"
+    ],
+    "categories": [
+      "ai"
+    ],
     "docs_url": "https://developers.cloudflare.com/workers-ai/",
     "preview_icon_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/a974bd55-20c6-4656-fa29-1551d43ddc00/public",
     "preview_image_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/65dd8441-89d3-491d-c5a1-0a000d070700/preview",
@@ -25,6 +30,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "test": "vitest"
+    "test": "vitest",
+    "test:run": "vitest run"
   }
 }
