@@ -26,7 +26,8 @@ const intentRow={
 function env(balance="1000"){
  const db={prepare:(sql:string)=>({bind:(..._args:unknown[])=>({
   first:async()=>sql.includes("SELECT encrypted_credentials FROM bybit_testnet_credentials")?{encrypted_credentials:"ciphertext"}:
-   sql.includes("SELECT credential_id FROM bybit_testnet_credentials")?{credential_id:credentialId}:intentRow,
+   sql.includes("SELECT credential_id FROM bybit_testnet_credentials")?{credential_id:credentialId}:
+   sql.includes("SELECT i.*")?{...intentRow,status:"pending_confirmation"}:intentRow,
   run:async()=>({meta:{changes:1}}),
   all:async()=>({results:[]})
  })})};
