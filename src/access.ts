@@ -21,7 +21,7 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-async function getSigningKeys(domain: string): Promise<JsonWebKey[]> {
+async function getSigningKeys(domain: string): Promise<AccessJwk[]> {
   if (cachedKeys && cachedKeys.expiresAt > Date.now()) return cachedKeys.keys;
   const response = await fetch(new URL("/cdn-cgi/access/certs", domain), {
     headers: { accept: "application/json" },
