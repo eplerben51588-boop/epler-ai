@@ -291,11 +291,8 @@ export default {
 
     if (url.pathname === "/api/media/routing") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-      const origin = request.headers.get("origin");
-      if (origin && origin !== url.origin) return json({ error: "Cross-origin media requests are not allowed." }, 403);
-      if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({ error: "Private media routing is not configured." }, 503);
-      const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
-      if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
+      const sessionOwner = await requireSessionOwner(request, env);
+      if (sessionOwner instanceof Response) return sessionOwner;
       const declaredLength = Number(request.headers.get("content-length") || "0");
       if (declaredLength > 8 * 1024) return json({ error: "Routing request is too large." }, 413);
       let input: unknown;
@@ -531,16 +528,11 @@ function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
   return false;
 }
 
-async function requireMediaOwner(request: Request, env: Env): Promise<{ ownerId: string; email?: string } | Response> {
-  const requestUrl = new URL(request.url);
-  const origin = request.headers.get("origin");
-  if (origin && origin !== requestUrl.origin) return json({ error: "Cross-origin media requests are not allowed." }, 403);
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || !env.MEDIA_DB || !env.MEDIA_BUCKET) {
-    return json({ error: "Private media storage is not configured yet. No file was uploaded." }, 503);
-  }
-  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
-  if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
-  return { ownerId: identity.sub, email: identity.email };
+async function requireMediaOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
+  const owner = await requireSessionOwner(request, env);
+  if (owner instanceof Response) return owner;
+  if (!env.MEDIA_BUCKET) return json({ error: "Private media storage is unavailable yet. No file was uploaded." }, 503);
+  return owner;
 }
 
 async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<Response> {
