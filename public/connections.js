@@ -1,0 +1,49 @@
+const services=[
+ {id:"facebook",name:"Facebook",initials:"f",group:"social",desc:"Pages, eligible account insights, and approved publishing."},
+ {id:"instagram",name:"Instagram",initials:"IG",group:"social",desc:"Professional account content, insights, and eligible publishing."},
+ {id:"threads",name:"Threads",initials:"Th",group:"social",desc:"Threads profile, content, and eligible publishing."},
+ {id:"tiktok",name:"TikTok",initials:"Tk",group:"social",desc:"Creator account content and eligible publishing tools."},
+ {id:"messenger",name:"Messenger",initials:"Ms",group:"messaging",desc:"Business messaging where Meta’s approved messaging APIs allow it; personal inbox access is not assumed."},
+ {id:"whatsapp",name:"WhatsApp",initials:"Wa",group:"messaging",desc:"WhatsApp Business Platform workflows where eligible; not automatic access to personal chats."},
+ {id:"telegram",name:"Telegram",initials:"Tg",group:"messaging",desc:"Bot-based messaging and workflows; user-account automation has separate restrictions."},
+ {id:"gmail",name:"Gmail",initials:"G",group:"email",desc:"Email and attachment workflows through Google authorization."},
+ {id:"outlook",name:"Outlook",initials:"O",group:"email",desc:"Microsoft email and calendar workflows through Microsoft authorization."},
+ {id:"shopee",name:"Shopee",initials:"Sh",group:"shopping",desc:"Seller, affiliate, or shop integrations only where Shopee grants API access."},
+ {id:"tiktok-shop",name:"TikTok Shop",initials:"TS",group:"shopping",desc:"Shop seller/affiliate tools subject to market eligibility and partner APIs."},
+ {id:"lazada",name:"Lazada",initials:"Lz",group:"shopping",desc:"Seller and affiliate workflows through eligible Lazada integrations."},
+ {id:"youtube",name:"YouTube",initials:"Yt",group:"other",desc:"Channel uploads and analytics through Google/YouTube APIs."},
+ {id:"pinterest",name:"Pinterest",initials:"P",group:"other",desc:"Business account content and analytics where supported."},
+ {id:"x",name:"X",initials:"X",group:"other",desc:"Account features depend on current API access and plan."},
+ {id:"linkedin",name:"LinkedIn",initials:"in",group:"other",desc:"Page and professional publishing features subject to API approval."}
+];
+const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
+const catalog=document.getElementById("catalog");
+function render(){
+ const q=document.getElementById("search").value.trim().toLowerCase(), filter=document.getElementById("filter").value;
+ catalog.replaceChildren();
+ for(const group of Object.keys(labels)){
+  const matches=services.filter(s=>(filter==="all"||filter===group)&&s.group===group&&(s.name+" "+s.desc).toLowerCase().includes(q));
+  if(!matches.length)continue;
+  const section=document.createElement("section");section.className="group";
+  const heading=document.createElement("h2");heading.textContent=labels[group];section.append(heading);
+  const grid=document.createElement("div");grid.className="grid";
+  for(const service of matches){
+   const card=document.createElement("article");card.className="card";
+   const head=document.createElement("div");head.className="head";
+   const logo=document.createElement("div");logo.className="logo";logo.textContent=service.initials;
+   const nameWrap=document.createElement("div");const name=document.createElement("div");name.className="name";name.textContent=service.name;
+   const kind=document.createElement("div");kind.className="kind";kind.textContent=labels[group];nameWrap.append(name,kind);head.append(logo,nameWrap);
+   const desc=document.createElement("p");desc.className="desc";desc.textContent=service.desc;
+   const foot=document.createElement("div");foot.className="foot";
+   const state=document.createElement("span");state.className="state";state.textContent="Not connected · setup pending";
+   const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Connect";connect.disabled=true;
+   connect.title="Official authorization is not configured yet.";
+   foot.append(state,connect);card.append(head,desc,foot);grid.append(card);
+  }
+  section.append(grid);catalog.append(section);
+ }
+ if(!catalog.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No services match your search.";catalog.append(empty);}
+}
+document.getElementById("search").addEventListener("input",render);
+document.getElementById("filter").addEventListener("change",render);
+render();
