@@ -76,11 +76,11 @@ The TECNO CAMON 50 Ultra 5G official product information lists a 50MP main rear 
 
 ### Photo enhancement pipeline
 
-Non-destructive stages may include denoise, deblur, exposure/white-balance correction, tone mapping, detail recovery, upscaling, portrait refinement, object cleanup, reflection/glare/shadow correction, and crop/reframe suggestions. Preserve the original and metadata where practical; create an edited derivative with before/after comparison, adjustable strength, undo, and export.
+Non-destructive stages may include shake and motion-blur detection, OIS-assisted capture when the selected lens exposes it, multi-frame alignment for burst/source sequences, gyro-assisted correction when motion metadata is available, AI deblur, denoise, exposure/white-balance correction, tone mapping, detail recovery, upscaling, portrait refinement, object cleanup, reflection/glare/shadow correction, and crop/reframe suggestions. For a single still image, estimate blur direction/strength and offer conservative restoration; do not promise perfect recovery of detail lost to severe motion or focus error. Preserve the original and metadata where practical; create an edited derivative with before/after comparison, adjustable strength, undo, and export.
 
 ### Video enhancement pipeline
 
-Support trim and reframing, stabilization when motion data or frame analysis makes it feasible, temporal denoise, color/exposure correction, audio cleanup, captions, upscale and frame interpolation only when model quality and device performance justify them. Process in bounded chunks with cancellation, progress, storage checks, and thermal-aware quality settings.
+Support full-clip and selected-range stabilization for handheld shake and jitter, horizon leveling, rolling-shutter correction where feasible, adjustable smoothness/crop, temporal denoise, deblur where feasible, color/exposure correction, audio cleanup, captions, upscale and frame interpolation only when model quality and device performance justify them. Use camera/gyro metadata when present and visual motion estimation otherwise. Process in bounded chunks with cancellation, progress, storage checks, and thermal-aware quality settings. Keep the source video untouched and export a stabilized copy; explain when extreme shake, fast subject motion, low light, or severe blur limits results.
 
 ### Processing and privacy tiers
 
@@ -92,3 +92,13 @@ Support trim and reframing, stabilization when motion data or frame analysis mak
 ### Limits
 
 AI enhancement cannot recover every detail that was never captured, guarantee authentic reconstruction, or turn digital zoom into true optical detail. High-resolution video enhancement can exceed mobile memory, battery, and thermal budgets; use adaptive resolution, chunking, and export presets.
+
+
+### Stabilization implementation requirements
+
+- During capture, query per-lens stabilization support and supported recording profiles. CameraX exposes video stabilization capability checks and a video-capture stabilization setting; do not enable a mode that the selected camera/profile does not support.
+- On Camera2 devices, inspect reported capture results to verify which stabilization mode actually became active. Some resolutions and frame rates may not support stabilization even when the device advertises it.
+- Avoid blindly enabling optical and electronic stabilization together; Android documents that the combination can interact poorly on some devices. Select the supported mode based on the active lens and capture session.
+- For existing videos, use a post-processing pipeline that estimates frame-to-frame camera motion, smooths the camera path, warps frames, and crops/reframes the result. Offer strength and crop controls because stronger stabilization generally reduces the usable field of view.
+- For photos, distinguish camera-shake blur from subject-motion blur and missed focus. Multi-frame/burst alignment can help only when multiple usable frames exist; single-image AI deblur is an estimate, not guaranteed recovery of true original detail.
+- Clearly communicate that no system can guarantee perfect repair of every shaky or blurred image/video. Show a quality/confidence warning when frames are missing, motion is extreme, or reconstruction would invent details.
