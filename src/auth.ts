@@ -54,12 +54,28 @@ function getCookie(request: Request): string | null {
   return null;
 }
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (declared > MAX_BODY || !request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).length > MAX_BODY) return null;
-    const value = JSON.parse(raw);
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > MAX_BODY) { await reader.cancel(); return null; }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const value = JSON.parse(new TextDecoder().decode(bytes));
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  } catch { return null; }
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return null;
+  }
 }
 async function createSession(db: D1Database, ownerId: string): Promise<{ token: string; expiresAt: string }> {
   const token = encode(crypto.getRandomValues(new Uint8Array(32)));
@@ -130,7 +146,6 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
       const created = await env.MEDIA_DB.prepare("SELECT user_id FROM auth_users WHERE email=?").bind(email).first<{ user_id: string }>();
       if (!created || created.user_id !== userId) return reply({ error: "Initial owner is already registered. Use sign in." }, 409);
       const session = await createSession(env.MEDIA_DB, userId);
-      await env.MEDIA_DB.prepare("UPDATE auth_setup SET completed_at=? WHERE setup_id='primary' AND completed_at IS NULL").bind(now).run();
       return reply({ authenticated: true, email, note: "Initial owner account created. Save your password securely; self-service password recovery is not configured yet." }, 201,
         { "set-cookie": cookie(session.token, SESSION_SECONDS) });
     } catch {
@@ -144,11 +159,12 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const password = typeof body?.password === "string" ? body.password : "";
     if (!email || email.length > 254 || password.length > 128) return reply({ error: "Enter your email and password." }, 400);
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
-    const ipHash = await digest(ip);
+    const ipHash = await digest("ip:" + ip);
+    const accountHash = await digest("email:" + email);
     const now = new Date(), windowStart = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
-    const attempts = await env.MEDIA_DB.prepare("SELECT failures, window_started_at FROM auth_login_limits WHERE ip_hash=?")
-      .bind(ipHash).first<{ failures: number; window_started_at: string }>();
-    if (attempts && attempts.window_started_at > windowStart && attempts.failures >= 8) {
+    const attempts = await env.MEDIA_DB.prepare("SELECT ip_hash, failures, window_started_at FROM auth_login_limits WHERE ip_hash IN (?,?)")
+      .bind(ipHash, accountHash).all<{ ip_hash: string; failures: number; window_started_at: string }>();
+    if ((attempts.results || []).some(row => row.window_started_at > windowStart && row.failures >= 8)) {
       return reply({ error: "Too many sign-in attempts. Wait 15 minutes and try again." }, 429);
     }
     const user = await env.MEDIA_DB.prepare("SELECT user_id,password_hash FROM auth_users WHERE email=? LIMIT 1")
@@ -168,11 +184,12 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
       }
     } catch { valid = false; }
     if (!valid) {
-      await env.MEDIA_DB.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
-        .bind(ipHash, now.toISOString(), now.toISOString(), windowStart, windowStart).run();
+      const recordFailure = (key: string) => env.MEDIA_DB!.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
+        .bind(key, now.toISOString(), now.toISOString(), windowStart, windowStart);
+      await env.MEDIA_DB.batch([recordFailure(ipHash), recordFailure(accountHash)]);
       return reply({ error: "Email or password is incorrect." }, 401);
     }
-    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash=?").bind(ipHash).run();
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash IN (?,?)").bind(ipHash, accountHash).run();
     const session = await createSession(env.MEDIA_DB, user!.user_id);
     return reply({ authenticated: true }, 200, { "set-cookie": cookie(session.token, SESSION_SECONDS) });
   }
