@@ -136,11 +136,16 @@
       formatLabel:formatNames[value("format")],
       language:value("language"),
       durationSeconds:Number(value("duration")),
+      marketplace:value("marketplace"),
+      affiliateLink:value("affiliateLink"),
       offer:value("offer"),
       brandVoice:value("brandvoice"),
       assets:Array.from(assetInput.files || []).slice(0,12).map(file=>({name:file.name,type:file.type,sizeBytes:file.size,uploaded:false})),
       status:"draft-storyboard",
       providerStatus:"not-connected",
+      affiliateDisclosure:"Affiliate link: I may earn a commission if you purchase through this link, at no extra cost to you.",
+      affiliateCaption:"",
+      hashtags:[],
       scenes:[]
     };
     data.scenes = buildScenes(data);
