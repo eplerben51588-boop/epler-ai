@@ -98,11 +98,26 @@
     for(const scene of data.scenes){
       const article=document.createElement("article");
       article.className="scene";
-      article.innerHTML = '<div class="scene-head"><span>SCENE '+scene.scene+' · '+scene.seconds+'s</span><span class="tag">Storyboard draft</span></div>'+
-        '<strong>'+escapeHtml(scene.title)+'</strong>'+
-        '<p><small>Visual direction</small><br>'+escapeHtml(scene.visual)+'</p>'+
-        '<p><small>On-screen copy</small><br>'+escapeHtml(scene.copy)+'</p>'+
-        '<p><small>Audio direction</small><br>'+escapeHtml(scene.audio)+'</p>';
+      const head=document.createElement("div");
+      head.className="scene-head";
+      const heading=document.createElement("span");
+      heading.textContent="SCENE "+scene.scene+" · "+scene.seconds+"s";
+      const tag=document.createElement("span");
+      tag.className="tag"; tag.textContent="Editable draft";
+      head.append(heading,tag);
+      const title=document.createElement("strong"); title.textContent=scene.title;
+      article.append(head,title);
+      for(const [key,labelText] of [["visual","Visual direction"],["copy","On-screen copy"],["audio","Audio direction"]]){
+        const label=document.createElement("label");
+        label.textContent=labelText;
+        label.htmlFor="scene-"+scene.scene+"-"+key;
+        const field=document.createElement("textarea");
+        field.id=label.htmlFor;
+        field.value=scene[key];
+        field.rows=key==="visual"?3:2;
+        field.addEventListener("input",()=>{scene[key]=field.value;status.textContent="Storyboard edits are included in the next project export.";});
+        article.append(label,field);
+      }
       board.append(article);
     }
     jsonButton.disabled=false;
