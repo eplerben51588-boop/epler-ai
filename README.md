@@ -10,6 +10,7 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 - Workers AI streaming using the current `@cf/meta/llama-3.3-70b-instruct-fp8-fast` model.
 - Input validation, request-size limits, server-owned system instructions, and safe JSON errors.
 - `GET /api/health` endpoint for basic API availability checks.
+- `POST /api/trading/risk-check` provides an authenticated, fail-closed preliminary risk screen; it checks supplied confidence, fees/slippage, risk/reward, data freshness, evidence count, balance/strategy/liquidity flags, daily loss and portfolio exposure, but it does not access exchange accounts or place orders.
 - `POST /api/market/analyze` provides authenticated, analysis-only OHLCV chart analysis (EMA20/50, RSI14, ATR14, volume ratio, recent range, and basic candle-shape observations); it accepts caller-supplied candles, does not fetch live feeds, access exchange balances, or execute trades, and always returns `no_trade`.
 - Responsive dark glass-style EPLER AI interface.
 - Product Advertisement Media Studio at `/media-studio.html`: campaign briefs, creative-style and format presets, editable scene storyboards, local-only product image/video previews, and downloadable JSON/Markdown planning files.
