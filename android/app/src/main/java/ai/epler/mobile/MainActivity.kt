@@ -116,7 +116,6 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        @JavascriptInterface
         fun requestMarketAlertPush(): Boolean {
             if (!isTrustedPage()) return false
             runOnUiThread { requestPushRegistration() }
