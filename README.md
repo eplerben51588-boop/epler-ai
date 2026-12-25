@@ -11,12 +11,14 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 - Input validation, request-size limits, server-owned system instructions, and safe JSON errors.
 - `GET /api/health` endpoint for basic API availability checks.
 - Responsive dark glass-style EPLER AI interface.
+- Product Advertisement Media Studio at `/media-studio.html`: campaign briefs, creative-style and format presets, editable scene storyboards, local-only product image/video previews, and downloadable JSON/Markdown planning files.
+- `GET /api/media/capabilities` reports which generation services are actually configured; the current implementation explicitly reports planning-only mode.
 - Safe text rendering using DOM `textContent` rather than injecting user or model text as HTML.
 - Client-side conversation history for the current page session only.
 
 ## Current limitations
 
-This is an early foundation, not the complete personal assistant. The current build does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, file generation, image/video generation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
+This is an early foundation, not the complete personal assistant. The Media Studio currently creates campaign plans and storyboards only; selected assets are previewed locally and are not uploaded. No AI image/video/audio provider, video renderer, private asset storage, or durable render-job pipeline is connected yet. The project also does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
 
 ## Repository layout
 
@@ -45,7 +47,7 @@ npm run check
 npm run dev
 ```
 
-The local development server uses your configured Cloudflare account for Workers AI requests and may incur usage charges.
+The local development server uses your configured Cloudflare account for Workers AI requests and may incur usage charges. The Media Studio campaign planner can be used without a media-generation provider; actual image/video/audio generation remains disabled.
 
 ## Deployment
 
