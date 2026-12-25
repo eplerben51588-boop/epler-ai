@@ -125,7 +125,7 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({label:next})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Rename failed.");await loadAccounts()}
      catch(error){alert(error.message||"Rename failed.");rename.disabled=false}
     });
-    if(["binance","bybit","coinsph"].includes(account.provider)&&account.status==="connected"){
+    if(account.status==="connected"&&(["binance","bybit"].includes(account.provider)||(account.provider==="coinsph"&&Array.isArray(account.scopes)&&account.scopes.includes("balances")))){
      const readBalance=document.createElement("button");readBalance.type="button";readBalance.className="btn";readBalance.textContent="Read balances once";
      readBalance.addEventListener("click",async()=>{
       readBalance.disabled=true;readBalance.textContent="Reading…";
@@ -138,7 +138,7 @@ function render(){
      });
      actions.append(readBalance);
     }
-    if(account.provider==="coinsph"&&account.status==="connected"){
+    if(account.provider==="coinsph"&&account.status==="connected"&&Array.isArray(account.scopes)&&account.scopes.includes("trade_prepare")){
      const prepareOrder=document.createElement("button");prepareOrder.type="button";prepareOrder.className="btn";prepareOrder.textContent="Prepare Spot limit order";
      prepareOrder.addEventListener("click",async()=>{
       const symbol=prompt("Coins.ph trading pair (example: BTCPHP):","BTCPHP");if(!symbol)return;
