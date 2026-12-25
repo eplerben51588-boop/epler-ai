@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { submitBybitTestnetLimitOrder, validateBybitTestnetLimitOrder } from "./bybit-testnet-orders";
+import { submitBybitTestnetLimitOrder, validateBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder, getBybitTestnetInstrument } from "./bybit-testnet-orders";
 
 const credentials = { apiKey: "testnet-api-key-123", apiSecret: "testnet-secret-value-123456" };
 const order = { symbol: "BTCUSDT", side: "Buy" as const, quantity: "0.001", limitPrice: "50000", orderLinkId: "epler-test-000001" };
@@ -45,6 +45,32 @@ describe("Bybit testnet Spot limit adapter", () => {
       return Response.json({ retCode: 0, result: { orderId: "test-order-id", orderLinkId: order.orderLinkId } });
     });
     await submitBybitTestnetLimitOrder(credentials, malicious, request);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Bybit testnet exchange rule checks", () => {
+  const instrument = {
+    symbol:"BTCUSDT",status:"Trading",baseCoin:"BTC",quoteCoin:"USDT",
+    minOrderQty:"0.001",maxOrderQty:"10",qtyStep:"0.001",tickSize:"0.1",minOrderAmt:"5"
+  };
+  it("rejects quantity and price that do not match exchange increments",()=>{
+    expect(()=>validateBybitTestnetInstrumentOrder(order,instrument)).not.toThrow();
+    expect(()=>validateBybitTestnetInstrumentOrder({...order,quantity:"0.0015"},instrument)).toThrow(/step\/tick/i);
+    expect(()=>validateBybitTestnetInstrumentOrder({...order,limitPrice:"50000.05"},instrument)).toThrow(/step\/tick/i);
+  });
+  it("rejects inactive symbols and out-of-range quantities",()=>{
+    expect(()=>validateBybitTestnetInstrumentOrder({...order,quantity:"0.0005"},instrument)).toThrow(/outside exchange limits/i);
+    expect(()=>validateBybitTestnetInstrumentOrder(order,{...instrument,status:"Closed"})).toThrow(/not currently tradable/i);
+  });
+  it("fetches instrument metadata only from the fixed testnet host",async()=>{
+    const request=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+      expect(String(url)).toBe("https://api-testnet.bybit.com/v5/market/instruments-info?category=spot&symbol=BTCUSDT");
+      expect(init?.redirect).toBe("error");
+      return Response.json({retCode:0,result:{list:[{symbol:"BTCUSDT",status:"Trading",baseCoin:"BTC",quoteCoin:"USDT",lotSizeFilter:{minOrderQty:"0.001",maxOrderQty:"10",qtyStep:"0.001",minOrderAmt:"5"},priceFilter:{tickSize:"0.1"}}]}});
+    });
+    const result=await getBybitTestnetInstrument("BTCUSDT",request);
+    expect(result.qtyStep).toBe("0.001");
     expect(request).toHaveBeenCalledTimes(1);
   });
 });
