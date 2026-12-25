@@ -21,7 +21,7 @@ export function supportsGenericOAuthFlow(provider: string): boolean {
 export type FinancialProviderReadiness = {
   provider: string;
   status: "read_only_api_available" | "spot_trading_preflight_available" | "official_partner_integration_required" | "adapter_not_implemented";
-  connectionMode: "read_only_api_key" | "official_partner_authorization" | "not_available";
+  connectionMode: "read_only_api_key" | "spot_api_key" | "official_partner_authorization" | "not_available";
   supportedScopes: string[];
   explanation: string;
 };
@@ -36,7 +36,7 @@ export function getFinancialProviderReadiness(): FinancialProviderReadiness[] {
     {
       provider: "coinsph",
       status: "spot_trading_preflight_available",
-      connectionMode: "read_only_api_key",
+      connectionMode: "spot_api_key",
       supportedScopes: ["balances", "trade_prepare"],
       explanation: "Read-only balances and a Spot-only limit-order preflight adapter are implemented. Exact-order confirmation is required; live submission remains feature-flagged off. Transfers and withdrawals are not supported."
     },
