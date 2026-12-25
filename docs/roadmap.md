@@ -67,7 +67,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
-- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Latest Android CI build succeeded after adding retries for transient Maven Central HTTP 429 throttling; debug APK artifact `epler-ai-android-debug` was uploaded by GitHub Actions run 310. Physical-device installation and testing remain pending.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Android CI is configured to build and upload a debug APK, but the latest observed run failed at Kotlin compilation in `MainActivity.kt` (`FirebaseMessaging.getInstance(FirebaseApp)` is not public in the resolved Firebase Messaging API). The development branch has a source fix; a fresh CI run is required to verify the build. Physical-device installation and testing remain pending.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
@@ -494,3 +494,14 @@ This audit is a development-branch record, not evidence of a passing CI run, liv
 - [ ] Test adding, switching, permission-isolating, and disconnecting multiple accounts for the same provider.
 
 This requirement is a product/UI roadmap item, not evidence that any third-party account is connected. The current account hub remains a scaffold until official provider flows are configured and tested.
+
+
+## Development branch audit — 2026-12-26
+
+- The active development target is `epler-ai-foundation`; keep all non-production work on this branch.
+- Branch comparison against `main` reports divergence: development is 630 commits ahead and 4 commits behind at the time of review. No merge, rebase, or force-update was performed because the divergent histories require a reviewed, conflict-aware reconciliation plan.
+- Latest inspected CI run (2026-12-25, run 51810359934): Worker/type-check/unit-test job passed; Android debug APK job failed during Kotlin compilation, not dependency throttling. The Firebase Messaging accessor was corrected on the development branch; verify with a new CI run before marking Android build complete.
+- Market-alert implementation and tests exist, including owner-scoped watchlists, closed-candle filtering, multi-timeframe scoring, stale-data rejection, and push-delivery queueing. FCM sender credentials and an end-to-end Firebase project/device test are still prerequisites; no live push delivery is claimed.
+- D1 migration review identified two competing migration-number pairs: `0015_portfolio_trading.sql` / `0015_scheduled_trading.sql`, `0016_bybit_testnet_vault.sql` / `0016_trading_authorizations.sql`, and `0017_bybit_testnet_order_intents.sql` / `0017_trading_authorization_audit.sql`. Resolve ordering/naming before any fresh database migration sequence is applied. Do not apply production migrations.
+- Provider documentation is present for financial partner onboarding and connected services. Coins.ph, Maya, and GCash remain gated on official partner/API access and credentials; documentation and mock-only adapter tests do not establish live connectivity.
+- Campaign planning, scheduling, approvals, execution, and cleanup have dedicated modules, migrations, and documentation. Treat actual social publishing and remote-account behavior as unverified until platform-approved credentials and integration tests are available.
