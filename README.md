@@ -76,3 +76,13 @@ Deployment is intentionally paused while the foundation is being improved and te
 
 - `GET /api/market/live-candles?market=crypto&symbol=BTCUSDT&timeframe=1h&limit=100` retrieves validated public Binance spot candles; only crypto spot is currently supported, and it does not access private account data.
 - `POST /api/trading/backtest` runs an authenticated historical moving-average crossover simulation with configured fees/slippage and optional Monte Carlo resampling; results are research-only, not live trading.
+
+### Virtual paper trading (simulation only)
+
+- Apply migration `0014_paper_trading.sql` before using the paper portfolio endpoints.
+- `GET /api/paper-portfolios` lists the signed-in owner's virtual portfolios.
+- `POST /api/paper-portfolios` creates one with `{"label":"Practice","virtualCash":10000}` (virtual USDT only).
+- `GET /api/paper-portfolios/:id` returns virtual cash, positions, and recent simulated orders.
+- `POST /api/paper-portfolios/:id/orders` accepts `{"symbol":"BTCUSDT","side":"buy","quantity":0.01}` or `side:"sell"`.
+- Simulated fills use the latest public Binance 1-minute candle close plus a fixed 5 bps slippage assumption and 10 bps fee. They are not executable quotes and do not model order-book depth.
+- This system cannot access real exchange balances or place real orders. It is long-only and uses virtual cash exclusively.
