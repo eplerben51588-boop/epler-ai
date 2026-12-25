@@ -17,6 +17,9 @@ describe("market alert setup scoring",()=>{
   expect(signal?.direction).toBe("buy_watch");
   expect(signal?.score).toBeGreaterThanOrEqual(75);
   expect(signal?.summary.limitations).toContain("This is a technical watch alert, not a prediction or guaranteed trade.");
+  expect(signal?.summary.confirmation).toBe("1h and 4h trend structure align");
+  expect(buildMarketSignal(analysis("15m"),analysis("4h"))?.summary.confirmation)
+    .toBe("15m and 4h trend structure align");
  });
  it("does not alert when timeframe trends conflict",()=>{
   expect(buildMarketSignal(analysis("1h","bullish"),analysis("4h","bearish"))).toBeNull();
