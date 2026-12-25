@@ -75,7 +75,10 @@ export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
     return c.scopes.every(s => typeof s === "string" && s.trim().length > 0 && s.length <= 150);
   } catch { return false; }
 }
-async function requireOwner(request: Request, env: Env): Promise<string | Response> {\n  const owner = await requireSessionOwner(request, env);\n  return owner instanceof Response ? reply({ error: "Sign in to EPLER AI first." }, owner.status) : owner.ownerId;\n}
+async function requireOwner(request: Request, env: Env): Promise<string | Response> {
+  const owner = await requireSessionOwner(request, env);
+  return owner instanceof Response ? reply({ error: "Sign in to EPLER AI first." }, owner.status) : owner.ownerId;
+}
 
 export async function handleConnectionRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (!url.pathname.startsWith("/api/connections")) return reply({ error: "Not found." }, 404);
