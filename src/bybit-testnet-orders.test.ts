@@ -41,7 +41,7 @@ describe("Bybit testnet Spot limit adapter", () => {
   it("never accepts a production URL or a caller-selected endpoint", async () => {
     const malicious = { ...order, endpoint: "https://api.bybit.com" } as typeof order;
     const request = vi.fn(async (url: RequestInfo | URL) => {
-      expect(String(url)).toStartWith("https://api-testnet.bybit.com/");
+      expect(String(url)).toMatch(/^https:\/\/api-testnet\.bybit\.com\//);
       return Response.json({ retCode: 0, result: { orderId: "test-order-id", orderLinkId: order.orderLinkId } });
     });
     await submitBybitTestnetLimitOrder(credentials, malicious, request);
