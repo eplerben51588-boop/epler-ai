@@ -51,3 +51,21 @@ $("market-watch-form")?.addEventListener("submit",async event=>{
 $("market-alert-refresh")?.addEventListener("click",loadMarketAlerts);
 loadMarketAlerts();
 if(typeof window!=="undefined")window.setInterval(()=>{if(document.visibilityState==="visible")loadMarketAlerts()},60_000);
+
+const pushStatus=$("market-alert-push-status");
+window.eplerNativePushToken=async function(token,error){
+ if(error){if(pushStatus)pushStatus.textContent=error;return}
+ if(!token)return;
+ try{
+  const result=await api("/api/market-alerts/push-token",{method:"POST",body:JSON.stringify({token})});
+  if(pushStatus)pushStatus.textContent=result.deliveryConfigured?"This Android device is registered for market alerts.":"Device registered; server-side Firebase sender credentials still need configuration.";
+ }catch(e){if(pushStatus)pushStatus.textContent=e.message+" Open EPLER and sign in to finish registering this device."}
+};
+$("market-alert-enable-push")?.addEventListener("click",()=>{
+ if(!window.EplerNative||typeof window.EplerNative.requestMarketAlertPush!=="function"){
+  if(pushStatus)pushStatus.textContent="Open this page in the EPLER AI Android app to enable native push notifications.";
+  return;
+ }
+ if(pushStatus)pushStatus.textContent="Requesting Android notification permission…";
+ if(!window.EplerNative.requestMarketAlertPush()&&pushStatus)pushStatus.textContent="Could not start Android notification registration.";
+});
