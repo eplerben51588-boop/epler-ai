@@ -1,104 +1,133 @@
 /**
- * LLM Chat Application Template
+ * EPLER AI — Cloudflare Worker API
  *
- * A simple chat application using Cloudflare Workers AI.
- * This template demonstrates how to implement an LLM-powered chat interface with
- * streaming responses using Server-Sent Events (SSE).
- *
- * @license MIT
+ * Secure, same-origin chat endpoint with streamed Workers AI responses.
+ * Production deployment is intentionally not part of this change.
  */
 import { Env, ChatMessage } from "./types";
 
-// Model ID for Workers AI model
-// https://developers.cloudflare.com/workers-ai/models/
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 12_000;
+const SYSTEM_PROMPT = [
+  "You are EPLER AI, a capable, honest, and practical personal AI assistant.",
+  "Be clear, accurate, and useful. Ask a focused question when essential information is missing.",
+  "Never claim to have accessed an account, changed a file, run a test, deployed software, or completed an action unless a connected tool confirms it.",
+  "Distinguish verified facts from assumptions, estimates, opinions, and predictions.",
+  "Protect the user's privacy. Never request passwords, API keys, access tokens, or recovery codes in chat.",
+  "Ask for explicit approval before consequential actions such as publishing, deploying, spending money, sending messages, deleting data, or changing security permissions.",
+  "When a task is too large, break it into clear stages and report what is and is not complete."
+].join(" ");
 
-// Default system prompt
-const SYSTEM_PROMPT =
-	"You are a helpful, friendly assistant. Provide concise and accurate responses.";
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
 
 export default {
-	/**
-	 * Main request handler for the Worker
-	 */
-	async fetch(
-		request: Request,
-		env: Env,
-		ctx: ExecutionContext,
-	): Promise<Response> {
-		const url = new URL(request.url);
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
 
-		// Handle static assets (frontend)
-		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
-			return env.ASSETS.fetch(request);
-		}
+    if (url.pathname === "/api/health") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
+    }
 
-		// API Routes
-		if (url.pathname === "/api/chat") {
-			// Handle POST requests for chat
-			if (request.method === "POST") {
-				return handleChatRequest(request, env);
-			}
+    if (url.pathname === "/api/chat") {
+      if (request.method !== "POST") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      return handleChatRequest(request, env);
+    }
 
-			// Method not allowed for other request types
-			return new Response("Method not allowed", { status: 405 });
-		}
-
-		// Handle 404 for unmatched routes
-		return new Response("Not found", { status: 404 });
-	},
+    // Static frontend assets are served by the Workers Assets binding.
+    return env.ASSETS.fetch(request);
+  }
 } satisfies ExportedHandler<Env>;
 
-/**
- * Handles chat API requests
- */
-async function handleChatRequest(
-	request: Request,
-	env: Env,
-): Promise<Response> {
-	try {
-		// Parse JSON request body
-		const { messages = [] } = (await request.json()) as {
-			messages: ChatMessage[];
-		};
+async function handleChatRequest(request: Request, env: Env): Promise<Response> {
+  try {
+    const declaredLength = Number(request.headers.get("content-length") || "0");
+    if (declaredLength > MAX_BODY_BYTES) {
+      return json({ error: "Request is too large." }, 413);
+    }
 
-		// Add system prompt if not present
-		if (!messages.some((msg) => msg.role === "system")) {
-			messages.unshift({ role: "system", content: SYSTEM_PROMPT });
-		}
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return json({ error: "Request is too large." }, 413);
+    }
 
-		const stream = await env.AI.run(
-			MODEL_ID,
-			{
-				messages,
-				max_tokens: 1024,
-				stream: true,
-			},
-			{
-				// Uncomment to use AI Gateway
-				// gateway: {
-				//   id: "YOUR_GATEWAY_ID", // Replace with your AI Gateway ID
-				//   skipCache: false,      // Set to true to bypass cache
-				//   cacheTtl: 3600,        // Cache time-to-live in seconds
-				// },
-			},
-		);
+    let payload: unknown;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400);
+    }
 
-		return new Response(stream, {
-			headers: {
-				"content-type": "text/event-stream; charset=utf-8",
-				"cache-control": "no-cache",
-				connection: "keep-alive",
-			},
-		});
-	} catch (error) {
-		console.error("Error processing chat request:", error);
-		return new Response(
-			JSON.stringify({ error: "Failed to process request" }),
-			{
-				status: 500,
-				headers: { "content-type": "application/json" },
-			},
-		);
-	}
+    if (!payload || typeof payload !== "object" || !("messages" in payload)) {
+      return json({ error: "A messages array is required." }, 400);
+    }
+
+    const rawMessages = (payload as { messages?: unknown }).messages;
+    if (!Array.isArray(rawMessages) || rawMessages.length === 0) {
+      return json({ error: "Send at least one message." }, 400);
+    }
+    if (rawMessages.length > MAX_MESSAGES) {
+      return json({ error: `A maximum of ${MAX_MESSAGES} messages is allowed.` }, 400);
+    }
+
+    // Only accept user/assistant turns. The server always owns the system prompt.
+    const messages: ChatMessage[] = [];
+    for (const item of rawMessages) {
+      if (!item || typeof item !== "object") {
+        return json({ error: "Each message must be an object." }, 400);
+      }
+      const candidate = item as { role?: unknown; content?: unknown };
+      if (candidate.role !== "user" && candidate.role !== "assistant") {
+        return json({ error: "Message roles must be user or assistant." }, 400);
+      }
+      if (typeof candidate.content !== "string") {
+        return json({ error: "Message content must be text." }, 400);
+      }
+      const content = candidate.content.trim();
+      if (!content || content.length > MAX_MESSAGE_CHARS) {
+        return json({ error: `Each message must contain 1 to ${MAX_MESSAGE_CHARS} characters.` }, 400);
+      }
+      messages.push({ role: candidate.role, content });
+    }
+
+    if (!messages.some((message) => message.role === "user")) {
+      return json({ error: "At least one user message is required." }, 400);
+    }
+
+    const stream = await env.AI.run(
+      MODEL_ID,
+      {
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        max_tokens: 1536,
+        stream: true
+      }
+    );
+
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-store, no-transform",
+        "connection": "keep-alive",
+        "x-content-type-options": "nosniff"
+      }
+    });
+  } catch (error) {
+    console.error("EPLER AI chat request failed:", error);
+    return json({ error: "EPLER AI could not complete that request. Please try again." }, 502);
+  }
 }
