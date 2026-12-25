@@ -102,3 +102,30 @@ AI enhancement cannot recover every detail that was never captured, guarantee au
 - For existing videos, use a post-processing pipeline that estimates frame-to-frame camera motion, smooths the camera path, warps frames, and crops/reframes the result. Offer strength and crop controls because stronger stabilization generally reduces the usable field of view.
 - For photos, distinguish camera-shake blur from subject-motion blur and missed focus. Multi-frame/burst alignment can help only when multiple usable frames exist; single-image AI deblur is an estimate, not guaranteed recovery of true original detail.
 - Clearly communicate that no system can guarantee perfect repair of every shaky or blurred image/video. Show a quality/confidence warning when frames are missing, motion is extreme, or reconstruction would invent details.
+
+
+## AI product advertisement video studio (planned)
+
+The media studio should support a complete product-ad workflow, not only a one-click video generator.
+
+### Inputs and creative planning
+- Accept a product photo set, user-provided footage, a product URL, or a written brief. Ask for missing factual details rather than inventing them.
+- Extract and structure product name, verified features, audience, offer, price and validity dates (when supplied), brand voice, target platform, language, and call to action.
+- Produce a creative brief, hook options, script, storyboard, shot list, and estimated duration for user review before expensive generation.
+
+### Production and editing
+- Assemble user footage, generated scenes, product cutouts, motion graphics, transitions, titles, captions, voice-over, and licensed or user-provided music.
+- Keep the real product recognizable. Do not alter logos, packaging, safety labels, or key product attributes in ways that misrepresent the item.
+- Provide a timeline with editable scenes, text, voice, music, timing, and brand styling. Permit regeneration of an individual scene instead of forcing a full rerender.
+- Support brand kits and templates, plus localized voice/caption variants and multiple creative versions for controlled A/B testing.
+- Export vertical, square, and landscape formats with platform-appropriate dimensions and duration presets. Provide a downloadable final video and project assets.
+
+### Truth, rights, and approval
+- Treat product claims, prices, discounts, testimonials, endorsements, certifications, and performance statements as user-supplied facts that need verification or explicit confirmation. Never fabricate reviews, endorsements, test results, scarcity, or guarantees.
+- Use only user-owned, licensed, or otherwise authorized logos, footage, music, fonts, and likenesses. Make synthetic scenes, generated voices, and materially altered product depictions identifiable in the project review.
+- Present a preview, disclose generation/provider costs where applicable, and require the user's explicit approval before publishing or spending. Creating a draft does not authorize posting an advertisement.
+- Keep source assets unchanged, track generated derivatives and provider provenance, and offer deletion/export controls.
+
+### Provider and runtime boundaries
+- Use a provider adapter so video/image/audio generation services can be selected based on capability, quality, regional availability, latency, and price. Do not imply that Workers AI alone supplies every generation modality.
+- Run long renders as cancellable asynchronous jobs with progress, retry limits, storage quotas, and thermal-aware on-device fallbacks where practical.
