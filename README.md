@@ -12,7 +12,8 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 - `GET /api/health` endpoint for basic API availability checks.
 - Responsive dark glass-style EPLER AI interface.
 - Product Advertisement Media Studio at `/media-studio.html`: campaign briefs, creative-style and format presets, editable scene storyboards, local-only product image/video previews, and downloadable JSON/Markdown planning files.
-- `GET /api/media/capabilities` reports which generation services are actually configured; the current implementation explicitly reports planning-only mode.\n- Private media API routes are implemented behind Cloudflare Access JWT verification and optional D1/R2 bindings; they fail closed until account resources are provisioned. Uploads are not enabled in the browser yet.
+- `GET /api/media/capabilities` reports which generation services are actually configured; the current implementation explicitly reports planning-only mode.
+- Private media API routes are implemented behind Cloudflare Access JWT verification and optional D1/R2 bindings; they fail closed until account resources are provisioned. Uploads are not enabled in the browser yet.
 - Safe text rendering using DOM `textContent` rather than injecting user or model text as HTML.
 - Client-side conversation history for the current page session only.
 
