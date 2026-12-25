@@ -221,3 +221,14 @@ The current catalog displays a planned capacity of up to three accounts per serv
 - [x] Add one shared provider-identifier registry for all 20 services in the Connect Accounts catalog and use it to validate permission requests.
 - [x] Expand the permission request screen to select any catalog service while keeping requests read-only and pending until explicit approval.
 - [ ] Replace duplicated UI provider metadata with a generated/shared manifest and add contract tests that prevent the catalog, permission API, and provider adapters from drifting apart.
+
+
+## Browser voice interaction — initial implementation
+
+- [x] Add opt-in, tap-to-start browser speech recognition when the browser exposes the Web Speech API; place the transcript in the composer for review and manual sending.
+- [x] Add tap-to-speak for the latest assistant response using the browser's local speech synthesis interface where available.
+- [ ] Add a user-selectable voice inventory and preferred voice persistence; voice gender and language availability vary by device/browser and must not be assumed.
+- [ ] Add native Android microphone permission handling and speech services with visible recording state, explicit stop, and on-device/cloud processing disclosure.
+- [ ] Test microphone and speech behavior on the target TECNO device and supported browsers; provide typed-input fallback everywhere.
+
+Voice input is not automatic: the user starts it, reviews the transcript, and presses Send. Browser speech recognition may use a browser/vendor speech service; users must review its privacy behavior. Spoken output is on-demand and uses the browser's available voice, not a guaranteed male voice.
