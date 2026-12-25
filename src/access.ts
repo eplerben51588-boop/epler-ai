@@ -11,7 +11,8 @@ interface AccessClaims {
   email?: string;
 }
 
-type AccessJwk = JsonWebKey & { kid?: string; kty?: string };\ninterface JwkSet { keys: AccessJwk[]; }
+type AccessJwk = JsonWebKey & { kid?: string; kty?: string };
+interface JwkSet { keys: AccessJwk[]; }
 let cachedKeys: { expiresAt: number; keys: AccessJwk[] } | undefined;
 
 function decodeBase64Url(value: string): Uint8Array {
