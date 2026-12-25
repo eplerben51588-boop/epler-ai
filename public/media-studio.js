@@ -8,6 +8,10 @@
   const jsonButton = document.getElementById("export-json");
   const briefButton = document.getElementById("export-brief");
   const status = document.getElementById("export-status");
+  const assetInput = document.getElementById("assets");
+  const assetPreview = document.getElementById("asset-preview");
+  const providerStatus = document.getElementById("provider-status");
+  let assetUrls = [];
   let project = null;
 
   const styleNames = {
@@ -134,6 +138,7 @@
       durationSeconds:Number(value("duration")),
       offer:value("offer"),
       brandVoice:value("brandvoice"),
+      assets:Array.from(assetInput.files || []).slice(0,12).map(file=>({name:file.name,type:file.type,sizeBytes:file.size,uploaded:false})),
       status:"draft-storyboard",
       providerStatus:"not-connected",
       scenes:[]
