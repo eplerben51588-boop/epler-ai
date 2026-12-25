@@ -8,7 +8,7 @@ type WatchRow = { watch_id:string; owner_id:string; market:MarketAlertMarket; sy
 type Signal = { direction:"buy_watch"|"sell_watch"; score:number; referencePrice:number; signalKey:string; summary:Record<string,unknown> };
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const MAX_WATCHES=5, SCAN_INTERVAL_MS=15*60_000;
-const DURATIONS:Record<string,number>={"15m":900_000,"1h":3_600_000,"4h":14_400_000,"1d":86_400_000};
+const DURATIONS:Record<string,number>={"15m":900_000,"1h":3_600_000,"4h":14_400_000,"1d":86_400_000,"1w":604_800_000};
 
 async function owner(request:Request,env:Env):Promise<string|Response>{
  const url=new URL(request.url);
