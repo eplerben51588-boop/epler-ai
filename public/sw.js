@@ -1,5 +1,5 @@
-const CACHE_NAME = "epler-ai-shell-v1";
-const SHELL = ["/", "/index.html", "/chat.js", "/manifest.webmanifest", "/icons/epler-ai.svg"];
+const CACHE_NAME = "epler-ai-shell-v2";
+const SHELL = ["/", "/index.html", "/chat.js", "/manifest.webmanifest", "/icons/epler-ai.svg", "/connections.html", "/connections.js", "/permissions.html", "/permissions.js", "/media-studio.html", "/media-studio.js", "/memory.html", "/memory.js", "/missions.html", "/missions.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)));
@@ -23,13 +23,14 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
+    const cachePath = url.pathname === "/" ? "/index.html" : url.pathname;
     event.respondWith(fetch(request).then((response) => {
       if (response.ok) {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+        caches.open(CACHE_NAME).then((cache) => cache.put(cachePath, copy));
       }
       return response;
-    }).catch(async () => (await caches.match(request)) || (await caches.match("/index.html"))));
+    }).catch(async () => (await caches.match(request)) || (await caches.match(cachePath)) || (await caches.match("/index.html"))));
     return;
   }
 
