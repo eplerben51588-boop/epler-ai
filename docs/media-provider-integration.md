@@ -56,3 +56,8 @@ Do not accept long-running render requests as successful until durable job creat
 - Keep originals unchanged; label generated or reconstructed content and retain provider provenance.
 - Never fabricate product claims, testimonials, endorsements, certifications, or performance data.
 - Require separate explicit confirmation for publishing or spending; generation approval is not publishing approval.
+
+
+## fal.ai
+
+The first video provider adapter is fal.ai. See docs/fal-ai-integration.md for the Queue API contract, server-side secret requirements, model selection, and activation gates. Provider submission remains disabled until authenticated approval, durable dispatch, cost controls, and private artifact storage are active.
