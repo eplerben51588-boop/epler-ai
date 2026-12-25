@@ -29,4 +29,28 @@ describe("campaign scheduler",()=>{
   expect(()=>buildCampaignSchedule({...plan,totalVideos:9},[])).toThrow();
   expect(()=>buildCampaignSchedule(plan,[{platform:"facebook",accountId:"page-1",connectionId:"conn-fb"}])).toThrow();
  });
+ it("rejects duplicate platforms and ambiguous duplicate account mappings",()=>{
+  expect(()=>buildCampaignSchedule({...plan,platforms:["facebook","facebook"]},[
+   {platform:"facebook",accountId:"page-1",connectionId:"conn-fb"}
+  ])).toThrow();
+  expect(()=>buildCampaignSchedule(plan,[
+   {platform:"facebook",accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"facebook",accountId:"page-2",connectionId:"conn-fb-2"},
+   {platform:"tiktok",accountId:"user-1",connectionId:"conn-tt"}
+  ])).toThrow();
+ });
+ it("rejects impossible calendar dates, malformed posting times, and incomplete account identity",()=>{
+  expect(()=>buildCampaignSchedule({...plan,startDate:"2027-02-30",endDateInclusive:"2027-03-03",totalVideos:12},[
+   {platform:"facebook",accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok",accountId:"user-1",connectionId:"conn-tt"}
+  ])).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,postingTimes:["9am","14:00","19:00"]},[
+   {platform:"facebook",accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok",accountId:"user-1",connectionId:"conn-tt"}
+  ])).toThrow();
+  expect(()=>buildCampaignSchedule(plan,[
+   {platform:"facebook",accountId:"",connectionId:"conn-fb"},
+   {platform:"tiktok",accountId:"user-1",connectionId:"conn-tt"}
+  ])).toThrow();
+ });
 });
