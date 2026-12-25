@@ -60,8 +60,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build debug APK
-        run: gradle -p android --no-daemon assembleDebug
+      - name: Build debug APK (retry transient repository throttling)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle -p android --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Android dependency resolution failed; retrying after a short cooldown (attempt $attempt/3)."
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Android build failed after three attempts."
+          exit 1
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
