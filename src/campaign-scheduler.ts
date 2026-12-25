@@ -65,10 +65,13 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
 
 export function buildCampaignSchedule(
   plan: CampaignApprovalPlan,
-  accounts: ScheduledCampaignAccount[]
+  accounts: ScheduledCampaignAccount[],
+  startDay = 1,
+  maxDays = 30
 ): CampaignSchedule {
   if (!plan.campaignId || plan.videosPerDay !== 3 || plan.totalVideos < 3 ||
-      plan.postingTimes.length !== 3 || !plan.platforms.length) {
+      plan.postingTimes.length !== 3 || !plan.platforms.length || !Number.isInteger(startDay) || startDay < 1 ||
+      !Number.isInteger(maxDays) || maxDays < 1 || maxDays > 30) {
     throw new Error("Campaign schedule must contain exactly three daily posting slots and valid platforms.");
   }
   const start = Date.parse(plan.startDate + "T00:00:00Z");
@@ -84,7 +87,7 @@ export function buildCampaignSchedule(
   const posts: ScheduledCampaignPost[] = [];
   const generationJobs: ScheduledGenerationJob[] = [];
   const days = Math.floor((end - start) / 86400000) + 1;
-  for (let day = 1; day <= days; day++) {
+  for (let day = startDay; day <= Math.min(days, startDay + maxDays - 1); day++) {
     const date = addDays(plan.startDate, day - 1);
     for (let video = 1; video <= 3; video++) {
       const scheduledAt = zonedTimeToUtc(date, plan.postingTimes[video - 1], plan.timeZone);
