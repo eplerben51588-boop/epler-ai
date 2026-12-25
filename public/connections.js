@@ -34,7 +34,9 @@ const DEFAULT_ACCOUNT_LIMIT=3;
 const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
 let connectedAccounts=[];
 let configuredProviders=[];
+let financialApiProviders=[];
 let providerAccountLimits={};
+const balanceSnapshots={};
 let savedProfiles=[];
 // Provider-specific limits will be supplied by verified integration metadata.
 const accountLimit=service=>service.maxAccounts||providerAccountLimits[service.id]||DEFAULT_ACCOUNT_LIMIT;
@@ -60,11 +62,13 @@ function render(){
    const count=accountCounts[service.id]||0,limit=accountLimit(service);
    const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
    const connect=document.createElement("button");connect.type="button";connect.className="btn";
-   const configured=configuredProviders.includes(service.id);
+   const financialReady=financialApiProviders.includes(service.id);
+   const configured=configuredProviders.includes(service.id)||financialReady;
    connect.textContent=configured?"Add account":"Not available yet";
    connect.disabled=!configured || count>=limit;
-   connect.title=configured?"Continue to the provider official authorization page.":"This provider is listed, but its official integration is not configured yet.";
+   connect.title=financialReady?"Add a dedicated read-only API key. Never enable trading, transfers, or withdrawals.":configured?"Continue to the provider official authorization page.":"This provider is listed, but its official integration is not configured yet.";
    connect.addEventListener("click",async()=>{
+    if(financialReady){openFinancialConnect(service);return;}
     connect.disabled=true;connect.textContent="Connecting…";
     try{
      const response=await fetch("/api/connections/"+encodeURIComponent(service.id)+"/start",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"}});
@@ -111,6 +115,19 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({label:next})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Rename failed.");await loadAccounts()}
      catch(error){alert(error.message||"Rename failed.");rename.disabled=false}
     });
+    if(["binance","bybit"].includes(account.provider)&&account.status==="connected"){
+     const readBalance=document.createElement("button");readBalance.type="button";readBalance.className="btn";readBalance.textContent="Read balances once";
+     readBalance.addEventListener("click",async()=>{
+      readBalance.disabled=true;readBalance.textContent="Reading…";
+      try{
+       const res=await fetch("/api/financial-connections/"+encodeURIComponent(account.connection_id)+"/balances",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:"{}"});
+       const data=await res.json();if(!res.ok)throw new Error(data.error||"Balance read failed.");
+       balanceSnapshots[account.connection_id]=data.balances||[];
+       await loadAccounts();
+      }catch(error){alert(error.message||"Balance read failed.");readBalance.disabled=false;readBalance.textContent="Read balances once";}
+     });
+     actions.append(readBalance);
+    }
     const refresh=document.createElement("button");refresh.type="button";refresh.className="btn";refresh.textContent="Refresh token";
     refresh.disabled=account.status==="disconnected";
     refresh.addEventListener("click",async()=>{
@@ -126,6 +143,9 @@ function render(){
      catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
     });
     actions.append(rename,refresh,remove);line.append(label,actions);card.append(line);
+    if(balanceSnapshots[account.connection_id]){
+     const output=document.createElement("pre");output.className="balance-output";output.textContent=JSON.stringify(balanceSnapshots[account.connection_id],null,2);card.append(output);
+    }
    }
    grid.append(card);
   }
@@ -136,7 +156,7 @@ function render(){
 async function loadAccounts(){
  try{
   const [res,profilesRes]=await Promise.all([fetch("/api/connections",{credentials:"same-origin"}),fetch("/api/account-profiles",{credentials:"same-origin"})]);
-  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{ };}
+  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];financialApiProviders=Array.isArray(data.financialApiProviders)?data.financialApiProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{ };}
   if(profilesRes.ok){const data=await profilesRes.json();savedProfiles=Array.isArray(data.profiles)?data.profiles:[];}
  }catch{}
  for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&(a.status==="connected"||a.status==="needs_reauthorization")).length;
@@ -147,3 +167,36 @@ document.getElementById("filter").addEventListener("change",render);
 const requestedCategory=new URLSearchParams(window.location.search).get("category");
 if(Object.prototype.hasOwnProperty.call(labels,requestedCategory))document.getElementById("filter").value=requestedCategory;
 loadAccounts();
+
+
+function openFinancialConnect(service){
+ const dialog=document.getElementById("financial-connect-dialog");
+ const provider=document.getElementById("financial-provider");
+ const title=document.getElementById("financial-connect-title");
+ const form=document.getElementById("financial-connect-form");
+ provider.value=service.id;
+ title.textContent="Connect "+service.name+" · read-only";
+ form.reset();
+ dialog.showModal();
+}
+document.getElementById("financial-connect-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ const submit=form.querySelector('button[type="submit"]');
+ const apiKey=document.getElementById("financial-api-key");
+ const apiSecret=document.getElementById("financial-api-secret");
+ submit.disabled=true;submit.textContent="Verifying securely…";
+ try{
+  const response=await fetch("/api/financial-connections/"+encodeURIComponent(document.getElementById("financial-provider").value),{
+   method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
+   body:JSON.stringify({apiKey:apiKey.value,apiSecret:apiSecret.value,label:document.getElementById("financial-account-label").value})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Could not verify this read-only API key.");
+  apiKey.value="";apiSecret.value="";document.getElementById("financial-connect-dialog").close();
+  await loadAccounts();
+  alert("Read-only account connected. You can choose Read balances once on its account card. No trading or withdrawal access was granted.");
+ }catch(error){alert(error.message||"Connection failed.");}
+ finally{apiKey.value="";apiSecret.value="";submit.disabled=false;submit.textContent="Verify and connect";}
+});
+document.getElementById("financial-connect-cancel").addEventListener("click",()=>document.getElementById("financial-connect-dialog").close());
