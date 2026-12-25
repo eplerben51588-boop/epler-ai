@@ -128,8 +128,8 @@ function isMultipleOfStep(value:string,step:string):boolean{
 export function validateBybitTestnetInstrumentOrder(order:BybitTestnetLimitOrder,instrument:BybitTestnetInstrument):void{
   validateBybitTestnetLimitOrder(order);
   if(instrument.symbol!==order.symbol||instrument.status!=="Trading")throw new Error("Spot symbol is not currently tradable on testnet.");
-  if(!isMultipleOfStep(order.quantity,instrument.qtyStep)||!isMultipleOfStep(order.limitPrice,instrument.tickSize))throw new Error("Quantity or price does not match the exchange step/tick size.");
   if(Number(order.quantity)<Number(instrument.minOrderQty)||Number(order.quantity)>Number(instrument.maxOrderQty))throw new Error("Order quantity is outside exchange limits.");
+  if(!isMultipleOfStep(order.quantity,instrument.qtyStep)||!isMultipleOfStep(order.limitPrice,instrument.tickSize))throw new Error("Quantity or price does not match the exchange step/tick size.");
   const notional=Number(order.quantity)*Number(order.limitPrice);
   if(instrument.minOrderAmt&&notional<Number(instrument.minOrderAmt))throw new Error("Order value is below the exchange minimum.");
 }
