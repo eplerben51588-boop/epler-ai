@@ -3,6 +3,10 @@ package ai.epler.mobile
 import android.app.Activity
 import android.os.Build
 import android.provider.Settings
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import org.json.JSONObject
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -17,6 +21,7 @@ import android.widget.FrameLayout
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingFileChooser: android.webkit.ValueCallback<Array<Uri>>? = null
+    private var textToSpeech: TextToSpeech? = null
     private val trustedHost = Uri.parse(BuildConfig.EPLER_AI_URL).host
     private val appPackages = mapOf(
         "gmail" to "com.google.android.gm",
@@ -63,6 +68,35 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun startVoiceInput(): Boolean {
+            if (!isTrustedPage()) return false
+            return try {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to EPLER AI")
+                }
+                startActivityForResult(intent, voiceRequest)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun speak(text: String): Boolean {
+            if (!isTrustedPage() || text.isBlank() || text.length > 4000) return false
+            return try {
+                textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "epler-ai-reply") != TextToSpeech.ERROR
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun stopSpeech(): Boolean {
+            if (!isTrustedPage()) return false
+            textToSpeech?.stop()
+            return true
+        }
+
+        @JavascriptInterface
         fun enableFloatingAssistant(): Boolean {
             if (!isTrustedPage()) return false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
@@ -85,9 +119,13 @@ class MainActivity : Activity() {
     }
 
     private val filePicker = 4107
+    private val voiceRequest = 4108
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        textToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) textToSpeech?.language = Locale.getDefault()
+        }
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -143,7 +181,14 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == filePicker) {
+        if (requestCode == voiceRequest) {
+            if (resultCode == RESULT_OK && data != null) {
+                val transcript = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                if (!transcript.isNullOrBlank() && ::webView.isInitialized) {
+                    webView.evaluateJavascript("window.eplerNativeVoiceResult && window.eplerNativeVoiceResult(" + JSONObject.quote(transcript) + ")", null)
+                }
+            }
+        } else if (requestCode == filePicker) {
             val results = if (resultCode == RESULT_OK && data != null) {
                 val clip = data.clipData
                 when {
@@ -171,6 +216,9 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.removeJavascriptInterface("EplerNative")
