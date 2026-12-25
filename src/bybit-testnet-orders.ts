@@ -78,9 +78,9 @@ async function signedGet(credentials:BybitTestnetCredentials,path:string,query:s
   if(!response.ok||payload.retCode!==0)throw new Error("Bybit testnet read request failed.");
   return payload;
 }
-export async function getBybitTestnetInstrument(credentials:BybitTestnetCredentials,symbol:string,request:FetchLike=fetch):Promise<BybitTestnetInstrument>{
+export async function getBybitTestnetInstrument(symbol:string,request:FetchLike=fetch):Promise<BybitTestnetInstrument>{
   if(!/^[A-Z0-9]{5,24}$/.test(symbol))throw new Error("Invalid Spot symbol.");
-  const payload=await signedOrPublicGet(credentials,"/v5/market/instruments-info","category=spot&symbol="+encodeURIComponent(symbol),request);
+  const payload=await signedOrPublicGet("/v5/market/instruments-info","category=spot&symbol="+encodeURIComponent(symbol),request);
   const result=payload.result as Record<string,unknown>|undefined, list=result?.list;
   if(!Array.isArray(list)||!list.length)throw new Error("Spot symbol was not found on Bybit testnet.");
   const item=list[0] as Record<string,unknown>,lot=item.lotSizeFilter as Record<string,unknown>,price=item.priceFilter as Record<string,unknown>;
@@ -89,7 +89,7 @@ export async function getBybitTestnetInstrument(credentials:BybitTestnetCredenti
     typeof price?.tickSize!=="string")throw new Error("Bybit returned incomplete instrument rules.");
   return {symbol,status:item.status,baseCoin:item.baseCoin,quoteCoin:item.quoteCoin,minOrderQty:lot.minOrderQty,maxOrderQty:lot.maxOrderQty,qtyStep:lot.qtyStep,tickSize:price.tickSize,minOrderAmt:typeof lot.minOrderAmt==="string"?lot.minOrderAmt:undefined};
 }
-async function signedOrPublicGet(credentials:BybitTestnetCredentials,path:string,query:string,request:FetchLike):Promise<Record<string,unknown>>{
+async function signedOrPublicGet(path:string,query:string,request:FetchLike):Promise<Record<string,unknown>>{
   // Market metadata is public, so no API key permissions or signature are needed.
   const response=await request(TESTNET_ORIGIN+path+"?"+query,{method:"GET",headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
   const payload=await readJson(response);
