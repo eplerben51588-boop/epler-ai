@@ -1,0 +1,211 @@
+# EPLER AI — Development Roadmap
+
+This roadmap is intentionally staged. A phase is not complete until its code is implemented, tested, and documented. Production deployment is a separate owner-approved release decision.
+
+## Phase 0 — Stabilize the web foundation
+
+- [x] Replace the retired Workers AI model identifier with a currently documented model.
+- [x] Validate chat payload shape, message roles, body size, and message count.
+- [x] Keep system instructions server-owned.
+- [x] Add a basic API health route.
+- [x] Remove unsafe HTML insertion from chat rendering.
+- [x] Rebrand the browser UI and improve small-screen layout.
+- [ ] Run TypeScript checks and Worker dry-run.
+- [ ] Add automated tests for validation and streaming behavior.
+- [ ] Verify model inference against the configured Cloudflare account.
+
+## Phase 1 — Secure application foundation
+
+- [ ] Authentication and session management.
+- [ ] Per-user and per-IP rate limiting with privacy-conscious controls.
+- [ ] Structured request/response schemas and versioned API.
+- [ ] Redacted audit events and operational health metrics.
+- [ ] Error classification, retries, timeouts, and cancellation.
+- [ ] Secrets and environment configuration review.
+
+## Phase 2 — Mission Commander
+
+- [ ] Goal decomposition and task plans.
+- [ ] Durable task state, progress, retries, and cancellation.
+- [ ] Approval checkpoints for consequential actions.
+- [ ] Result verification and clear failure reporting.
+- [ ] User-visible task history and downloadable reports.
+
+## Phase 3 — Memory and knowledge
+
+- [ ] Opt-in profile and project memory.
+- [ ] Memory inspection, correction, export, and deletion.
+- [ ] Source-linked knowledge retrieval.
+- [ ] Context compression and conflict handling.
+- [ ] Retention and provider data-flow controls.
+
+## Phase 4 — Specialist capabilities
+
+- [ ] Research and fact-check specialist.
+- [ ] Software engineering and QA specialist.
+- [ ] Business and operations specialist.
+- [ ] Finance and market-analysis specialist with evidence and risk labels.
+- [ ] Creative and document-production specialist.
+- [ ] Education and science/research specialist.
+- [ ] Specialist evaluation, cost controls, and quality monitoring.
+
+## Phase 5 — Browser and native mobile apps
+
+- [x] Add installable PWA manifest, app icon, and standalone mobile display mode.
+- [x] Add a minimal offline application shell; API responses and private user data are never cached.
+- [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
+- [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing.
+- [ ] Voice input and spoken responses.
+- [ ] User-controlled floating overlay.
+- [ ] Explicitly permissioned accessibility workflows.
+- [ ] Local settings, notifications, and file sharing.
+- [ ] Offline capability discovery and model/resource limits.
+
+## Phase 6 — Camera, media studio, and integrations
+
+- [ ] User-owned file and artifact library with preview, export, download, and deletion controls.
+- [ ] Photo enhancement and shake repair: detect camera shake and motion blur; apply supported OIS/EIS at capture, multi-frame alignment when burst/source frames are available, gyro-assisted correction where sensor data exists, deblur and detail recovery, denoise, exposure and white-balance correction, HDR/tone recovery, upscaling, portrait refinement, background/object cleanup, glare/reflection/shadow removal, and batch workflows. Offer strength controls and warn when blur cannot be reliably reconstructed.
+- [ ] Video shake repair: analyze motion across frames and stabilize handheld footage using supported CameraX/Camera2 hardware stabilization during capture and post-capture gyro/visual-motion stabilization; correct rolling-shutter/jitter where feasible, with adjustable crop/smoothness and horizon leveling. Preserve the original and warn when severe motion, blur, or missing detail cannot be fully repaired.
+- [ ] Video enhancement: temporal denoise, deblur where feasible, exposure/color correction, HDR-aware processing where supported, upscaling, frame-rate conversion/interpolation where supported, trimming, reframing, captions, and audio cleanup.
+- [ ] Non-destructive editing with original preservation, before/after comparison, adjustable strength, undo, and export-quality controls.
+- [ ] Camera companion mode with live preview, framing/composition guides, horizon and level cues, exposure/focus guidance, lighting/flicker warnings, lens/zoom recommendations, and scene-aware capture suggestions.
+- [ ] Camera controls only where the Android Camera2/CameraX device reports support; query actual capabilities at runtime rather than assuming every sensor, resolution, frame rate, or manual control is available.
+- [ ] Support the device's rear 50MP main camera with OIS, 50MP 3x telephoto, 8MP ultra-wide, and 50MP autofocus front camera when exposed by Android camera APIs.
+- [ ] Camera mode presets and capture profiles that respect device thermal, storage, battery, and processing limits.
+- [ ] On-device processing for privacy and responsiveness where practical; optional cloud enhancement only after clear upload/consent and cost disclosure.
+- [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
+- [x] Campaign planning MVP: responsive product-ad brief form, creative style/format/language/duration selection, scene-by-scene storyboard draft, local image/video previews, provider-readiness indicator, and downloadable JSON project plus Markdown production brief.
+- [x] Media capability API contract: expose honest image/video/audio provider availability without claiming rendering is enabled.
+- [x] Implement the fail-closed private media API boundary: Cloudflare Access JWT verification, owner-scoped D1 metadata, private R2 object operations, MIME/signature checks, and asset list/download/delete routes.
+- [ ] Provision Cloudflare Access, D1, and R2 resources; apply the migration and test the private upload lifecycle before exposing upload controls.
+- [x] Add D1 schema for owner-scoped media render jobs, status lifecycle, and idempotency keys.
+- [ ] Implement the Queue/Workflow consumer, job API, real provider adapter, cost/consent gate, and verified generated output.
+- [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
+- [x] Add a pure capability-aware video provider routing planner for fal.ai, Runway, and Replicate, with ranked alternatives, preference weights, format/duration constraints, provider allowlists, and fail-closed budget checks; paid dispatch remains disabled.
+- [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
+- [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
+- [ ] Guided product intake: scan/import product photos, packaging, labels, and user-provided product pages; extract draft product facts and ask the owner to confirm uncertain details.
+- [ ] Creative strategy tools: audience/persona selection, campaign objective, unique selling proposition, offer framing, competitor positioning from supplied/approved sources, hook generator, benefit-to-proof mapping, and call-to-action suggestions.
+- [ ] Ad formats: UGC-style concept, studio product commercial, cinematic showcase, unboxing, tutorial/how-to, feature comparison, problem-solution, testimonial-style only with authentic authorized testimony, seasonal promotion, and simple catalog/product showcase.
+- [ ] Global out-of-home (OOH) advertising styles: Japan-inspired urban digital billboards and 3D anamorphic-style illusions, Tokyo/Shibuya-style giant-screen campaigns, Dubai-inspired luxury megascreens and landmark-scale LED displays, premium mall/airport displays, roadside digital billboards, transit/station panels, building wraps, and spectacular city-center placements.
+- [ ] Regional creative presets for Japan, Dubai/UAE, Philippines, and other markets: adapt visual language, typography, pacing, language, cultural context, currency, offer details, and calls to action without stereotyping or assuming one style fits an entire country.
+- [ ] Billboard-first production: create wide-screen master artwork/video, safe-area and legibility checks at realistic viewing distance, high-contrast copy, short message hierarchy, QR/URL placement where appropriate, loopable motion, and static fallback artwork.
+- [ ] Multi-placement campaign sets: generate coordinated billboard, mall/airport screen, storefront display, social cutdown, and mobile vertical versions from one approved campaign brief.
+- [ ] 3D/anamorphic and spectacle effects as clearly identified visual simulations; support perspective previews on user-selected display dimensions and viewing angles, without claiming a flat screen will physically produce a true 3D effect.
+- [ ] Outdoor display technical presets: configurable aspect ratio, pixel dimensions, frame rate, codec/container, duration, audio/no-audio, brightness/contrast guidance, and file-size limits based on the actual media owner's specification.
+- [ ] Script controls: 6/15/30/60-second drafts where suitable, scene-by-scene narration, on-screen text, shot direction, pacing, emotional tone, and alternate hooks/endings.
+- [ ] Production modes: use existing footage only; animate still product photos; generate fully synthetic scenes; or combine real footage with generated backgrounds and graphics. Clearly label synthetic or materially altered scenes.
+- [ ] Product fidelity tools: product reference lock, logo/packaging preservation checks, text/label review, color/shape consistency checks, and frame-by-frame warnings when generated scenes visibly distort the product.
+- [ ] Audio studio: selectable licensed/user-owned music, sound effects, voice styles and languages, pronunciation dictionary for brand/product names, voice timing, audio ducking, noise cleanup, and caption synchronization.
+- [ ] Editing controls: scene reorder/replace/regenerate, trim, transitions, speed, overlays, motion graphics, keyframes, safe-area guides, subtitle styling, and manual timeline editing.
+- [ ] Localization: translate and adapt scripts, voice-over, captions, currency/date/units, and calls to action for selected regions; require confirmation of local offers and legal wording.
+- [ ] Campaign packs: produce a hero ad, short cutdowns, story/reel versions, product stills, thumbnail/cover, caption copy, headline options, and a posting brief from one approved campaign brief.
+- [ ] Accessibility: readable captions, contrast checks, optional audio description, text-safe areas, and exports that remain understandable with sound off.
+- [ ] Creative review: side-by-side variations, scene-level feedback, revision history, approvals, and final quality checklist before export.
+- [ ] Ad campaign formats and exports: vertical short-form, square, and landscape variants; platform-specific duration/aspect-ratio presets; multiple creative variations for A/B testing; editable project timeline and reusable brand kits.
+- [ ] Product truth and disclosure safeguards: preserve the real product's identity and key features, do not invent specifications, prices, endorsements, reviews, or performance claims; flag AI-generated scenes/voice and require user review before publishing.
+- [ ] Image, audio, video, and document workflows through approved providers.
+- [ ] Import/export for project data.
+- [ ] Connected services with least-privilege permissions and just-in-time approval before private account access.\n- [ ] Email, messaging, and social inbox reading only after service/account-specific approval; sending and publishing require separate exact-action confirmation.
+- [ ] Multi-device synchronization and conflict resolution.
+
+## Phase 7 — Native camera intelligence and creative tools
+
+- [ ] Native Android camera module using CameraX/Camera2 with a capability probe for each physical camera and stream combination.
+- [ ] Real-time preview analysis for composition, focus, exposure, motion, and scene guidance without saving frames by default.
+- [ ] High-quality photo pipeline with RAW/DNG capture only if supported by the selected camera and device firmware.
+- [ ] Video capture profiles selected from actual supported output sizes, codecs, frame rates, stabilization modes, and dynamic-range profiles.
+- [ ] Stabilization capability detection per camera/lens and capture profile; verify that stabilization is actually active in capture results instead of assuming a requested mode took effect.
+- [ ] Still-image shake reduction using OIS where available, optional multi-frame alignment, gyro metadata where available, and AI deblur; preserve a no-generative option for faithful edits.
+- [ ] Media enhancement pipeline with GPU/NNAPI acceleration where compatible, memory-aware tiling, thermal throttling, and cancellation.
+- [ ] AI-assisted editing timeline with keyframes, subject tracking, masks, and reversible adjustments.
+- [x] Initial campaign brief → storyboard draft → local downloadable JSON project and Markdown production brief.
+- [ ] Full product-ad production pipeline: verified product/asset intake → concept/script → storyboard approval → image/video/audio generation → editing/mixing → format variants → quality review → downloadable rendered media.
+- [ ] Brand workspace with reusable logos, colors, fonts, product facts, approved claims, disclaimers, and campaign templates; support batch creation and controlled creative variations.
+- [ ] Campaign workspace with briefs, target audience, objective, budgets as user-entered planning data, deliverables, asset versions, review comments, and export history.
+- [ ] Cost and render controls: estimate provider credits/storage/render time before jobs, allow resolution/quality tiers, show usage, and require approval before paid generation or cloud upload.
+- [ ] Optional publishing integrations only after explicit account connection and a separate confirmation for each publish action; never auto-publish generated ads.
+- [ ] Transparent quality labels: native capture, computational enhancement, generative reconstruction, and synthetic content must be distinguishable.
+- [ ] Export presets for social platforms, messaging, archival quality, and storage-saving copies.
+
+## Release gate
+
+Before any production release: pass type checks, automated tests, security review, API smoke tests, mobile usability checks where applicable, and an explicit owner approval. No deployment is authorized by this roadmap.
+
+
+## Durable campaign execution engine — implementation status
+
+- [x] Typed job lifecycle for queued, leased, retry-wait, succeeded, failed, and cancelled work.
+- [x] Bounded worker leases, stale-worker completion rejection, lease recovery, retry limits, and cancellation requests.
+- [x] Stable idempotency-key builder separating generation and per-platform publishing jobs.
+- [x] D1 migration for owner-scoped campaign jobs and redacted job-event metadata.
+- [ ] Apply migration after D1 provisioning; implement atomic conditional claims, queue/workflow consumers, dead-letter handling, and monitoring.
+- [ ] Integrate generation, publishing, and temporary-asset cleanup workers only after approvals and official provider setup.
+
+The code defines tested state transitions and a persistence schema; it does not activate a queue, render videos, publish posts, or delete files.
+
+### Flexible-duration AI social video campaigns (planned)
+
+- [ ] Accept any user-selected campaign duration: a number of days, weeks, calendar months, or years (for example, 3 days, 1 week, 6 months, or 1 year), with an optional explicit start/end date.
+- [ ] Default to three distinct AI videos per calendar day for the entire requested duration. Calculate the exact total from the selected dates, including month lengths and leap years; e.g. 3 days = 9 videos, 7 days = 21 videos, and 30 days = 90 videos.
+- [ ] If no niche is specified, propose a broad general niche, audience, and content pillars for owner review; if a niche is supplied (e.g. food), build the whole campaign around it.
+- [ ] Generate a day-by-day content calendar with hooks, scripts, storyboards, captions, hashtags, CTAs, platform variants, and posting times in the owner's timezone.
+- [ ] Batch-generate and quality-check videos with resumable, cancellable, idempotent jobs and transparent per-video status.
+- [ ] Connect owner-authorized Facebook, TikTok, Threads, and Instagram accounts through official OAuth/API integrations; verify each platform's current publishing eligibility and format constraints.
+- [ ] Require explicit approval of the exact date range, duration, calculated video total, niche, account destinations, 3-per-day schedule, total generation estimate/budget, and publishing plan before paid generation or bulk publishing.
+- [ ] Schedule/publish only through authorized platform APIs; verify post IDs/permalinks and report unsupported or failed platform actions honestly.
+- [ ] After each post is confirmed published, optionally delete only EPLER AI's temporary phone working copy; never delete original user footage/photos. Retain minimal campaign/post metadata and keep a recoverable copy for failed/unconfirmed posts.
+- [ ] Provide pause, cancel, reschedule, retry, duplicate prevention, per-post review, audit history, and platform error handling.
+- [ ] Respect platform policies, quotas, content rights, music/voice consent, ad disclosures, and generation-cost caps. Never guarantee views, virality, or sales.
+
+
+## Social campaign automation — implementation status
+
+- [x] Flexible campaign planning for days, weeks, calendar months, and calendar years, with three videos per day, optional niche auto-selection, platform selection, time-zone validation, and calendar-aware video totals.
+- [x] Media Studio campaign planner interface connected to `POST /api/campaigns/plan`.
+- [x] Social post lifecycle state machine requiring a verified platform post ID and HTTPS permalink before a post is marked published.
+- [x] Cleanup eligibility gate: failed or ambiguous posts retain media; cleanup is eligible only after verified publication and remains a separate action.
+- [x] D1 schema for owner-scoped social connections, campaign approvals, per-platform scheduled posts, idempotency, and audit events.
+- [ ] Provision D1, Cloudflare Access, private R2, and encrypted token vault; apply migrations and test owner isolation.
+- [ ] Implement official OAuth account connections and token refresh/revocation for each platform, subject to platform review and permissions.
+- [ ] Implement queue/workflow scheduling, retry handling, duplicate prevention, and daily execution monitoring.
+- [ ] Select and integrate a video generation provider after reviewing privacy, quality, region, and pricing; require budget approval before paid renders.
+- [ ] Implement platform-specific publishing adapters, then verify post IDs/permalinks and test failure/timeout recovery.
+- [ ] Implement cleanup of temporary generated working files only, after confirmed publication; never delete original phone media.
+
+A checked item means code/schema is present in the development branch; it does not mean external accounts or Cloudflare resources have been configured or the feature is live.
+
+- [x] Add a validated, revisioned media model catalog, authenticated read-only provider API health checks, a private routing endpoint, and a queued campaign video-job routing adapter. Paid dispatch remains disabled until the campaign approval and durable consumer gates are active.
+
+- [x] Add pure exact-plan campaign approval validation, SHA-256 snapshot binding, owner/account/scope checks, budget ceilings, expiry/revocation handling, automated tests, and an unapplied D1 approval schema. Authenticated persistence and execution wiring remain pending.
+
+- [x] Add owner-authenticated campaign approval/account/catalog/history/revocation APIs, mobile approval UI, catalog-bound model selection, persistent D1 approval writes, and a job authorization gate. Runtime activation still requires D1, Access, OAuth connections, and worker consumers.
+
+
+## App permission implementation progress
+
+The first permission-management foundation is present on the development branch:
+
+- D1 schema for per-owner, per-provider, per-account, read-only permission requests, expiry, revocation, audit events, and registered task cancellation.
+- Authenticated API routes to create requests, list permission history, approve pending requests, deny pending requests, and revoke active or pending grants.
+- A permission-version guard that fails closed and rejects expired, revoked, mismatched-account, mismatched-provider, or out-of-scope data requests.
+- A permission screen linked from the main workspace.
+
+Still required before private account access can be enabled: configure and test Cloudflare Access authentication and D1; apply migration 0007; implement official provider OAuth flows and encrypted server-side token storage; wire every provider read to a fresh permission/task-version check; add race-condition and provider-specific integration tests. Revocation cancels registered tasks in the database, but cannot recall a request already accepted by an external provider. Sending and publishing remain separate capabilities and are not included in read grants. No account integration is active yet.
+
+
+## In-app account connection hub
+
+- [x] Add a searchable Connect Accounts screen for social networks, messaging, email, shopping/seller platforms, and other channels.
+- [x] Add the hub to the main chat navigation.
+- [ ] Implement provider-specific official OAuth authorization, callback validation, encrypted token vault storage, account listing, disconnect, and token revocation.
+- [ ] Enable each Connect button only after the provider's developer app, redirect URI, secrets, permissions, and API eligibility have been configured and tested.
+- [ ] Add account-specific permission scopes so account connection never silently enables inbox reading, message sending, purchases, or publishing.
+
+The current screen is a catalog and navigation foundation only. Connect actions are deliberately disabled until real official OAuth flows exist. The listed services are not connected by this change.
+
+
+## Multi-account connection hub
+
+The in-app Connect Accounts hub now displays a separate account capacity for every listed provider. The default target is up to three accounts per service, with a provider-specific limit override where required. Each connected account must be independently labeled and manageable, with its own connection state, OAuth scopes, permission grants, expiry, and disconnect/revoke control. Adding a second or third account must never overwrite or inherit the first account's permissions. Provider/API eligibility may impose a lower or higher limit. The current screen is a UI scaffold only: Connect/Add account stays disabled until official OAuth/API setup, secure token storage, account persistence, and provider-specific authorization are implemented and tested.
