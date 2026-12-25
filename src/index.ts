@@ -12,6 +12,7 @@ import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
 import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
 import { isConnectedProvider } from "./connected-providers";
+import { handleConnectionRoutes } from "./connections";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -42,7 +43,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/health") {
+    if (url.pathname.startsWith("/api/connections")) {\n      return handleConnectionRoutes(request, env, url);\n    }\n\n    if (url.pathname === "/api/health") {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
