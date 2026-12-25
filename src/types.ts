@@ -12,6 +12,12 @@ export interface Env {
 	 * Binding for static assets.
 	 */
 	ASSETS: { fetch: (request: Request) => Promise<Response> };
+
+	/** Optional private media infrastructure; routes fail closed until provisioned. */
+	MEDIA_DB?: D1Database;
+	MEDIA_BUCKET?: R2Bucket;
+	ACCESS_TEAM_DOMAIN?: string;
+	ACCESS_AUD?: string;
 }
 
 /**
