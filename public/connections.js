@@ -15,9 +15,9 @@ const services=[
  {id:"amazon-seller",name:"Amazon Seller",initials:"Am",group:"shopping",desc:"Seller Central workflows subject to Selling Partner API role approval."},
  {id:"ebay",name:"eBay",initials:"eB",group:"shopping",desc:"Marketplace listings and order tools through eligible eBay APIs."},
  {id:"etsy",name:"Etsy",initials:"Et",group:"shopping",desc:"Shop management and listings through approved Etsy API access."},
- {id:"coinsph",name:"Coins.ph",initials:"C",group:"finance",desc:"Crypto exchange and wallet connection only if Coins.ph provides an approved API or partner authorization for the requested account features."},
- {id:"maya",name:"Maya",initials:"M",group:"finance",desc:"Wallet and financial account connection only through an official supported API or partner flow; transfers and payments always need separate approval."},
- {id:"gcash",name:"GCash",initials:"G",group:"finance",desc:"Wallet information only where an official supported integration permits it; no credential scraping or unofficial login automation."},
+ {id:"coinsph",name:"Coins.ph",initials:"C",group:"finance",desc:"Read-only API-key balance connection is implemented. Trading, transfers, and withdrawals are not supported."},
+ {id:"maya",name:"Maya",initials:"M",group:"finance",desc:"Not connectable yet. Requires an approved Maya partner API for the exact wallet product; no personal-wallet scraping or password login."},
+ {id:"gcash",name:"GCash",initials:"G",group:"finance",desc:"Not connectable yet. Requires an approved GCash partner API for the exact wallet product; no personal-wallet scraping or password login."},
  {id:"binance",name:"Binance",initials:"B",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
  {id:"bybit",name:"Bybit",initials:"By",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
  {id:"okx",name:"OKX",initials:"OK",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
@@ -35,6 +35,7 @@ const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
 let connectedAccounts=[];
 let configuredProviders=[];
 let financialApiProviders=[];
+let financialProviderStatus=[];
 let providerAccountLimits={};
 const balanceSnapshots={};
 let savedProfiles=[];
@@ -158,7 +159,7 @@ function render(){
 async function loadAccounts(){
  try{
   const [res,profilesRes]=await Promise.all([fetch("/api/connections",{credentials:"same-origin"}),fetch("/api/account-profiles",{credentials:"same-origin"})]);
-  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];financialApiProviders=Array.isArray(data.financialApiProviders)?data.financialApiProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{ };}
+  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];financialApiProviders=Array.isArray(data.financialApiProviders)?data.financialApiProviders:[];financialProviderStatus=Array.isArray(data.financialProviderStatus)?data.financialProviderStatus:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{ };}
   if(profilesRes.ok){const data=await profilesRes.json();savedProfiles=Array.isArray(data.profiles)?data.profiles:[];}
  }catch{}
  for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&(a.status==="connected"||a.status==="needs_reauthorization")).length;
