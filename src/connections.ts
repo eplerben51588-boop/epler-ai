@@ -73,7 +73,7 @@ export async function readBoundedOAuthJson(response: Response, maxBytes = 32 * 1
     const bytes = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("OAuth response must be a JSON object");
     return parsed as Record<string, unknown>;
   } catch (error) {
