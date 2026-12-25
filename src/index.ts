@@ -60,6 +60,7 @@ export default {
     await processDueScheduledTrades(env);
     await processMarketAlerts(env);
     await processMarketAlertPushDeliveries(env);
+    await processMarketAlertPushDeliveries(env);
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
