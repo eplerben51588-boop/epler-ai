@@ -228,7 +228,9 @@
     return lines.join("\n");
   }
 
-  loadProviderStatus();\n\n  form.addEventListener("submit",event=>{
+  loadProviderStatus();
+
+  form.addEventListener("submit",event=>{
     event.preventDefault();
     if(!form.reportValidity()) return;
     render();
