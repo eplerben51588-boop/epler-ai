@@ -3,7 +3,7 @@ import { CONNECTED_PROVIDERS, DEFAULT_ACCOUNT_CAPACITY_TARGET, isConnectedProvid
 
 describe("connected provider catalog", () => {
   it("covers the services listed in the in-app account hub", () => {
-    for (const provider of ["facebook","instagram","threads","tiktok","messenger","whatsapp","telegram","gmail","outlook","shopee","tiktok-shop","lazada","shopify","amazon-seller","ebay","etsy","youtube","pinterest","x","linkedin"]) {
+    for (const provider of ["facebook","instagram","threads","tiktok","messenger","whatsapp","telegram","gmail","outlook","shopee","tiktok-shop","lazada","shopify","amazon-seller","ebay","etsy","youtube","pinterest","x","linkedin","coinsph","maya","gcash","binance","bybit","okx","kraken","coinbase","interactive-brokers","etoro"]) {
       expect(isConnectedProvider(provider)).toBe(true);
     }
   });
@@ -13,6 +13,6 @@ describe("connected provider catalog", () => {
   });
   it("sets three as a target rather than a provider guarantee", () => {
     expect(DEFAULT_ACCOUNT_CAPACITY_TARGET).toBe(3);
-    expect(CONNECTED_PROVIDERS.length).toBe(20);
+    expect(CONNECTED_PROVIDERS.length).toBe(30);
   });
 });
