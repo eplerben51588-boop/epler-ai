@@ -13,6 +13,8 @@
   const providerStatus = document.getElementById("provider-status");
   let assetUrls = [];
   let project = null;
+  let latestCampaignPlan = null;
+  let activeApprovalId = null;
 
   const styleNames = {
     cinematic: "Cinematic product commercial",
@@ -247,6 +249,85 @@
   const planForm = document.getElementById("social-plan-form");
   const planResult = document.getElementById("social-plan-result");
   const planSubmit = document.getElementById("plan-submit");
+  const approvalForm = document.getElementById("campaign-approval-form");
+  const approvalAccounts = document.getElementById("approval-accounts");
+  const approvalStatus = document.getElementById("approval-status");
+  const approvalSummary = document.getElementById("approval-plan-summary");
+  const approveButton = document.getElementById("approve-campaign");
+  const revokeButton = document.getElementById("revoke-campaign");
+
+  async function loadApprovalAccounts() {
+    approvalAccounts.replaceChildren();
+    approvalStatus.textContent = "Checking connected accounts…";
+    try {
+      const response = await fetch("/api/campaigns/approvals/accounts", {headers:{"accept":"application/json"}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Connected accounts could not be loaded.");
+      const accounts = data.accounts || [];
+      for (const account of accounts) {
+        const option = document.createElement("option");
+        option.value = account.connectionId;
+        option.textContent = account.label + " · " + account.platform + " · " + account.status + " · scopes: " + (account.scopes || []).join(", ");
+        option.disabled = account.status !== "connected";
+        approvalAccounts.append(option);
+      }
+      approvalStatus.textContent = accounts.length ? "Loaded " + accounts.length + " account connection(s). Select the exact active accounts for this campaign." : "No connected social accounts found. Connect and authorize accounts before approval.";
+    } catch (error) {
+      approvalStatus.textContent = error instanceof Error ? error.message : "Account lookup unavailable. Check private access and database setup.";
+    }
+  }
+  document.getElementById("reload-accounts").addEventListener("click", loadApprovalAccounts);
+  approvalForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!latestCampaignPlan) { approvalStatus.textContent = "Calculate the campaign plan above first."; return; }
+    if (!approvalForm.reportValidity()) return;
+    const connectionIds = Array.from(approvalAccounts.selectedOptions).map(option => option.value);
+    if (!connectionIds.length) { approvalStatus.textContent = "Select at least one connected social account."; return; }
+    const payload = {
+      connectionIds,
+      plan: {
+        startDate: latestCampaignPlan.startDate,
+        endDateInclusive: latestCampaignPlan.endDateInclusive,
+        timeZone: latestCampaignPlan.timeZone,
+        niche: latestCampaignPlan.niche,
+        videosPerDay: latestCampaignPlan.videosPerDay,
+        totalVideos: latestCampaignPlan.totalVideos,
+        postingTimes: latestCampaignPlan.dailyPostingTimes,
+        platforms: latestCampaignPlan.platforms,
+        provider: document.getElementById("approval-provider").value,
+        modelId: document.getElementById("approval-model").value.trim(),
+        catalogRevision: document.getElementById("approval-catalog").value.trim(),
+        estimatedCostUsd: Number(document.getElementById("approval-estimate").value),
+        maxSpendUsd: Number(document.getElementById("approval-budget").value)
+      }
+    };
+    approveButton.disabled = true;
+    approvalStatus.textContent = "Validating account ownership, permissions, budget, and exact plan…";
+    try {
+      const response = await fetch("/api/campaigns/approvals", {method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify(payload)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Campaign approval could not be saved.");
+      activeApprovalId = data.approvalId;
+      revokeButton.disabled = false;
+      approvalStatus.textContent = "APPROVED · " + data.campaignId + "\nExpires: " + data.expiresAt + "\nSnapshot: " + data.planDigest + "\n" + data.note;
+    } catch (error) {
+      approvalStatus.textContent = error instanceof Error ? error.message : "Approval could not be saved.";
+    } finally { approveButton.disabled = false; }
+  });
+  revokeButton.addEventListener("click", async () => {
+    if (!activeApprovalId) return;
+    revokeButton.disabled = true;
+    try {
+      const response = await fetch("/api/campaigns/approvals/" + encodeURIComponent(activeApprovalId) + "/revoke", {method:"POST",headers:{"accept":"application/json"}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Approval could not be revoked.");
+      approvalStatus.textContent = "Approval revoked. Campaign generation and publishing remain disabled.";
+      activeApprovalId = null;
+    } catch (error) {
+      approvalStatus.textContent = error instanceof Error ? error.message : "Revocation failed.";
+      revokeButton.disabled = false;
+    }
+  });
 
   planForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -275,6 +356,8 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Campaign plan could not be calculated.");
+      latestCampaignPlan = result;
+      approvalSummary.textContent = "Plan ready: " + result.totalVideos + " videos · " + result.startDate + " to " + result.endDateInclusive + " · " + result.timeZone + "\nPosting: " + result.dailyPostingTimes.join(", ") + "\nPlatforms: " + result.platforms.join(", ") + "\nRecalculate the plan to replace these exact details before approval.";
       const platformNames = result.platforms.map(name => name.charAt(0).toUpperCase() + name.slice(1)).join(", ");
       planResult.textContent = [
         "CAMPAIGN PLAN PREVIEW",
@@ -295,6 +378,7 @@
   });
 
   loadProviderStatus();
+  loadApprovalAccounts();
 
   form.addEventListener("submit",event=>{
     event.preventDefault();
