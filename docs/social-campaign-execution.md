@@ -32,3 +32,12 @@ The schema intentionally has no access-token columns. OAuth tokens must be encry
 ## Current boundary
 
 No social OAuth provider is connected. No social token is stored. No queue is running. No post can be published by this state-machine module. No generation spend, publishing, or deletion is initiated by this code.
+
+
+## Affiliate product-link placement
+
+- Prefer a platform-native product-link / affiliate URL field when the official adapter confirms it accepts the supplied URL.
+- Otherwise place the affiliate URL in the caption.
+- Use both native field and caption only when the owner explicitly asks for both.
+- A product-tag/catalog selector that requires a catalog item ID is not equivalent to a field accepting arbitrary affiliate URLs. The adapter must verify the catalog item and eligibility before tagging.
+- The platform adapter must report the actual placement used, preserve the exact affiliate URL and tracking parameters, and disclose when a URL is not clickable in the selected surface.
