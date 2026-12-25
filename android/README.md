@@ -16,4 +16,4 @@ The default URL is the existing EPLER AI Cloudflare Worker. Change `EPLER_AI_URL
 - Navigation restricted to the configured EPLER AI host; external HTTPS, mail, and telephone links open outside the app.
 - No bundled model or paid provider SDK.
 
-This is a source project, not a signed APK. It has not yet been built, installed, or tested on a physical phone. File picker/share-sheet integration, secure account sign-in, notifications, voice, and the opt-in floating overlay are later native milestones. The current Worker URL must serve the updated web app before the new PWA behavior appears in the Android shell.
+This is a source project. GitHub Actions now builds an unsigned debug APK and stores it as a workflow artifact when the Android build job passes. It is not a signed release APK and has not yet been installed or tested on a physical phone. File picker/share-sheet integration, secure account sign-in, notifications, voice, and the opt-in floating overlay are later native milestones. The current Worker URL must serve the updated web app before the new PWA behavior appears in the Android shell.
