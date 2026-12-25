@@ -61,8 +61,9 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 ## Phase 6 — Camera, media studio, and integrations
 
 - [ ] User-owned file and artifact library with preview, export, download, and deletion controls.
-- [ ] Photo enhancement: denoise, deblur, exposure and white-balance correction, HDR/tone recovery, upscaling, detail recovery, portrait refinement, background/object cleanup, glare/reflection/shadow removal, and batch workflows.
-- [ ] Video enhancement: stabilization, denoise, deblur where feasible, exposure/color correction, HDR-aware processing where supported, upscaling, frame-rate conversion/interpolation where supported, trimming, reframing, captions, and audio cleanup.
+- [ ] Photo enhancement and shake repair: detect camera shake and motion blur; apply supported OIS/EIS at capture, multi-frame alignment when burst/source frames are available, gyro-assisted correction where sensor data exists, deblur and detail recovery, denoise, exposure and white-balance correction, HDR/tone recovery, upscaling, portrait refinement, background/object cleanup, glare/reflection/shadow removal, and batch workflows. Offer strength controls and warn when blur cannot be reliably reconstructed.
+- [ ] Video shake repair: analyze motion across frames and stabilize handheld footage using supported CameraX/Camera2 hardware stabilization during capture and post-capture gyro/visual-motion stabilization; correct rolling-shutter/jitter where feasible, with adjustable crop/smoothness and horizon leveling. Preserve the original and warn when severe motion, blur, or missing detail cannot be fully repaired.
+- [ ] Video enhancement: temporal denoise, deblur where feasible, exposure/color correction, HDR-aware processing where supported, upscaling, frame-rate conversion/interpolation where supported, trimming, reframing, captions, and audio cleanup.
 - [ ] Non-destructive editing with original preservation, before/after comparison, adjustable strength, undo, and export-quality controls.
 - [ ] Camera companion mode with live preview, framing/composition guides, horizon and level cues, exposure/focus guidance, lighting/flicker warnings, lens/zoom recommendations, and scene-aware capture suggestions.
 - [ ] Camera controls only where the Android Camera2/CameraX device reports support; query actual capabilities at runtime rather than assuming every sensor, resolution, frame rate, or manual control is available.
@@ -81,6 +82,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Real-time preview analysis for composition, focus, exposure, motion, and scene guidance without saving frames by default.
 - [ ] High-quality photo pipeline with RAW/DNG capture only if supported by the selected camera and device firmware.
 - [ ] Video capture profiles selected from actual supported output sizes, codecs, frame rates, stabilization modes, and dynamic-range profiles.
+- [ ] Stabilization capability detection per camera/lens and capture profile; verify that stabilization is actually active in capture results instead of assuming a requested mode took effect.
+- [ ] Still-image shake reduction using OIS where available, optional multi-frame alignment, gyro metadata where available, and AI deblur; preserve a no-generative option for faithful edits.
 - [ ] Media enhancement pipeline with GPU/NNAPI acceleration where compatible, memory-aware tiling, thermal throttling, and cancellation.
 - [ ] AI-assisted editing timeline with keyframes, subject tracking, masks, and reversible adjustments.
 - [ ] Transparent quality labels: native capture, computational enhancement, generative reconstruction, and synthetic content must be distinguishable.
