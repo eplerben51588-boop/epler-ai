@@ -1,6 +1,8 @@
 package ai.epler.mobile
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.speech.RecognizerIntent
@@ -17,12 +19,14 @@ import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingFileChooser: android.webkit.ValueCallback<Array<Uri>>? = null
     private var textToSpeech: TextToSpeech? = null
     private val trustedOrigin = Uri.parse(BuildConfig.EPLER_AI_URL)
+    private val pushPermissionRequest = 4109
     private val appPackages = mapOf(
         "gmail" to "com.google.android.gm",
         "facebook" to "com.facebook.katana",
@@ -36,6 +40,36 @@ class MainActivity : Activity() {
     private fun isTrustedPage(): Boolean {
         val uri = Uri.parse(webView.url ?: return false)
         return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
+    }
+
+    private fun publishPushResult(token: String?, error: String? = null) {
+        if (!::webView.isInitialized) return
+        val script = "window.eplerNativePushToken && window.eplerNativePushToken(" +
+            JSONObject.quote(token ?: "") + "," + JSONObject.quote(error ?: "") + ")"
+        runOnUiThread { webView.evaluateJavascript(script, null) }
+    }
+
+    private fun fetchPushToken() {
+        val app = EplerFirebase.app(this)
+        if (app == null) {
+            publishPushResult(null, "Firebase is not configured for this Android build yet.")
+            return
+        }
+        FirebaseMessaging.getInstance(app).token
+            .addOnSuccessListener { token ->
+                getSharedPreferences("epler-push", MODE_PRIVATE).edit().putString("fcm_token", token).apply()
+                publishPushResult(token)
+            }
+            .addOnFailureListener { publishPushResult(null, "Could not register this device with Firebase.") }
+    }
+
+    private fun requestPushRegistration() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), pushPermissionRequest)
+        } else {
+            fetchPushToken()
+        }
     }
 
     private fun openExternalUri(uri: Uri): Boolean {
@@ -79,6 +113,14 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 false
             }
+        }
+
+        @JavascriptInterface
+        @JavascriptInterface
+        fun requestMarketAlertPush(): Boolean {
+            if (!isTrustedPage()) return false
+            runOnUiThread { requestPushRegistration() }
+            return true
         }
 
         @JavascriptInterface
@@ -162,6 +204,14 @@ class MainActivity : Activity() {
                     openExternalUri(uri)
                     return true
                 }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    if (isTrustedPage()) {
+                        val token = getSharedPreferences("epler-push", MODE_PRIVATE).getString("fcm_token", null)
+                        if (!token.isNullOrBlank()) publishPushResult(token)
+                    }
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
@@ -189,6 +239,15 @@ class MainActivity : Activity() {
         setContentView(webView)
         if (savedInstanceState == null) webView.loadUrl(BuildConfig.EPLER_AI_URL)
         else webView.restoreState(savedInstanceState)
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == pushPermissionRequest) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchPushToken()
+            else publishPushResult(null, "Android notification permission was not granted.")
+        }
     }
 
     @Deprecated("Deprecated in Android API")
