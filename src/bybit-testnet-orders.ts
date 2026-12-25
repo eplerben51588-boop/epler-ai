@@ -104,6 +104,18 @@ export async function getBybitTestnetBalances(credentials:BybitTestnetCredential
   if(!Array.isArray(coins))throw new Error("Wallet balance response is incomplete.");
   return coins.slice(0,100).map((x)=>{const c=x as Record<string,unknown>;if(typeof c.coin!=="string"||typeof c.walletBalance!=="string"||typeof c.locked!=="string")throw new Error("Invalid wallet balance data.");return {coin:c.coin,walletBalance:c.walletBalance,locked:c.locked,availableToWithdraw:typeof c.availableToWithdraw==="string"?c.availableToWithdraw:undefined};});
 }
+export async function cancelBybitTestnetOrder(credentials:BybitTestnetCredentials,symbol:string,orderLinkId:string,request:FetchLike=fetch):Promise<{orderId:string;orderLinkId:string;status:"cancel_requested"}>{
+ if(!/^[A-Z0-9]{5,24}$/.test(symbol)||!/^[A-Za-z0-9_-]{8,36}$/.test(orderLinkId))throw new Error("Invalid testnet order cancellation identity.");
+ const body=JSON.stringify({category:"spot",symbol,orderLinkId});
+ const timestamp=String(Date.now()),signature=await hmacHex(credentials.apiSecret,timestamp+credentials.apiKey+RECV_WINDOW+body);
+ const response=await request(TESTNET_ORIGIN+"/v5/order/cancel",{method:"POST",headers:{
+  "content-type":"application/json","X-BAPI-API-KEY":credentials.apiKey,"X-BAPI-TIMESTAMP":timestamp,
+  "X-BAPI-RECV-WINDOW":RECV_WINDOW,"X-BAPI-SIGN":signature,"X-BAPI-SIGN-TYPE":"2",accept:"application/json"
+ },body,redirect:"error",signal:AbortSignal.timeout(10000)});
+ const payload=await readJson(response),result=payload.result as Record<string,unknown>|undefined;
+ if(!response.ok||payload.retCode!==0||result?.orderLinkId!==orderLinkId||typeof result.orderId!=="string")throw new Error("Bybit testnet did not confirm the cancellation request.");
+ return {orderId:result.orderId,orderLinkId,status:"cancel_requested"};
+}
 export async function getBybitTestnetOrderStatus(credentials:BybitTestnetCredentials,orderLinkId:string,request:FetchLike=fetch):Promise<{orderId:string;orderLinkId:string;orderStatus:string;cumExecQty:string;avgPrice:string}>{
   if(!/^[A-Za-z0-9_-]{8,36}$/.test(orderLinkId))throw new Error("Invalid order link ID.");
   const query="category=spot&orderLinkId="+encodeURIComponent(orderLinkId);
