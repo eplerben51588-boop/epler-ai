@@ -43,7 +43,14 @@ export default {
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
     }
 
-    if (url.pathname === "/api/media/capabilities") {\n      if (request.method !== "GET") {\n        return json({ error: "Method not allowed" }, 405);\n      }\n      return json(getMediaReadiness());\n    }\n\n    if (url.pathname === "/api/chat") {
+    if (url.pathname === "/api/media/capabilities") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      return json(getMediaReadiness());
+    }
+
+    if (url.pathname === "/api/chat") {
       if (request.method !== "POST") {
         return json({ error: "Method not allowed" }, 405);
       }
