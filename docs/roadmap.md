@@ -275,6 +275,8 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [x] Apply additive migration 0013 to D1 and verify all four authentication tables.
 - [ ] Configure a strong one-time `BOOTSTRAP_SETUP_KEY` Worker secret; this requires an approved Worker configuration/deployment change.
 - [ ] Perform first-owner enrollment over HTTPS, verify sign-in/logout/expiry and owner isolation, and then remove/rotate the bootstrap secret.
-- [ ] Add password change and a safe account recovery procedure before treating authentication as production-ready.
+- [x] Add authenticated password change with current-password verification, distinct new-password validation, and revocation of all existing sessions.
+- [x] Opportunistically purge expired sessions and stale login-throttle records; bound configured and supplied one-time bootstrap secret lengths.
+- [ ] Add a safe account recovery procedure before treating authentication as production-ready.
 
 This is a development-branch implementation, not a live authentication service. The deployed Worker has not been changed. Until migration 0013 and the code are deployed together and tested, private routes on the live service must not be considered authenticated by this new system. No email verification or self-service password recovery is implemented yet.
