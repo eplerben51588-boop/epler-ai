@@ -60,6 +60,8 @@
       <form id="campaign-form">
         <label for="product">Product or brand name *</label><input id="product" name="product" required maxlength="100" placeholder="e.g. Aurora skincare serum">
         <label for="facts">Confirmed product facts and benefits *</label><textarea id="facts" name="facts" required maxlength="1800" placeholder="List only details you can substantiate: ingredients, features, size, warranty…"></textarea>
+        <label for="marketplace">Affiliate marketplace (optional)</label><select id="marketplace" name="marketplace"><option value="">Not specified</option><option value="Shopee">Shopee</option><option value="TikTok Shop">TikTok Shop</option><option value="Lazada">Lazada</option><option value="Other">Other marketplace</option></select>
+        <label for="affiliate-link">Your affiliate product link (optional)</label><input id="affiliate-link" name="affiliateLink" type="url" maxlength="1200" placeholder="Paste your tracked affiliate URL (https://…)"><p class="muted">Keep your original tracking parameters. Add only a link you are authorized to promote.</p>
         <label for="assets">Product photos and reference videos (optional)</label><input id="assets" name="assets" type="file" accept="image/*,video/*" multiple><p class="muted">Files are previewed locally in this browser. They are not uploaded or sent to a provider.</p><div id="asset-preview" class="two" aria-live="polite"></div>
         <div class="two">
           <div><label for="audience">Target audience</label><input id="audience" name="audience" maxlength="120" placeholder="e.g. skincare enthusiasts"></div>
@@ -71,7 +73,7 @@
         </div>
         <div class="two">
           <div><label for="language">Language</label><select id="language" name="language"><option>English</option><option>Filipino</option><option>Japanese</option><option>Arabic</option><option>Korean</option><option>Spanish</option></select></div>
-          <div><label for="duration">Target duration</label><select id="duration" name="duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select></div>
+          <div><label for="duration">Target duration</label><select id="duration" name="duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option><option value="180">3 minutes</option></select></div>
         </div>
         <label for="offer">Offer, price, dates, and call to action (optional; confirm accuracy)</label><textarea id="offer" name="offer" maxlength="700" placeholder="Only enter an offer you are authorized to advertise."></textarea>
         <label for="brandvoice">Brand voice / visual notes</label><input id="brandvoice" name="brandvoice" maxlength="300" placeholder="e.g. premium, energetic, clean, playful">
