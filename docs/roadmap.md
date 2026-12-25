@@ -6,7 +6,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 
 - [x] Keep the existing D1 database and applied migrations as the current metadata store.
 - [x] Do not require a payment card, paid Cloudflare plan, or paid add-on as a prerequisite for continued development.
-- [ ] Replace Cloudflare Access as the mandatory owner-authentication dependency with an EPLER-owned, security-reviewed authentication and session system before enabling any private API. Until then, all private account, memory, permission, and profile routes must remain fail-closed.
+- [x] Replace Cloudflare Access as the mandatory owner-authentication dependency in the development code with EPLER-owned first-owner authentication and server-side sessions. Production use remains blocked pending secret configuration, deployment approval, and security integration tests.
 - [ ] Keep R2 optional. Use device-local storage for temporary phone media in the initial release; introduce a cloud object-storage adapter only after a no-card option, its limits, privacy, and export path have been verified.
 - [ ] Keep large media uploads and paid generation disabled until storage, quotas, retention, and explicit cost approval are implemented.
 
@@ -43,7 +43,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 
 ## Phase 3 — Memory and knowledge
 
-- [x] Opt-in owner-scoped profile, preference, project, and note memory API with explicit save/list/delete and JSON export (D1 provisioned and migrations applied; Access authentication still required).
+- [x] Opt-in owner-scoped profile, preference, project, and note memory API with explicit save/list/delete and JSON export (D1 provisioned; EPLER owner-session authentication is implemented in the development branch but not deployed).
 - [ ] Memory inspection, correction, export, and deletion.
 - [ ] Source-linked knowledge retrieval.
 - [ ] Context compression and conflict handling.
@@ -87,9 +87,9 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
 - [x] Campaign planning MVP: responsive product-ad brief form, creative style/format/language/duration selection, scene-by-scene storyboard draft, local image/video previews, provider-readiness indicator, and downloadable JSON project plus Markdown production brief.
 - [x] Media capability API contract: expose honest image/video/audio provider availability without claiming rendering is enabled.
-- [x] Implement the fail-closed private media API boundary: Cloudflare Access JWT verification, owner-scoped D1 metadata, private R2 object operations, MIME/signature checks, and asset list/download/delete routes.
+- [x] Implement the fail-closed private media API boundary: EPLER owner-session verification, owner-scoped D1 metadata, optional private R2 object operations, MIME/signature checks, and asset list/download/delete routes.
 - [x] Provision D1 database `epler-ai-db`, apply migrations 0001–0012, and add the `MEDIA_DB` binding to the development Wrangler config (not deployed).
-- [ ] Configure Cloudflare Access and a private R2 bucket; test the private upload lifecycle before exposing upload controls.
+- [ ] Configure optional private object storage through a no-card provider and test the private upload lifecycle before exposing upload controls.
 - [x] Add D1 schema for owner-scoped media render jobs, status lifecycle, and idempotency keys.
 - [ ] Implement the Queue/Workflow consumer, job API, real provider adapter, cost/consent gate, and verified generated output.
 - [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
@@ -180,7 +180,7 @@ The code defines tested state transitions and a persistence schema; it does not 
 - [x] Cleanup eligibility gate: failed or ambiguous posts retain media; cleanup is eligible only after verified publication and remains a separate action.
 - [x] D1 schema for owner-scoped social connections, campaign approvals, per-platform scheduled posts, idempotency, and audit events.
 - [x] Provision D1 and apply migrations 0001–0012.
-- [ ] Configure Cloudflare Access, private R2, and encrypted token-vault secrets; test owner isolation.
+- [ ] Configure the EPLER owner bootstrap secret, encrypted token-vault key, and optional private object storage; test owner isolation.
 - [ ] Implement official OAuth account connections and token refresh/revocation for each platform, subject to platform review and permissions.
 - [ ] Implement queue/workflow scheduling, retry handling, duplicate prevention, and daily execution monitoring.
 - [ ] Select and integrate a video generation provider after reviewing privacy, quality, region, and pricing; require budget approval before paid renders.
@@ -205,7 +205,7 @@ The first permission-management foundation is present on the development branch:
 - A permission-version guard that fails closed and rejects expired, revoked, mismatched-account, mismatched-provider, or out-of-scope data requests.
 - A permission screen linked from the main workspace.
 
-Still required before private account access can be enabled: configure and test Cloudflare Access authentication; implement official provider OAuth flows and encrypted server-side token storage; wire every provider read to a fresh permission/task-version check; add race-condition and provider-specific integration tests. D1 and migration 0007 are provisioned/applied. Revocation cancels registered tasks in the database, but cannot recall a request already accepted by an external provider. Sending and publishing remain separate capabilities and are not included in read grants. No account integration is active yet.
+Still required before private account access can be enabled: deploy and integration-test EPLER owner authentication; implement official provider OAuth flows and encrypted server-side token storage; wire every provider read to a fresh permission/task-version check; add race-condition and provider-specific integration tests. D1 and migration 0007 are provisioned/applied. Revocation cancels registered tasks in the database, but cannot recall a request already accepted by an external provider. Sending and publishing remain separate capabilities and are not included in read grants. No account integration is active yet.
 
 
 ## In-app account connection hub
@@ -220,7 +220,7 @@ Still required before private account access can be enabled: configure and test 
 - [ ] Implement provider-specific official OAuth adapters, provider-side revocation, and provider eligibility/review checks.
 - [ ] Add account-specific permission scopes to every real provider read/action adapter and test the full lifecycle against official provider sandboxes.
 
-The generic OAuth foundation is code only. D1 is provisioned and migrations 0001–0012 are applied, but Cloudflare Access, provider credentials, and live provider accounts are not configured. Provider-specific OAuth behavior and provider-side token revocation remain unfinished.
+The generic OAuth foundation is code only. D1 is provisioned and migrations 0001–0012 are applied, but EPLER owner authentication is not deployed, provider credentials are not configured, and no live provider accounts are connected. Provider-specific OAuth behavior and provider-side token revocation remain unfinished.
 
 
 ### Multi-account support per connected service
@@ -256,7 +256,7 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [x] Add a private API to list, save, and remove saved profile references.
 - [x] Add Connect Accounts UI controls for Facebook, YouTube, Instagram, Threads, TikTok, Gmail, and Outlook profile references.
 - [x] Validate HTTPS profile URLs against the provider's official domain and keep all records marked `saved_unverified` until OAuth succeeds.
-- [x] Apply migration `0012_account_profile_references.sql` to D1; private profile writes still require Cloudflare Access authentication.
+- [x] Apply migration `0012_account_profile_references.sql` to D1; private profile writes require the EPLER owner session, which is not yet deployed.
 - [ ] Add the user's initial profile references after private storage and authenticated access are active.
 
 ## EPLER-owned owner authentication — development implementation
