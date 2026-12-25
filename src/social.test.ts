@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { transitionSocialPost, type SocialPostRecord } from "./social";
+import { selectAffiliateLinkPlacement, transitionSocialPost, type SocialPostRecord } from "./social";
 
 const planned: SocialPostRecord = { status: "planned", mediaCleanupStatus: "retained" };
 
@@ -49,5 +49,21 @@ describe("social publishing safety state machine", () => {
       type: "confirm-published", platformPostId: "post-1", permalink: "http://instagram.com/p/ok"
     }).ok).toBe(false);
     expect(transitionSocialPost(planned, { type: "mark-cleanup-deleted" }).ok).toBe(false);
+  });
+});
+
+
+describe("affiliate product-link placement", () => {
+  it("uses the dedicated platform field when it accepts affiliate URLs", () => {
+    expect(selectAffiliateLinkPlacement(true)).toBe("native_product_link_field");
+  });
+
+  it("falls back to the caption when no dedicated affiliate URL field exists", () => {
+    expect(selectAffiliateLinkPlacement(false)).toBe("caption");
+  });
+
+  it("includes both placements only when the user explicitly asks", () => {
+    expect(selectAffiliateLinkPlacement(true, true)).toBe("native_product_link_field_and_caption");
+    expect(selectAffiliateLinkPlacement(false, true)).toBe("caption");
   });
 });
