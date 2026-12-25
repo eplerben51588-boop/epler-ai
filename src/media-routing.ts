@@ -11,7 +11,7 @@ export interface VideoRequest {
   preference?: RoutingPreference; allowedProviders?: string[]; maxEstimatedCostUsd?: number;
 }
 export interface ReviewedVideoModel {
-  provider: "fal.ai" | "Runway" | "Replicate"; modelId: string; configured: boolean; enabled: boolean;
+  provider: "fal.ai" | "Runway" | "Replicate"; modelId: string; configured: boolean; enabled: boolean; available: boolean;
   operations: VideoOperation[]; aspectRatios: VideoAspectRatio[]; resolutions: VideoResolution[];
   maxDurationSeconds: number; estimateCostUsd?: number; qualityScore?: number; speedScore?: number;
 }
@@ -44,6 +44,7 @@ export function planVideoProviderRoute(request: VideoRequest, models: ReviewedVi
     if (!PROVIDERS.has(model.provider) || !model.modelId.trim()) reason = "Provider or model identifier is not recognized.";
     else if (!model.enabled) reason = "Model is disabled by the owner/operator.";
     else if (!model.configured) reason = "Provider credentials or model configuration are missing.";
+    else if (!model.available) reason = "Provider or model is currently unavailable according to the latest health check.";
     else if (request.allowedProviders && !request.allowedProviders.includes(model.provider)) reason = "Provider is outside the request allowlist.";
     else if (!model.operations.includes(request.operation)) reason = "Model does not support the requested video operation.";
     else if (!model.aspectRatios.includes(request.aspectRatio)) reason = "Requested aspect ratio is not supported by this model profile.";
