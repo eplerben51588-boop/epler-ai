@@ -47,3 +47,10 @@ Connection state is not the same as permission to use account data. After connec
 ## Current implementation boundary
 
 The repository currently contains the searchable Connect Accounts catalog and a generalized D1 schema for account metadata and one-time OAuth state. Provider OAuth handlers, the encrypted token vault, provider app registrations/secrets, D1 provisioning/migration, and live account connections are not yet implemented. Connect controls remain disabled until a provider's complete secure flow is configured and tested.
+
+
+## Multi-account model and current permission coverage
+
+The product default is a target capacity of up to three accounts per provider, subject to each provider's actual terms and API limits. The catalog and permission API share a validated list of 20 provider identifiers. A permission request can identify any catalog provider and a specific account label/ID, but creating a request does not prove that the account is connected or accessible. It remains pending until explicit approval, and access still fails closed without configured authentication, D1, official provider authorization, and an encrypted token vault.
+
+Each eventual connection must be uniquely identified by provider plus provider-issued account ID and owner. Tokens, permission grants, task state, and disconnect operations must remain isolated to that one account. Never infer provider identity from a user-entered label. Disconnecting one account must not affect sibling accounts.
