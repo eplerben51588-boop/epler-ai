@@ -78,6 +78,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [x] Add D1 schema for owner-scoped media render jobs, status lifecycle, and idempotency keys.
 - [ ] Implement the Queue/Workflow consumer, job API, real provider adapter, cost/consent gate, and verified generated output.
 - [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
+- [x] Add a pure capability-aware video provider routing planner for fal.ai, Runway, and Replicate, with ranked alternatives, preference weights, format/duration constraints, provider allowlists, and fail-closed budget checks; paid dispatch remains disabled.
 - [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
 - [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
 - [ ] Guided product intake: scan/import product photos, packaging, labels, and user-provided product pages; extract draft product facts and ask the owner to confirm uncertain details.
