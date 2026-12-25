@@ -69,7 +69,7 @@ export async function handleScheduledTradeRoutes(request: Request, env: Env, url
     await env.MEDIA_DB.prepare("INSERT INTO scheduled_trade_instructions (instruction_id,owner_id,connection_id,provider,account_id,symbol,side,max_quote_amount,max_quantity,limit_price,max_slippage_bps,scheduled_at,expires_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_approval',?,?)")
       .bind(id,ownerId,connectionId,account.provider,account.account_id,symbol,side,quote,qty ?? null,limit,slip,scheduledAt,expiresAt,now,now).run();
     await audit(env.MEDIA_DB,id,ownerId,"created_pending_approval",{symbol,side,maxQuoteAmount:quote,maxQuantity:qty ?? null,limitPrice:limit,maxSlippageBps:slip,scheduledAt,expiresAt},now).run();
-    return json({ instruction: { instructionId:id, provider:account.provider, accountId:account.account_id, symbol, side, maxQuoteAmount:quote, maxQuantity:qty ?? null, limitPrice:limit, maxSlippageBps:slip, scheduledAt:new Date(scheduled).toISOString(), expiresAt:new Date(expiry).toISOString(), status:"pending_approval" }, requiresExplicitApproval:true, liveExecutionEnabled:false },201);
+    return json({ instruction: { instructionId:id, provider:account.provider, accountId:account.account_id, symbol, side, maxQuoteAmount:quote, maxQuantity:qty ?? null, limitPrice:limit, maxSlippageBps:slip, scheduledAt, expiresAt, status:"pending_approval" }, requiresExplicitApproval:true, liveExecutionEnabled:false },201);
   }
   const match = url.pathname.match(/^\/api\/scheduled-trades\/([0-9a-f-]{36})\/(approve|pause|cancel)$/i);
   if (match && request.method === "POST") {
