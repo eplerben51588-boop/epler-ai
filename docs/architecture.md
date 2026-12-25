@@ -11,14 +11,15 @@
 
 ## Current implementation
 
-The current repository implements only the first web chat foundation:
+The development branch now contains a broader but still incomplete foundation:
 
-- Browser UI in `public/`.
-- Cloudflare Worker routes in `src/index.ts`.
-- Workers AI binding configured in `wrangler.jsonc`.
-- Streaming chat responses over Server-Sent Events.
+- Browser/PWA chat UI, service-worker shell, Connect Accounts catalog, Media Studio, and permission-management screens.
+- Cloudflare Worker chat, media, campaign planning, approval, and permission API routes.
+- Android Kotlin WebView shell with an allowlisted app launcher, document picker, and share sheet.
+- D1 migration files for media, campaign jobs, approvals, app permissions, and a generalized connected-account/OAuth-state registry.
+- Unit-tested campaign, media-routing, social-post lifecycle, and fail-closed permission helpers.
 
-No persistent database, authentication, external tools, Android app, or background job system is wired up yet.
+External services are not yet live: Cloudflare Access/D1/R2/Queues are not provisioned or activated, provider OAuth/token vaults are not configured, no social/email accounts are connected, media generation is not dispatched, and the Android app has not been physically installed and tested. The development branch must not be described as production-ready.
 
 ## Target service boundaries
 
