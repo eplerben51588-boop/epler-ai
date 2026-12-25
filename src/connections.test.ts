@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson } from "./connections";
+import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson, revokeOAuthTokens } from "./connections";
 
 const valid = {
   clientId: "test-client",
