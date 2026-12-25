@@ -44,8 +44,19 @@ async function providerKeyInfo(credentials: Credentials): Promise<Obj> {
   });
   const declared = Number(response.headers.get("content-length") || "0");
   if (declared > 64 * 1024 || !response.body) throw new Error("Provider response was invalid.");
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > 64 * 1024) throw new Error("Provider response was too large.");
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 64 * 1024) { await reader.cancel(); throw new Error("Provider response was too large."); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (!response.ok || !data || typeof data !== "object" || Array.isArray(data)) throw new Error("Bybit API key verification failed.");
   const result = data as Obj;
