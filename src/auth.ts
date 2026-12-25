@@ -218,9 +218,11 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const passwordHash = "pbkdf2-sha256$" + PASSWORD_ITERATIONS + "$" + encode(salt) + "$" + await derivePassword(newPassword, salt);
     const now = new Date().toISOString();
-    await env.MEDIA_DB.prepare("UPDATE auth_users SET password_hash=?, updated_at=? WHERE user_id=?")
-      .bind(passwordHash, now, owner.ownerId).run();
-    await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE owner_id=?").bind(owner.ownerId).run();
+    await env.MEDIA_DB.batch([
+      env.MEDIA_DB.prepare("UPDATE auth_users SET password_hash=?, updated_at=? WHERE user_id=?")
+        .bind(passwordHash, now, owner.ownerId),
+      env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE owner_id=?").bind(owner.ownerId)
+    ]);
     const session = await createSession(env.MEDIA_DB, owner.ownerId);
     return reply({ passwordChanged: true, sessionsRevoked: true }, 200,
       { "set-cookie": cookie(session.token, SESSION_SECONDS) });
