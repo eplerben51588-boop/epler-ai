@@ -8,6 +8,8 @@ import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
 import { verifyAccessIdentity } from "./access";
 import { buildCampaignPlan } from "./campaign";
+import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
+import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -50,6 +52,41 @@ export default {
         return json({ error: "Method not allowed" }, 405);
       }
       return json(getMediaReadiness(env));
+    }
+
+    if (url.pathname === "/api/media/routing") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const origin = request.headers.get("origin");
+      if (origin && origin !== url.origin) return json({ error: "Cross-origin media requests are not allowed." }, 403);
+      if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({ error: "Private media routing is not configured." }, 503);
+      const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+      if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
+      const declaredLength = Number(request.headers.get("content-length") || "0");
+      if (declaredLength > 8 * 1024) return json({ error: "Routing request is too large." }, 413);
+      let input: unknown;
+      try {
+        const raw = await request.text();
+        if (new TextEncoder().encode(raw).byteLength > 8 * 1024) return json({ error: "Routing request is too large." }, 413);
+        input = JSON.parse(raw);
+      } catch { return json({ error: "Request body must be valid JSON." }, 400); }
+      if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "A video routing request object is required." }, 400);
+      const requestInput = input as Record<string, unknown>;
+      const videoRequest: VideoRequest = {
+        operation: requestInput.operation as VideoRequest["operation"],
+        durationSeconds: requestInput.durationSeconds as number,
+        aspectRatio: requestInput.aspectRatio as VideoRequest["aspectRatio"],
+        resolution: requestInput.resolution as VideoRequest["resolution"],
+        ...(typeof requestInput.preference === "string" ? { preference: requestInput.preference as VideoRequest["preference"] } : {}),
+        ...(Array.isArray(requestInput.allowedProviders) ? { allowedProviders: requestInput.allowedProviders.filter((x): x is string => typeof x === "string") } : {}),
+        ...(typeof requestInput.maxEstimatedCostUsd === "number" ? { maxEstimatedCostUsd: requestInput.maxEstimatedCostUsd } : {})
+      };
+      const parsedCatalog = parseReviewedModelCatalog(env.MEDIA_MODEL_CATALOG_JSON);
+      const health = await checkVideoProviderHealth(env);
+      if (!parsedCatalog.ok) return json({ error: parsedCatalog.error, providerHealth: health, dispatchEnabled: false }, 503);
+      const models = attachProviderHealth(parsedCatalog.catalog.models, health);
+      const plan = planVideoProviderRoute(videoRequest, models);
+      return json({ catalogRevision: parsedCatalog.catalog.revision, providerHealth: health, route: plan,
+        dispatchEnabled: false, note: "Routing recommendation only. This endpoint never claims jobs or submits paid generation." });
     }
 
     if (url.pathname.startsWith("/api/media/assets")) {
