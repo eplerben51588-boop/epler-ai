@@ -33,7 +33,8 @@ Run these checks on the target Android phone after installing a build and signin
 6. Test speech input permission/availability and text-to-speech output.
 7. Enable the floating overlay, move it, open the app from the bubble, close it, and verify the foreground notification/service stops.
 8. Rotate the device or recreate the Activity and verify WebView state restoration.
-9. Sign out, reopen the app, and confirm private pages require sign-in.
+9. Sign out, reopen the app, and confirm private pages require sign-in and the current device push token is unregistered.
+10. Configure Firebase for the build, sign in, open Trading > Market opportunity alerts, enable Android notifications, grant permission, and confirm a test FCM message appears while the app is backgrounded and fully closed.
 
 Automated CI compiles the Android debug APK. It does not emulate the target TECNO device, grant overlay permissions, validate OEM battery policies, or prove that voice/file handlers are available. Record those results separately from CI.
 
