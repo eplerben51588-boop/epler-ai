@@ -228,6 +228,56 @@
     return lines.join("\n");
   }
 
+  const planForm = document.getElementById("social-plan-form");
+  const planResult = document.getElementById("social-plan-result");
+  const planSubmit = document.getElementById("plan-submit");
+
+  planForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!planForm.reportValidity()) return;
+    const formData = new FormData(planForm);
+    const platforms = formData.getAll("platforms").map(String);
+    const payload = {
+      durationValue: Number(formData.get("durationValue")),
+      durationUnit: String(formData.get("durationUnit")),
+      niche: String(formData.get("niche") || ""),
+      startDate: String(formData.get("startDate") || ""),
+      timeZone: String(formData.get("timeZone") || "Asia/Manila"),
+      platforms
+    };
+    if (!platforms.length) {
+      planResult.textContent = "Select at least one social platform.";
+      return;
+    }
+    planSubmit.disabled = true;
+    planResult.textContent = "Calculating your campaign dates and video count…";
+    try {
+      const response = await fetch("/api/campaigns/plan", {
+        method: "POST",
+        headers: { "content-type": "application/json", "accept": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Campaign plan could not be calculated.");
+      const platformNames = result.platforms.map(name => name.charAt(0).toUpperCase() + name.slice(1)).join(", ");
+      planResult.textContent = [
+        "CAMPAIGN PLAN PREVIEW",
+        "Niche: " + result.niche + (result.nicheWasAutoSelected ? " (automatically selected)" : ""),
+        "Dates: " + result.startDate + " through " + result.endDateInclusive,
+        "Duration: " + result.days + " calendar days",
+        "Videos: " + result.videosPerDay + " per day × " + result.days + " days = " + result.totalVideos + " videos",
+        "Suggested posting times: " + result.dailyPostingTimes.join(", ") + " (" + result.timeZone + ")",
+        "Target platforms: " + platformNames,
+        "",
+        "Not connected or published: generation and publishing are still disabled. Account authorization, provider setup, schedule approval, and budget approval are required before execution."
+      ].join("\n");
+    } catch (error) {
+      planResult.textContent = error instanceof Error ? error.message : "Campaign plan failed. Please try again.";
+    } finally {
+      planSubmit.disabled = false;
+    }
+  });
+
   loadProviderStatus();
 
   form.addEventListener("submit",event=>{
