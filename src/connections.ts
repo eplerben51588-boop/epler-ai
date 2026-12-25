@@ -88,7 +88,7 @@ async function requireOwner(request: Request, env: Env): Promise<string | Respon
 
 export async function handleConnectionRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (!url.pathname.startsWith("/api/connections")) return reply({ error: "Not found." }, 404);
-  if (!["GET", "POST", "DELETE"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
+  if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
   if (!env.MEDIA_DB) return reply({ error: "Secure account storage is not configured. No connection was made." }, 503);
 
   if (url.pathname === "/api/connections/callback" && request.method === "GET") {
@@ -171,6 +171,24 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     auth.searchParams.set("state", state); auth.searchParams.set("code_challenge", challenge); auth.searchParams.set("code_challenge_method", "S256");
     return reply({ authorizationUrl: auth.toString(), expiresAt: expires, provider, note: "Continue on the provider's official sign-in page. EPLER AI never asks for your password." });
   }
+  const rename = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})$/i);
+  if (rename && request.method === "PATCH") {
+    let body: unknown;
+    try {
+      const raw = await request.text();
+      if (raw.length > 2048) return reply({ error: "Request is too large." }, 413);
+      body = JSON.parse(raw);
+    } catch { return reply({ error: "A valid JSON label is required." }, 400); }
+    const label = body && typeof body === "object" ? (body as Record<string, unknown>).label : null;
+    if (typeof label !== "string" || !label.trim() || label.trim().length > 80 || /[\\u0000-\\u001f\\u007f]/.test(label)) {
+      return reply({ error: "Account labels must be 1–80 printable characters." }, 400);
+    }
+    const result = await env.MEDIA_DB.prepare("UPDATE connected_accounts SET account_label=?,updated_at=? WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
+      .bind(label.trim(), new Date().toISOString(), rename[1], owner).run();
+    if (!result.meta.changes) return reply({ error: "Connected account not found." }, 404);
+    return reply({ renamed: true, connectionId: rename[1], label: label.trim() });
+  }
+
   const disconnect = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})$/i);
   if (disconnect && request.method === "DELETE") {
     const row = await env.MEDIA_DB.prepare("SELECT provider,account_id FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
