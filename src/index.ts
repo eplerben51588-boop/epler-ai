@@ -49,6 +49,49 @@ export default {
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
     }
 
+    if (url.pathname === "/api/missions" || url.pathname.startsWith("/api/missions/")) {
+      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Mission storage is not configured. No task was created." }, 503);
+      if (url.pathname === "/api/missions" && request.method === "GET") {
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT mission_id, goal, steps_json, status, approval_status, created_at, updated_at FROM mission_tasks WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50"
+        ).bind(owner.ownerId).all();
+        return json({ missions: (rows.results || []).map((row: Record<string, unknown>) => ({
+          missionId: row.mission_id, goal: row.goal, steps: parseScopes(row.steps_json),
+          status: row.status, approvalStatus: row.approval_status, createdAt: row.created_at, updatedAt: row.updated_at
+        })) });
+      }
+      if (url.pathname === "/api/missions" && request.method === "POST") {
+        const input = await readJsonBody(request, 12 * 1024);
+        if (input instanceof Response) return input;
+        const body = input as Record<string, unknown>;
+        const goal = typeof body.goal === "string" ? body.goal.trim() : "";
+        const steps = Array.isArray(body.steps) ? body.steps : [];
+        if (!goal || goal.length > 1000 || steps.length > 20 ||
+            steps.some((step) => typeof step !== "string" || !step.trim() || step.trim().length > 300)) {
+          return json({ error: "Provide a goal (1–1,000 characters) and up to 20 non-empty plan steps (maximum 300 characters each)." }, 400);
+        }
+        const missionId = crypto.randomUUID(), now = new Date().toISOString();
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_tasks (mission_id, owner_id, goal, steps_json, status, approval_status, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', 'pending', ?, ?)"
+        ).bind(missionId, owner.ownerId, goal, JSON.stringify(steps.map((step: string) => step.trim())), now, now).run();
+        return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
+          note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
+      }
+      const cancelMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/cancel$/i);
+      if (cancelMatch && request.method === "POST") {
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.prepare(
+          "UPDATE mission_tasks SET status = 'cancelled', updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status IN ('draft','queued','running')"
+        ).bind(now, cancelMatch[1], owner.ownerId).run();
+        if (!result.meta.changes) return json({ error: "Mission not found or no longer cancellable." }, 409);
+        return json({ cancelled: true, missionId: cancelMatch[1] });
+      }
+      return json({ error: "Mission route not found." }, 404);
+    }
+
     if (url.pathname === "/api/memory" || url.pathname === "/api/memory/export" || url.pathname.startsWith("/api/memory/")) {
       if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
