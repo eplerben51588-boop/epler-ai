@@ -34,6 +34,7 @@ jobs:
           node --check public/memory.js
           node --check public/missions.js
           node --check public/connections.js
+          node --check public/auth.js
       - name: Type-check and validate Worker bundle
         run: npm run check
       - name: Run unit tests
