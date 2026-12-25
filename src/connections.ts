@@ -20,7 +20,7 @@ export function supportsGenericOAuthFlow(provider: string): boolean {
 
 export type FinancialProviderReadiness = {
   provider: string;
-  status: "read_only_api_available" | "official_partner_integration_required" | "adapter_not_implemented";
+  status: "read_only_api_available" | "spot_trading_preflight_available" | "official_partner_integration_required" | "adapter_not_implemented";
   connectionMode: "read_only_api_key" | "official_partner_authorization" | "not_available";
   supportedScopes: string[];
   explanation: string;
@@ -35,24 +35,24 @@ export function getFinancialProviderReadiness(): FinancialProviderReadiness[] {
   return [
     {
       provider: "coinsph",
-      status: "read_only_api_available",
+      status: "spot_trading_preflight_available",
       connectionMode: "read_only_api_key",
-      supportedScopes: ["balances"],
-      explanation: "Read-only API-key verification and balance retrieval are implemented. Trading, transfers, and withdrawals are not supported."
+      supportedScopes: ["balances", "trade_prepare"],
+      explanation: "Read-only balances and a Spot-only limit-order preflight adapter are implemented. Exact-order confirmation is required; live submission remains feature-flagged off. Transfers and withdrawals are not supported."
     },
     {
       provider: "maya",
       status: "official_partner_integration_required",
       connectionMode: "official_partner_authorization",
       supportedScopes: [],
-      explanation: "No consumer-wallet connection is enabled. An approved Maya partner API and product-specific authorization are required."
+      explanation: "Public Maya APIs document merchant payments, remittance, and money movement, not a verified consumer Maya Crypto trading API. Crypto trading remains disabled pending written partner approval and product-specific API documentation."
     },
     {
       provider: "gcash",
       status: "official_partner_integration_required",
       connectionMode: "official_partner_authorization",
       supportedScopes: [],
-      explanation: "No consumer-wallet connection is enabled. An approved GCash partner API and product-specific authorization are required."
+      explanation: "GCash exposes selected-partner APIs, but no public GCrypto trading API specification has been verified. Consumer wallet and GCrypto trading remain disabled pending written partner approval and product-specific API documentation."
     },
     ...["binance", "bybit", "okx", "kraken", "coinbase", "interactive-brokers", "etoro"].map(provider => ({
       provider,
