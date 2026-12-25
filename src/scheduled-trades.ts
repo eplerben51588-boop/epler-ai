@@ -21,6 +21,33 @@ function audit(db: D1Database, id: string, ownerId: string, event: string, detai
   return db.prepare("INSERT INTO scheduled_trade_audit (audit_id,instruction_id,owner_id,event,detail_json,occurred_at) VALUES (?,?,?,?,?,?)")
     .bind(crypto.randomUUID(), id, ownerId, event, JSON.stringify(detail).slice(0, 2000), at);
 }
+export type ValidatedScheduledTrade = {
+  connectionId: string; symbol: string; side: "buy" | "sell";
+  maxQuoteAmount: number; maxQuantity: number | null; limitPrice: number;
+  maxSlippageBps: number; scheduledAt: string; expiresAt: string;
+};
+export function validateScheduledTradeInput(value: Body, nowMs = Date.now()): { ok: true; value: ValidatedScheduledTrade } | { ok: false; error: string } {
+  const connectionId = typeof value.connectionId === "string" ? value.connectionId.trim() : "";
+  const symbol = typeof value.symbol === "string" ? value.symbol.trim().toUpperCase() : "";
+  const side = value.side;
+  const quote = value.maxQuoteAmount, qty = value.maxQuantity, limit = value.limitPrice, slip = value.maxSlippageBps;
+  const scheduled = typeof value.scheduledAt === "string" ? Date.parse(value.scheduledAt) : NaN;
+  const expiry = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : NaN;
+  if (!connectionId || connectionId.length > 128 || !/^[A-Z0-9]{5,24}$/.test(symbol) ||
+    (side !== "buy" && side !== "sell") ||
+    typeof quote !== "number" || !Number.isFinite(quote) || quote <= 0 || quote > 1_000_000 ||
+    (qty !== undefined && (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0 || qty > 1e9)) ||
+    typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0 ||
+    typeof slip !== "number" || !Number.isInteger(slip) || slip < 0 || slip > 100 ||
+    !Number.isFinite(scheduled) || !Number.isFinite(expiry) || scheduled < nowMs + 60_000 ||
+    expiry <= scheduled || expiry - scheduled > 7 * 86400_000) {
+    return { ok: false, error: "Specify a connected account, valid asset, buy/sell, maximum spend, optional quantity, limit price, slippage up to 100 bps, a schedule at least 60 seconds ahead, and expiry within seven days." };
+  }
+  return { ok: true, value: {
+    connectionId, symbol, side, maxQuoteAmount: quote, maxQuantity: qty === undefined ? null : qty,
+    limitPrice: limit, maxSlippageBps: slip, scheduledAt: new Date(scheduled).toISOString(), expiresAt: new Date(expiry).toISOString()
+  }};
+}
 export async function handleScheduledTradeRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (!url.pathname.startsWith("/api/scheduled-trades")) return json({ error: "Not found." }, 404);
   if (!env.MEDIA_DB) return json({ error: "Trading schedule storage is not configured." }, 503);
@@ -32,27 +59,16 @@ export async function handleScheduledTradeRoutes(request: Request, env: Env, url
   }
   if (url.pathname === "/api/scheduled-trades" && request.method === "POST") {
     const value = await body(request); if (!value) return json({ error: "A valid JSON object under 8 KB is required." }, 400);
-    const connectionId = typeof value.connectionId === "string" ? value.connectionId : "";
-    const symbol = typeof value.symbol === "string" ? value.symbol.trim().toUpperCase() : "";
-    const side = value.side;
-    const quote = value.maxQuoteAmount, qty = value.maxQuantity;
-    const limit = value.limitPrice, slip = value.maxSlippageBps;
-    const scheduled = typeof value.scheduledAt === "string" ? Date.parse(value.scheduledAt) : NaN;
-    const expiry = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : NaN;
-    if (!connectionId || !/^[A-Z0-9]{5,24}$/.test(symbol) || (side !== "buy" && side !== "sell") ||
-      typeof quote !== "number" || !Number.isFinite(quote) || quote <= 0 || quote > 1_000_000 ||
-      (qty !== undefined && (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0 || qty > 1e9)) ||
-      typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0 ||
-      !Number.isInteger(slip) || (slip as number) < 0 || (slip as number) > 100 ||
-      !Number.isFinite(scheduled) || !Number.isFinite(expiry) || scheduled < Date.now() + 60_000 || expiry <= scheduled || expiry - scheduled > 7 * 86400_000) {
-      return json({ error: "Invalid instruction. Specify a connected account, asset, buy/sell, maximum spend, optional maximum quantity, limit price, slippage up to 100 bps, future schedule, and expiry within seven days." }, 400);
-    }
+    const validated = validateScheduledTradeInput(value);
+    if (!validated.ok) return json({ error: validated.error }, 400);
+    const { connectionId, symbol, side, maxQuoteAmount: quote, maxQuantity: qty, limitPrice: limit,
+      maxSlippageBps: slip, scheduledAt, expiresAt } = validated.value;
     const account = await env.MEDIA_DB.prepare("SELECT provider,account_id,status FROM connected_accounts WHERE connection_id=? AND owner_id=? LIMIT 1").bind(connectionId, ownerId).first<{provider:string;account_id:string;status:string}>();
     if (!account || account.status !== "connected" || !providers.has(account.provider)) return json({ error: "A verified supported exchange connection is required." }, 409);
     const id = crypto.randomUUID(), now = new Date().toISOString();
     await env.MEDIA_DB.prepare("INSERT INTO scheduled_trade_instructions (instruction_id,owner_id,connection_id,provider,account_id,symbol,side,max_quote_amount,max_quantity,limit_price,max_slippage_bps,scheduled_at,expires_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_approval',?,?)")
-      .bind(id,ownerId,connectionId,account.provider,account.account_id,symbol,side,quote,qty ?? null,limit,slip,new Date(scheduled).toISOString(),new Date(expiry).toISOString(),now,now).run();
-    await audit(env.MEDIA_DB,id,ownerId,"created_pending_approval",{symbol,side,maxQuoteAmount:quote,maxQuantity:qty ?? null,limitPrice:limit,maxSlippageBps:slip,scheduledAt:new Date(scheduled).toISOString(),expiresAt:new Date(expiry).toISOString()},now).run();
+      .bind(id,ownerId,connectionId,account.provider,account.account_id,symbol,side,quote,qty ?? null,limit,slip,scheduledAt,expiresAt,now,now).run();
+    await audit(env.MEDIA_DB,id,ownerId,"created_pending_approval",{symbol,side,maxQuoteAmount:quote,maxQuantity:qty ?? null,limitPrice:limit,maxSlippageBps:slip,scheduledAt,expiresAt},now).run();
     return json({ instruction: { instructionId:id, provider:account.provider, accountId:account.account_id, symbol, side, maxQuoteAmount:quote, maxQuantity:qty ?? null, limitPrice:limit, maxSlippageBps:slip, scheduledAt:new Date(scheduled).toISOString(), expiresAt:new Date(expiry).toISOString(), status:"pending_approval" }, requiresExplicitApproval:true, liveExecutionEnabled:false },201);
   }
   const match = url.pathname.match(/^\/api\/scheduled-trades\/([0-9a-f-]{36})\/(approve|pause|cancel)$/i);
@@ -62,10 +78,9 @@ export async function handleScheduledTradeRoutes(request: Request, env: Env, url
     if (!row) return json({ error:"Schedule not found." },404);
     if (action === "approve") {
       if (row.status !== "pending_approval" || Date.parse(row.expires_at) <= Date.now()) return json({error:"Only a pending, unexpired instruction can be approved."},409);
-      await env.MEDIA_DB.batch([
-        env.MEDIA_DB.prepare("UPDATE scheduled_trade_instructions SET status='approved',approved_at=?,updated_at=? WHERE instruction_id=? AND owner_id=? AND status='pending_approval' AND expires_at>?").bind(now,now,id,ownerId,now),
-        audit(env.MEDIA_DB,id,ownerId,"owner_approved_bounded_schedule",{approvedAt:now,executionMode:"disabled_until_provider_order_adapter"},now)
-      ]);
+      const changed = await env.MEDIA_DB.prepare("UPDATE scheduled_trade_instructions SET status='approved',approved_at=?,updated_at=? WHERE instruction_id=? AND owner_id=? AND status='pending_approval' AND expires_at>?").bind(now,now,id,ownerId,now).run();
+      if (!changed.meta.changes) return json({error:"This schedule was changed or expired. Refresh its status before approving."},409);
+      await audit(env.MEDIA_DB,id,ownerId,"owner_approved_bounded_schedule",{approvedAt:now,executionMode:"disabled_until_provider_order_adapter"},now).run();
       return json({approved:true,instructionId:id,liveExecutionEnabled:false,note:"Your bounded schedule is approved and saved. It will not submit a real order until a reviewed provider order adapter is enabled."});
     }
     const status = action === "pause" ? "paused" : "cancelled";
