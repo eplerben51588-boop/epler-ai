@@ -1,6 +1,6 @@
 # Mission Commander plan records
 
-The Mission Commander MVP persists user-authored plans without pretending to execute them.
+The Mission Commander MVP can draft a safe step list with Workers AI, then lets the owner review/edit and save the plan. It persists plans without pretending to execute them. The draft endpoint requires authenticated access but does not require D1 because it does not save the draft.
 
 - Apply `0010_mission_tasks.sql` after prior migrations.
 - Requires the existing Cloudflare Access identity configuration and D1 binding.
