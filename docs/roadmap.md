@@ -282,3 +282,100 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [ ] Add a safe account recovery procedure before treating authentication as production-ready.
 
 This is a development-branch implementation, not a live authentication service. The deployed Worker has not been changed. Until migration 0013 and the code are deployed together and tested, private routes on the live service must not be considered authenticated by this new system. No email verification or self-service password recovery is implemented yet.
+
+
+## Phase 8 — Financial intelligence, market research, and controlled trading
+
+This phase covers research and analysis across global financial markets. It is a roadmap, not a claim that live market feeds, exchange connections, predictions, or trading are currently operational.
+
+### Market coverage and learning
+
+- [ ] Cover global stock markets, indices, ETFs, company fundamentals, earnings, valuation, dividends, sector rotation, and market cycles.
+- [ ] Cover cryptocurrencies, Bitcoin, Ethereum, altcoins, tokenomics, on-chain activity, exchange flows, liquidity, and market structure.
+- [ ] Cover memecoins and newly launched tokens, including holder concentration, deployer history where verifiable, liquidity locks, contract permissions, honeypot indicators, wash trading, coordinated promotion, and rug-pull risks.
+- [ ] Cover forex, currency rates, interest rates, inflation, central-bank policy, macroeconomic releases, and cross-currency relationships.
+- [ ] Cover commodities including precious and industrial metals, energy, and agricultural products; distinguish spot, futures, CFDs, and other instruments and their specific risks.
+- [ ] Build a continuously updated financial knowledge base from licensed/authorized market feeds, exchange data, official filings, central-bank/statistical releases, reputable news, research, and public social-media signals.
+- [ ] Track source provenance, timestamps, freshness, conflicts, reliability, and potential manipulation; never treat social-media claims as verified facts.
+- [ ] Respect data-provider licenses, exchange terms, privacy, rate limits, and platform policies.
+
+### Chart, price-action, and market-structure analysis
+
+- [ ] Read OHLC candlesticks and bars, bodies, wicks, gaps, sessions, and volume across intraday through monthly timeframes.
+- [ ] Recognize candle formations and multi-candle patterns, but validate them in market context rather than treating patterns as standalone signals.
+- [ ] Analyze trend, swing structure, support/resistance, channels, breakouts, breakdowns, retests, volatility regimes, and false-breakout risk.
+- [ ] Support indicators including moving averages/EMA/SMA, RSI, MACD, Bollinger Bands, VWAP, ATR, Fibonacci tools, and volume-based indicators with documented calculations.
+- [ ] Analyze volume, order books, spread, depth, order flow, volume profile, liquidity zones, funding rates, open interest, basis, and liquidation data when available.
+- [ ] Study SMC/ICT terminology (liquidity sweeps, fair-value gaps, order blocks, imbalances) as testable hypotheses, not guaranteed predictive methods.
+- [ ] Perform multi-timeframe confluence analysis and flag repainting, look-ahead bias, survivorship bias, and delayed/incomplete feeds.
+- [ ] Add chart-image understanding as a supplemental input; prefer structured exchange data for calculations and verify image-derived readings.
+
+### Market and opportunity intelligence
+
+- [ ] Build a multi-market scanner for watchlists, unusual volume/volatility, relative strength, liquidity, spreads, funding, correlations, and event risk.
+- [ ] Build an opportunity hunter that ranks research candidates with evidence, uncertainty, catalysts, downside scenarios, and reasons to reject.
+- [ ] Monitor large on-chain transfers, exchange inflows/outflows, and institutional disclosures only where public, lawful, and attributable; do not infer intent from wallet size alone.
+- [ ] Analyze news, earnings, economic calendars, central-bank decisions, geopolitical events, and social sentiment with event timestamps and source quality.
+- [ ] Detect potential manipulation, pump-and-dump patterns, spoofing-like signals, wash trading indicators, scams, phishing, malicious token contracts, and suspicious liquidity changes; label detections as alerts, not proof.
+- [ ] Build a financial knowledge graph connecting assets, issuers, sectors, currencies, commodities, macro events, supply chains, and verified relationships.
+
+### Prediction, strategy research, and evaluation
+
+- [ ] Use multiple independent analytical methods/models to generate and challenge forecasts; retain disagreement rather than forcing consensus.
+- [ ] Report calibrated probability ranges, confidence, uncertainty, forecast horizon, evidence, assumptions, invalidation conditions, and adverse scenarios.
+- [ ] Track prediction accuracy with out-of-sample evaluation, calibration, benchmark comparisons, and asset/timeframe segmentation.
+- [ ] Build a strategy research laboratory for hypothesis creation, parameter testing, walk-forward validation, and reproducible experiment records.
+- [ ] Backtest with realistic fees, spreads, slippage, latency, funding, borrow costs, liquidity limits, corporate actions, and execution assumptions.
+- [ ] Add paper trading and shadow mode before any strategy can be considered for real-money eligibility.
+- [ ] Use Monte Carlo and stress testing for drawdowns, gaps, volatility spikes, liquidity shocks, regime changes, and correlated losses.
+- [ ] Detect overfitting, data leakage, look-ahead bias, regime drift, and strategy degradation; automatically suspend strategies that fail configured validation.
+- [ ] Analyze both winning and losing decisions, including missed trades and no-trade decisions; never optimize solely for win rate while ignoring payoff and drawdown.
+- [ ] Require versioned strategy approval and documented evidence before a strategy can be enabled for live trading.
+
+### Capital protection and no-trade intelligence
+
+- [ ] Default to research/monitoring only; no real-money trading unless the owner explicitly asks EPLER AI to trade.
+- [ ] Enforce a strict, configurable evidence/confidence threshold plus independent risk checks; a high model score alone is never sufficient.
+- [ ] Prefer no trade whenever data is stale, incomplete, conflicting, manipulated, illiquid, abnormal, or outside a validated strategy's operating conditions.
+- [ ] Evaluate expected value, risk/reward, downside distribution, fees, spread, slippage, liquidity, volatility, correlation, and event exposure before proposing an order.
+- [ ] Apply configurable per-trade, per-asset, portfolio, leverage, concentration, and daily/weekly loss limits; fail closed when limits cannot be verified.
+- [ ] Calculate position size from available risk budget and stop/invalidation distance; never assume the entire available balance is spendable.
+- [ ] Monitor liquidation distance and margin health for leveraged products; default to no leverage unless separately enabled and specifically confirmed by the owner.
+- [ ] Support protective stop/exit planning where the venue and instrument support it, while explaining gaps, slippage, and stop execution limitations.
+- [ ] Include portfolio diversification and correlation-aware allocation, cash/reserve guidance, and exposure aggregation across connected venues.
+- [ ] Provide an emergency kill switch that blocks new orders and cancels eligible open orders; explain that it cannot guarantee cancellation of already-filled or venue-accepted orders.
+- [ ] Never promise certainty, guaranteed wins, or zero losses. “Sure to win” is not a technically valid state; use evidence-based probabilities and uncertainty.
+
+### Real-account connections and execution controls
+
+- [ ] Connect supported exchanges/brokers only through official APIs/OAuth or documented API keys with least-privilege scopes; prefer read-only keys for initial balance/portfolio access.
+- [ ] Separate account linking, balance/portfolio read access, trading permission, and each consequential order approval.
+- [ ] Never request or expose passwords, seed phrases, private keys, or API secrets in chat; store supported credentials encrypted and allow independent revocation.
+- [ ] Read balances, positions, open orders, fees, and account constraints only after account-specific permission is granted; show data freshness and source.
+- [ ] Before every real order, present venue/account, instrument, side, order type, quantity, price/trigger, estimated notional, fees, slippage estimate, stop/invalidation, maximum planned loss, and key risks.
+- [ ] Require explicit confirmation of that exact order immediately before submission; edits, retries, or replacement orders require renewed confirmation.
+- [ ] Never withdraw, transfer, bridge, stake, lend, or move funds as a side effect of trading permission.
+- [ ] Use idempotency/client order IDs where supported, reconcile order status with the venue, and handle timeouts without blindly duplicating orders.
+- [ ] Verify fills, partial fills, cancellations, fees, and resulting balances from the venue; keep an immutable owner-visible audit trail.
+- [ ] Provide per-venue and per-account permissions, independent disconnect/revocation, spending/exposure caps, and an emergency trading disable.
+- [ ] Keep real trading disabled until official integrations, sandbox tests, security review, risk controls, and explicit owner enablement are complete.
+
+### Financial dashboard and reporting
+
+- [ ] Show actual available balance separately from total equity, reserved funds, margin, and unrealized P&L; label venue and last update time.
+- [ ] Show positions, orders, realized/unrealized P&L, fees, asset allocation, concentration, correlations, drawdown, and risk exposure.
+- [ ] Show market watchlists, screened opportunities, rejected opportunities, forecast ranges, confidence calibration, and forecast history.
+- [ ] Show strategy/backtest/paper-trading results with sample size, timeframe, costs, drawdown, and out-of-sample status.
+- [ ] Provide daily/weekly/monthly reports and alerts for risk limits, stale feeds, unusual activity, and strategy degradation.
+- [ ] Allow export of reports and trade history; protect private account data and support retention/deletion controls.
+
+### Delivery order and release gates
+
+1. [ ] Reliable market-data adapters, source-quality/freshness checks, and historical data.
+2. [ ] Chart/technical analysis and multi-market research dashboards.
+3. [ ] Prediction evaluation, backtesting, paper trading, and strategy validation.
+4. [ ] Risk engine, no-trade gate, portfolio controls, audit trail, and kill switch.
+5. [ ] Official read-only account connections and balance/position reconciliation.
+6. [ ] Optional live order execution only after sandbox verification, security review, owner enablement, and exact per-order confirmation.
+
+No trading provider is connected and no live trading is enabled by this roadmap entry. Exchange/broker availability, API permissions, instrument eligibility, data licensing, and local regulations must be verified individually. No development roadmap or model can eliminate financial loss.
