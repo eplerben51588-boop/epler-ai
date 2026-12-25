@@ -13,6 +13,7 @@ import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatal
 import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
 import { isConnectedProvider } from "./connected-providers";
 import { handleConnectionRoutes } from "./connections";
+import { handleAccountProfileRoutes } from "./account-profiles";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -45,6 +46,9 @@ export default {
 
     if (url.pathname.startsWith("/api/connections")) {
       return handleConnectionRoutes(request, env, url);
+    }
+    if (url.pathname === "/api/account-profiles") {
+      return handleAccountProfileRoutes(request, env, url);
     }
 
     if (url.pathname === "/api/health") {
