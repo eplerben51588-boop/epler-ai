@@ -1,3 +1,9 @@
+val fcmProjectId = providers.gradleProperty("FCM_PROJECT_ID").orElse(providers.environmentVariable("FCM_PROJECT_ID")).getOrElse("")
+val fcmAppId = providers.gradleProperty("FCM_APP_ID").orElse(providers.environmentVariable("FCM_APP_ID")).getOrElse("")
+val fcmApiKey = providers.gradleProperty("FCM_API_KEY").orElse(providers.environmentVariable("FCM_API_KEY")).getOrElse("")
+val fcmSenderId = providers.gradleProperty("FCM_SENDER_ID").orElse(providers.environmentVariable("FCM_SENDER_ID")).getOrElse("")
+fun buildConfigString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,17 +20,21 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "EPLER_AI_URL", "\"https://epler-ai.eplerben51588.workers.dev/\"")
+        buildConfigField("String", "FCM_PROJECT_ID", buildConfigString(fcmProjectId))
+        buildConfigField("String", "FCM_APP_ID", buildConfigString(fcmAppId))
+        buildConfigField("String", "FCM_API_KEY", buildConfigString(fcmApiKey))
+        buildConfigField("String", "FCM_SENDER_ID", buildConfigString(fcmSenderId))
     }
 
-    buildFeatures {
-        buildConfig = true
-    }
-
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
