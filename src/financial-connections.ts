@@ -211,7 +211,10 @@ async function readBalances(provider: Provider, credentials: Credentials, before
       if (!item || typeof item !== "object") return false;
       const row = item as JsonObject;
       return Number(row.free || 0) !== 0 || Number(row.locked || 0) !== 0;
-    }).slice(0, 250);
+    }).slice(0, 250).map(item => {
+      const row = item as JsonObject;
+      return { asset: row.asset, free: row.free, locked: row.locked };
+    });
   }
   if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
   const keyInfo = await bybitRequest(credentials, "/v5/user/query-api");
@@ -220,7 +223,15 @@ async function readBalances(provider: Provider, credentials: Credentials, before
   const response = await bybitRequest(credentials, "/v5/account/wallet-balance", "accountType=UNIFIED");
   if (response.retCode !== 0 || !response.result || typeof response.result !== "object") throw new Error("Bybit returned an unexpected balance response.");
   const result = response.result as JsonObject;
-  return Array.isArray(result.list) ? result.list.slice(0, 10) : [];
+  if (!Array.isArray(result.list)) return [];
+  return result.list.slice(0, 10).map(item => {
+    const row = item && typeof item === "object" ? item as JsonObject : {};
+    const coins = Array.isArray(row.coin) ? row.coin.slice(0, 100).map(entry => {
+      const coin = entry && typeof entry === "object" ? entry as JsonObject : {};
+      return { coin: coin.coin, equity: coin.equity, usdValue: coin.usdValue, walletBalance: coin.walletBalance, locked: coin.locked };
+    }) : [];
+    return { accountType: row.accountType, totalEquity: row.totalEquity, totalWalletBalance: row.totalWalletBalance, totalAvailableBalance: row.totalAvailableBalance, coin: coins };
+  });
 }
 function validProvider(value: string): value is Provider {
   return PROVIDERS.has(value as Provider);
