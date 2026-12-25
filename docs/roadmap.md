@@ -127,3 +127,17 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 ## Release gate
 
 Before any production release: pass type checks, automated tests, security review, API smoke tests, mobile usability checks where applicable, and an explicit owner approval. No deployment is authorized by this roadmap.
+
+
+### Month-long social video campaigns (planned)
+
+- [ ] On request, plan a full calendar month with three distinct AI videos per day (90 videos in a 30-day month; calculate the exact count for the selected month).
+- [ ] If no niche is specified, propose a broad general niche, audience, and content pillars for owner review rather than silently assuming preferences.
+- [ ] Generate a day-by-day content calendar with hooks, scripts, storyboards, captions, hashtags, CTAs, platform variants, and posting times in the owner's timezone.
+- [ ] Batch-generate and quality-check videos with resumable, cancellable, idempotent jobs and transparent per-video status.
+- [ ] Connect owner-authorized Facebook, TikTok, Threads, and Instagram accounts through official OAuth/API integrations; verify each platform's current publishing eligibility and format constraints.
+- [ ] Require explicit approval of the exact campaign, account destinations, 3-per-day schedule, total generation estimate/budget, and publishing plan before paid generation or bulk publishing.
+- [ ] Schedule/publish only through authorized platform APIs; verify post IDs/permalinks and report unsupported or failed platform actions honestly.
+- [ ] After each post is confirmed published, optionally delete only EPLER AI's temporary phone working copy; never delete original user footage/photos. Retain minimal campaign/post metadata and keep a recoverable copy for failed/unconfirmed posts.
+- [ ] Provide pause, cancel, reschedule, retry, duplicate prevention, per-post review, audit history, and platform error handling.
+- [ ] Respect platform policies, quotas, content rights, music/voice consent, ad disclosures, and generation-cost caps. Never guarantee views, virality, or sales.
