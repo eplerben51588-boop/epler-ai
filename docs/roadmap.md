@@ -142,3 +142,20 @@ Before any production release: pass type checks, automated tests, security revie
 - [ ] After each post is confirmed published, optionally delete only EPLER AI's temporary phone working copy; never delete original user footage/photos. Retain minimal campaign/post metadata and keep a recoverable copy for failed/unconfirmed posts.
 - [ ] Provide pause, cancel, reschedule, retry, duplicate prevention, per-post review, audit history, and platform error handling.
 - [ ] Respect platform policies, quotas, content rights, music/voice consent, ad disclosures, and generation-cost caps. Never guarantee views, virality, or sales.
+
+
+## Social campaign automation — implementation status
+
+- [x] Flexible campaign planning for days, weeks, calendar months, and calendar years, with three videos per day, optional niche auto-selection, platform selection, time-zone validation, and calendar-aware video totals.
+- [x] Media Studio campaign planner interface connected to `POST /api/campaigns/plan`.
+- [x] Social post lifecycle state machine requiring a verified platform post ID and HTTPS permalink before a post is marked published.
+- [x] Cleanup eligibility gate: failed or ambiguous posts retain media; cleanup is eligible only after verified publication and remains a separate action.
+- [x] D1 schema for owner-scoped social connections, campaign approvals, per-platform scheduled posts, idempotency, and audit events.
+- [ ] Provision D1, Cloudflare Access, private R2, and encrypted token vault; apply migrations and test owner isolation.
+- [ ] Implement official OAuth account connections and token refresh/revocation for each platform, subject to platform review and permissions.
+- [ ] Implement queue/workflow scheduling, retry handling, duplicate prevention, and daily execution monitoring.
+- [ ] Select and integrate a video generation provider after reviewing privacy, quality, region, and pricing; require budget approval before paid renders.
+- [ ] Implement platform-specific publishing adapters, then verify post IDs/permalinks and test failure/timeout recovery.
+- [ ] Implement cleanup of temporary generated working files only, after confirmed publication; never delete original phone media.
+
+A checked item means code/schema is present in the development branch; it does not mean external accounts or Cloudflare resources have been configured or the feature is live.
