@@ -254,11 +254,15 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       .filter(([provider, config]) => supportsGenericOAuthFlow(provider) && isValidOAuthProviderConfig(config));
     const providerAccountLimits = Object.fromEntries(readyProviders
       .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
+    const coinsphEgressReady = env.COINSPH_EGRESS_IP_VERIFIED === "true";
+    const financialProviderStatus = getFinancialProviderReadiness().map(item => item.provider === "coinsph" && !coinsphEgressReady
+      ? { ...item, connectionReady: false, explanation: item.explanation + " Connection is blocked because Coins.ph requires a whitelisted stable egress IP and EPLER AI has not verified one." }
+      : { ...item, connectionReady: item.provider === "coinsph" ? coinsphEgressReady : false });
     return reply({
       accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })),
       configuredProviders: readyProviders.map(([provider]) => provider),
-      financialApiProviders: env.OAUTH_TOKEN_ENCRYPTION_KEY ? ["binance", "bybit", "coinsph"] : [],
-      financialProviderStatus: getFinancialProviderReadiness(),
+      financialApiProviders: env.OAUTH_TOKEN_ENCRYPTION_KEY ? ["binance", "bybit", ...(coinsphEgressReady ? ["coinsph"] : [])] : [],
+      financialProviderStatus,
       providerAccountLimits, defaultAccountLimit: 3
     });
   }
