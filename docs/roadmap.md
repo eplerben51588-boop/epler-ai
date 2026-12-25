@@ -67,7 +67,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
-- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Android CI is configured to build and upload a debug APK, but the latest observed run failed at Kotlin compilation in `MainActivity.kt` (`FirebaseMessaging.getInstance(FirebaseApp)` is not public in the resolved Firebase Messaging API). The development branch has a source fix; a fresh CI run is required to verify the build. Physical-device installation and testing remain pending.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Android CI is configured to build and upload a debug APK. The source fix for the Firebase Messaging default-instance accessor was verified by GitHub Actions run #595: both `android-debug-apk` (including APK upload) and `verify` completed successfully on 2026-12-26. Physical-device installation, notification permission behavior, token registration, and end-to-end push delivery remain unverified.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
