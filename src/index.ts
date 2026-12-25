@@ -59,7 +59,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/bybit-testnet/orders" || url.pathname.startsWith("/api/bybit-testnet/orders/")) {
+    if (url.pathname === "/api/bybit-testnet/orders" || url.pathname.startsWith("/api/bybit-testnet/orders/") || url.pathname === "/api/bybit-testnet/balances" || url.pathname === "/api/bybit-testnet/instrument") {
       return handleBybitTestnetOrderRoutes(request, env, url);
     }
 
