@@ -62,14 +62,14 @@ export default {
         try {
           const generated = await env.AI.run(MODEL_ID, {
             messages: [
-              { role: "system", content: "Create a practical, safe plan for the user's goal. Return only valid JSON in this exact shape: {\\"steps\\":[\\"step 1\\",\\"step 2\\"]}. Produce 3 to 8 concise steps, each under 250 characters. This is planning only: do not claim to perform actions, do not request credentials, and do not include instructions to bypass permissions or safety controls." },
+              { role: "system", content: "Create a practical, safe plan for the user's goal. Return only valid JSON in this exact shape: {\"steps\":[\"step 1\",\"step 2\"]}. Produce 3 to 8 concise steps, each under 250 characters. This is planning only: do not claim to perform actions, do not request credentials, and do not include instructions to bypass permissions or safety controls." },
               { role: "user", content: goal }
             ],
             max_tokens: 700,
             temperature: 0.2
           }) as { response?: unknown };
           const raw = typeof generated.response === "string" ? generated.response : "";
-          const jsonMatch = raw.match(/\\{[\\s\\S]*\\}/);
+          const jsonMatch = raw.match(/\{[\s\S]*\}/);
           if (!jsonMatch) return json({ error: "The planner did not return a valid plan. Please try again or enter steps manually." }, 502);
           const parsed = JSON.parse(jsonMatch[0]) as { steps?: unknown };
           if (!Array.isArray(parsed.steps) || parsed.steps.length < 3 || parsed.steps.length > 8 ||
