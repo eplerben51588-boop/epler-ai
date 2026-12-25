@@ -57,7 +57,7 @@ export async function validateCampaignApproval(input: {
   if (!plan.campaignId || !plan.revision || !["fal.ai","Runway","Replicate"].includes(plan.provider) || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plan.startDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(plan.endDateInclusive) ||
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(plan.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(plan.endDateInclusive) ||
       !Number.isFinite(start) || !Number.isFinite(end) || end < start) return reject("Campaign dates must be valid and ordered calendar dates.");
   try { new Intl.DateTimeFormat("en-US", { timeZone: plan.timeZone }).format(new Date()); }
   catch { return reject("Campaign timezone must be a valid IANA timezone."); }
@@ -67,7 +67,7 @@ export async function validateCampaignApproval(input: {
   const dayCount = Math.floor((end - start) / 86400000) + 1;
   if (!Number.isInteger(plan.videosPerDay) || plan.videosPerDay !== 3 ||
       !Number.isInteger(plan.totalVideos) || plan.totalVideos !== dayCount * plan.videosPerDay ||
-      !plan.postingTimes.length || plan.postingTimes.some(t => !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(t)) ||
+      !plan.postingTimes.length || plan.postingTimes.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
       !plan.platforms.length || !plan.accounts.length || new Set(plan.platforms).size !== plan.platforms.length)
     return reject("Complete three-videos-per-day volume, valid posting times, unique platforms, and authorized accounts are required.");
   const selectedPlatforms = new Set(plan.platforms);
