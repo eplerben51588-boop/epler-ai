@@ -203,7 +203,8 @@ Still required before private account access can be enabled: configure and test 
 - [x] Enable Add account only for providers with a valid operator-supplied OAuth configuration; keep unconfigured providers disabled.
 - [x] Enforce provider-configured account limits with a default target of three; never assume every provider permits three accounts.
 - [x] Keep account linking separate from read, send, purchase, and publish permissions; disconnect revokes matching EPLER AI permission grants and cancels registered tasks.
-- [ ] Implement provider-specific official OAuth adapters, refresh-token rotation, provider-side revocation, and provider eligibility/review checks.
+- [x] Add an owner-scoped refresh endpoint with encrypted refresh-token rotation, bounded provider responses, and explicit reauthorization state on `invalid_grant`/`invalid_token`.
+- [ ] Implement provider-specific official OAuth adapters, provider-side revocation, and provider eligibility/review checks.
 - [ ] Add account-specific permission scopes to every real provider read/action adapter and test the full lifecycle against official provider sandboxes.
 
 The generic OAuth foundation is code only. No provider credentials, Cloudflare Access configuration, D1 migration, or live provider account is configured. Provider-specific OAuth behavior and provider-side token revocation remain unfinished.
