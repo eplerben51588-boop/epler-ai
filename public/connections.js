@@ -62,12 +62,34 @@ function render(){
     }catch(error){alert(error.message||"Could not start authorization.");connect.disabled=false;connect.textContent="Add account";}
    });
    const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
-   foot.append(state,connect);card.append(head,desc,accountHint,foot);grid.append(card);
+   foot.append(state,connect);card.append(head,desc,accountHint,foot);
+   const accounts=connectedAccounts.filter(a=>a.provider===service.id);
+   for(const account of accounts){
+    const line=document.createElement("div");line.className="foot";line.style.marginTop="9px";
+    const label=document.createElement("span");label.className="kind";label.textContent=account.account_label+" · "+account.status;
+    const remove=document.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Disconnect";
+    remove.addEventListener("click",async()=>{
+     if(!confirm("Disconnect "+account.account_label+"? This removes its local token and revokes its EPLER AI permissions."))return;
+     remove.disabled=true;
+     try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Disconnect failed.");await loadAccounts()}
+     catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
+    });
+    line.append(label,remove);card.append(line);
+   }
+   grid.append(card);
   }
   section.append(grid);catalog.append(section);
  }
  if(!catalog.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No services match your search.";catalog.append(empty);}
 }
+async function loadAccounts(){
+ try{
+  const res=await fetch("/api/connections",{credentials:"same-origin"});
+  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];}
+ }catch{}
+ for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&a.status==="connected").length;
+ render();
+}
 document.getElementById("search").addEventListener("input",render);
 document.getElementById("filter").addEventListener("change",render);
-render();
+loadAccounts();
