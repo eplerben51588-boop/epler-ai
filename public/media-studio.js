@@ -28,6 +28,56 @@
     campaign: "Multi-format campaign pack"
   };
 
+  async function loadProviderStatus() {
+    try {
+      const response = await fetch("/api/media/capabilities", { headers: { "accept": "application/json" } });
+      if (!response.ok) throw new Error("status unavailable");
+      const data = await response.json();
+      providerStatus.textContent = data.canRenderMedia
+        ? "Media generation provider is available. Check its capabilities and pricing before starting a render."
+        : "Planning mode only: campaign briefs and storyboards work, but AI image/video/audio generation is not connected yet.";
+    } catch {
+      providerStatus.textContent = "Media provider status could not be checked. Campaign planning and local exports remain available.";
+    }
+  }
+
+  function clearAssetPreviews() {
+    for (const url of assetUrls) URL.revokeObjectURL(url);
+    assetUrls = [];
+    assetPreview.replaceChildren();
+  }
+
+  assetInput.addEventListener("change", () => {
+    clearAssetPreviews();
+    const files = Array.from(assetInput.files || []).slice(0, 12);
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      assetUrls.push(url);
+      const card = document.createElement("div");
+      card.className = "scene";
+      const name = document.createElement("strong");
+      name.textContent = file.name;
+      const detail = document.createElement("p");
+      detail.textContent = (file.type || "Unknown file type") + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
+      card.append(name, detail);
+      if (file.type.startsWith("image/")) {
+        const preview = document.createElement("img");
+        preview.src = url; preview.alt = "Local preview of " + file.name;
+        preview.style.cssText = "display:block;width:100%;max-height:180px;object-fit:contain;border-radius:8px;margin-top:8px";
+        card.append(preview);
+      } else if (file.type.startsWith("video/")) {
+        const preview = document.createElement("video");
+        preview.src = url; preview.controls = true; preview.preload = "metadata";
+        preview.style.cssText = "display:block;width:100%;max-height:180px;border-radius:8px;margin-top:8px";
+        card.append(preview);
+      }
+      assetPreview.append(card);
+    }
+    if ((assetInput.files || []).length > 12) {
+      status.textContent = "Showing the first 12 selected files. Choose fewer files for this planning preview.";
+    }
+  });
+
   function value(name) {
     return String(new FormData(form).get(name) || "").trim();
   }
@@ -173,13 +223,13 @@
     return lines.join("\n");
   }
 
-  form.addEventListener("submit",event=>{
+  loadProviderStatus();\n\n  form.addEventListener("submit",event=>{
     event.preventDefault();
     if(!form.reportValidity()) return;
     render();
   });
   document.getElementById("reset").addEventListener("click",()=>{
-    form.reset(); project=null; board.innerHTML='<div class="empty">Your storyboard will appear here after you complete the campaign brief.</div>';
+    form.reset(); project=null; clearAssetPreviews(); board.innerHTML='<div class="empty">Your storyboard will appear here after you complete the campaign brief.</div>';
     jsonButton.disabled=true; briefButton.disabled=true; status.textContent="Brief cleared.";
   });
   jsonButton.addEventListener("click",()=>{
