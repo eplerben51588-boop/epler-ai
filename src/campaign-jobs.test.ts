@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { campaignJobIdempotencyKey, transitionCampaignJob, type CampaignJobRecord } from "./campaign-jobs";
+
+const queued: CampaignJobRecord = {
+  status: "queued", attemptCount: 0, maxAttempts: 3, availableAt: 1000
+};
+
+describe("durable campaign job lifecycle", () => {
+  it("claims due work once and completes only under an active lease", () => {
+    const claimed = transitionCampaignJob(queued, { type: "claim", now: 1000, leaseMs: 30_000 });
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    expect(claimed.record.attemptCount).toBe(1);
+    expect(transitionCampaignJob(claimed.record, { type: "claim", now: 2000, leaseMs: 30_000 }).ok).toBe(false);
+    const completed = transitionCampaignJob(claimed.record, { type: "succeed", now: 2000 });
+    expect(completed.ok).toBe(true);
+    if (completed.ok) expect(completed.record.status).toBe("succeeded");
+  });
+
+  it("reclaims an expired lease and rejects a stale worker completion", () => {
+    const first = transitionCampaignJob(queued, { type: "claim", now: 1000, leaseMs: 1000 });
+    if (!first.ok) throw new Error(first.error);
+    const second = transitionCampaignJob(first.record, { type: "claim", now: 2000, leaseMs: 1000 });
+    expect(second.ok).toBe(true);
+    expect(transitionCampaignJob(first.record, { type: "succeed", now: 2001 }).ok).toBe(false);
+  });
+
+  it("retries transient errors with a delay and stops at the attempt limit", () => {
+    const first = transitionCampaignJob(queued, { type: "claim", now: 1000, leaseMs: 5000 });
+    if (!first.ok) throw new Error(first.error);
+    const retry = transitionCampaignJob(first.record, {
+      type: "retryable-failure", now: 1100, retryDelayMs: 500, errorCode: "provider_timeout"
+    });
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.record.status).toBe("retry_wait");
+    expect(transitionCampaignJob(retry.record, { type: "claim", now: 1599, leaseMs: 5000 }).ok).toBe(false);
+    const second = transitionCampaignJob(retry.record, { type: "claim", now: 1600, leaseMs: 5000 });
+    if (!second.ok) throw new Error(second.error);
+    const third = transitionCampaignJob(second.record, {
+      type: "retryable-failure", now: 1700, retryDelayMs: 0, errorCode: "provider_timeout"
+    });
+    if (!third.ok) throw new Error(third.error);
+    const last = transitionCampaignJob(third.record, { type: "claim", now: 1700, leaseMs: 5000 });
+    if (!last.ok) throw new Error(last.error);
+    const exhausted = transitionCampaignJob(last.record, {
+      type: "retryable-failure", now: 1800, retryDelayMs: 0, errorCode: "provider_timeout"
+    });
+    expect(exhausted.ok).toBe(true);
+    if (exhausted.ok) expect(exhausted.record.status).toBe("failed");
+  });
+
+  it("cancels queued jobs and flags leased work without allowing new retries", () => {
+    const cancelled = transitionCampaignJob(queued, { type: "cancel" });
+    expect(cancelled.ok && cancelled.record.status).toBe("cancelled");
+    const claimed = transitionCampaignJob(queued, { type: "claim", now: 1000, leaseMs: 5000 });
+    if (!claimed.ok) throw new Error(claimed.error);
+    const requested = transitionCampaignJob(claimed.record, { type: "cancel" });
+    if (!requested.ok) throw new Error(requested.error);
+    expect(requested.record.cancellationRequested).toBe(true);
+    const stopped = transitionCampaignJob(requested.record, {
+      type: "retryable-failure", now: 1100, retryDelayMs: 0, errorCode: "cancelled_by_owner"
+    });
+    expect(stopped.ok && stopped.record.status).toBe("cancelled");
+  });
+
+  it("builds stable distinct idempotency keys for generation and platform publishing", () => {
+    expect(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "generate"))
+      .not.toBe(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "publish"));
+    expect(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "publish"))
+      .not.toBe(campaignJobIdempotencyKey("abc", 2, 1, "tiktok", "publish"));
+    expect(() => campaignJobIdempotencyKey("abc", 0, 1, "facebook", "publish")).toThrow();
+  });
+});
