@@ -74,6 +74,7 @@
       border-radius: 10px; padding: 8px 11px; color: var(--muted); font-size: .75rem;
     }
     .clear-button:disabled { opacity: .45; cursor: not-allowed; }
+    .studio-link { display:inline-block; border:1px solid rgba(99,229,244,.3); background:rgba(99,229,244,.08); border-radius:10px; padding:8px 11px; color:var(--cyan); font-size:.75rem; text-decoration:none; white-space:nowrap; }
     .chat-messages {
       flex: 1; min-height: 280px; max-height: 62vh; overflow-y: auto;
       padding: 20px 16px; display: flex; flex-direction: column; gap: 13px;
@@ -142,7 +143,7 @@
           <div class="workspace-title">AI CONVERSATION</div>
           <div class="workspace-subtitle">Ask, create, plan, research.</div>
         </div>
-        <button class="clear-button" id="clear-button" type="button">New chat</button>
+        <div style="display:flex;gap:7px;align-items:center"><a class="studio-link" href="media-studio.html">Media Studio</a><button class="clear-button" id="clear-button" type="button">New chat</button></div>
       </div>
 
       <div id="chat-messages" class="chat-messages" aria-live="polite" aria-relevant="additions text"></div>
