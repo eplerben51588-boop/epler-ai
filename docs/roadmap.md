@@ -418,3 +418,12 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Add financial account read scopes and a clear account-specific permission summary; trading permission must be separate from read-only access.
 - [ ] Keep withdrawal/transfer-out permissions disabled; separate approval is required for payments and all money movement.
 - [ ] Add exact-order preview and confirmation, audit records, and exchange-specific risk checks before any real trade can be submitted.
+
+
+## Financial permission ledger
+
+- [x] Extend the permission API's read-only category allowlist for balances, transactions, positions/holdings, past order history, and market data.
+- [x] Add financial providers to the permission request screen and expose the read-only financial scopes.
+- [ ] Bind each requested permission to a provider-verified connected account ID rather than accepting a user-entered label as proof of account identity.
+- [ ] Add provider integration enforcement that checks the active permission immediately before each account-data request.
+- [ ] Implement separate exact-order confirmation and independent money-movement approval workflows; read grants never authorize trades or transfers.
