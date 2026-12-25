@@ -8,6 +8,17 @@ type ProviderConfig = {
 };
 type ProviderMap = Record<string, ProviderConfig>;
 
+const FINANCIAL_PROVIDER_IDS = new Set([
+  "coinsph", "maya", "gcash", "binance", "bybit", "okx", "kraken",
+  "coinbase", "interactive-brokers", "etoro"
+]);
+
+/** Financial providers stay fail-closed until their dedicated API/auth adapters are implemented. */
+export function supportsGenericOAuthFlow(provider: string): boolean {
+  return isConnectedProvider(provider) && !FINANCIAL_PROVIDER_IDS.has(provider);
+}
+
+
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: {
     "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
@@ -151,7 +162,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     if (!used.meta.changes) return reply({ error: "This sign-in request was already used." }, 409);
     try {
       const config = configs(env)[tx.provider];
-      if (!isConnectedProvider(tx.provider) || !config || !isValidOAuthProviderConfig(config)) throw new Error("Provider configuration unavailable");
+      if (!supportsGenericOAuthFlow(tx.provider) || !config || !isValidOAuthProviderConfig(config)) throw new Error("Provider configuration unavailable");
       const verifier = await decrypt(env, tx.pkce_verifier_ciphertext);
       const tokenRes = await fetch(config.tokenUrl, {
         method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -194,7 +205,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       .bind(owner).all();
     const providerConfig = configs(env);
     const readyProviders = Object.entries(providerConfig)
-      .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config));
+      .filter(([provider, config]) => supportsGenericOAuthFlow(provider) && isValidOAuthProviderConfig(config));
     const providerAccountLimits = Object.fromEntries(readyProviders
       .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
     return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: readyProviders.map(([provider]) => provider), providerAccountLimits, defaultAccountLimit: 3 });
@@ -203,6 +214,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
   if (start && request.method === "POST") {
     const provider = start[1], config = configs(env)[provider];
     if (!isConnectedProvider(provider)) return reply({ error: "Unsupported provider." }, 404);
+    if (!supportsGenericOAuthFlow(provider)) return reply({ error: "This financial provider requires its dedicated, reviewed API authorization adapter. Generic OAuth is disabled for safety." }, 503);
     if (!config || !isValidOAuthProviderConfig(config)) return reply({ error: "Official OAuth credentials and endpoints are not configured for this provider." }, 503);
     const redirectUri = new URL("/api/connections/callback", url.origin).toString();
     const state = encode(crypto.getRandomValues(new Uint8Array(32)));
