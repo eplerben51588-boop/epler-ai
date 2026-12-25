@@ -1,0 +1,31 @@
+name: EPLER AI CI
+
+on:
+  push:
+    branches:
+      - epler-ai-foundation
+  pull_request:
+    branches:
+      - main
+      - epler-ai-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check and validate Worker bundle
+        run: npm run check
+      - name: Run unit tests
+        run: npm run test:run
