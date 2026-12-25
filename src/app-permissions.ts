@@ -99,3 +99,25 @@ export async function isPermissionTaskActive(
     task.permission_version === permissionVersion && task.current_version === permissionVersion &&
     !!task.expires_at && Date.parse(task.expires_at) > Date.now();
 }
+
+
+const FINANCIAL_PERMISSION_PROVIDERS = new Set([
+  "coinsph", "maya", "gcash", "binance", "bybit", "okx", "kraken",
+  "coinbase", "interactive-brokers", "etoro"
+]);
+const FINANCIAL_READ_CATEGORIES = new Set([
+  "balances", "transactions", "positions", "order_history", "market_data"
+]);
+
+/**
+ * Keep financial information scopes on financial providers only. Financial
+ * providers may additionally expose a basic profile scope, but never inbox,
+ * messaging, publishing, or other unrelated app permissions.
+ */
+export function isValidAppPermissionCategorySet(provider: string, categories: string[]): boolean {
+  if (!categories.length || new Set(categories).size !== categories.length) return false;
+  if (FINANCIAL_PERMISSION_PROVIDERS.has(provider)) {
+    return categories.every(category => category === "profile" || FINANCIAL_READ_CATEGORIES.has(category));
+  }
+  return categories.every(category => !FINANCIAL_READ_CATEGORIES.has(category));
+}
