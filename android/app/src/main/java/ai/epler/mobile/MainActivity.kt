@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import org.json.JSONObject
 import android.os.Bundle
@@ -42,6 +43,14 @@ class MainActivity : Activity() {
         return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
     }
 
+    private fun publishNativeSpeechState(state: String) {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            if (isTrustedPage()) {
+                webView.evaluateJavascript("window.eplerNativeSpeechState && window.eplerNativeSpeechState(" + JSONObject.quote(state) + ")", null)
+            }
+        }
+    }
     private fun publishPushResult(token: String?, error: String? = null) {
         if (!::webView.isInitialized) return
         val script = "window.eplerNativePushToken && window.eplerNativePushToken(" +
@@ -204,6 +213,12 @@ class MainActivity : Activity() {
                     if (preferredVoice != null) engine.voice = preferredVoice
                     engine.setPitch(0.92f)
                     engine.setSpeechRate(0.96f)
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = publishNativeSpeechState("speaking")
+                        override fun onDone(utteranceId: String?) = publishNativeSpeechState("idle")
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) = publishNativeSpeechState("idle")
+                    })
                 }
             }
         }
