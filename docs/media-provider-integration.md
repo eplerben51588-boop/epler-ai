@@ -61,3 +61,8 @@ Do not accept long-running render requests as successful until durable job creat
 ## fal.ai
 
 The first video provider adapter is fal.ai. See docs/fal-ai-integration.md for the Queue API contract, server-side secret requirements, model selection, and activation gates. Provider submission remains disabled until authenticated approval, durable dispatch, cost controls, and private artifact storage are active.
+
+
+## Provider routing
+
+See [media provider routing](media-provider-routing.md) for the pure routing planner. It ranks only reviewed provider/model profiles, supports balanced/quality/cost/fastest preferences, rejects unsupported formats and duration, and enforces verified cost ceilings. It does not submit generation requests; paid dispatch remains disabled until the separate approval and durable-job gates are active.
