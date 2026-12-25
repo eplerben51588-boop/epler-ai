@@ -171,3 +171,5 @@ The code defines tested state transitions and a persistence schema; it does not 
 - [ ] Implement cleanup of temporary generated working files only, after confirmed publication; never delete original phone media.
 
 A checked item means code/schema is present in the development branch; it does not mean external accounts or Cloudflare resources have been configured or the feature is live.
+
+- [x] Add a validated, revisioned media model catalog, authenticated read-only provider API health checks, a private routing endpoint, and a queued campaign video-job routing adapter. Paid dispatch remains disabled until the campaign approval and durable consumer gates are active.
