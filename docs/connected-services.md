@@ -88,3 +88,15 @@ Trading/order submission, deposits, withdrawals, transfers, cash-outs, and bill 
 ### Financial authorization adapter boundary
 
 Financial providers are intentionally excluded from the generic OAuth connector, even if a generic OAuth configuration entry is accidentally supplied. The generic connector assumes a standard OAuth user-info response and is not a substitute for exchange API-key signing, broker session handshakes, partner onboarding, wallet-specific authorization, or provider-specific account verification. A dedicated adapter must be implemented and tested for each provider before its Connect button can become available.
+
+
+## Implemented read-only exchange connectors
+
+The first provider-specific API-key connectors are Binance Spot account read and Bybit V5 unified wallet balance. They are not generic OAuth connectors. The in-app form sends API key material only to the same-origin HTTPS Worker; the Worker verifies key permissions before encrypting the credentials with AES-256-GCM using the server-side encryption secret. D1 stores ciphertext only. Secrets are never written to source control, browser storage, or logs.
+
+- Binance: checks `GET /sapi/v1/account/apiRestrictions`, requires account reading, rejects any enabled trading, withdrawal, internal transfer, universal transfer, margin, futures, or options permissions, then verifies `GET /api/v3/account`.
+- Bybit: checks `GET /v5/user/query-api`, requires `readOnly=1`, rejects non-empty permission categories, then verifies `GET /v5/account/wallet-balance?accountType=UNIFIED`.
+- The **Read balances once** button creates a short-lived, exact-account `balances` grant for five minutes, checks it before and after the provider request, and returns only the read-only balance response. It never places orders or transfers funds.
+- API keys should be dedicated to EPLER AI, restricted to read-only, and protected by exchange-side IP restrictions when the hosting egress IP can be safely pinned. A key that fails the permission check is not stored.
+- No real account is connected until the user enters their own key in the app and provider verification succeeds. The Worker encryption secret and D1 binding must be configured in the deployed environment before the feature can operate.
+- This first implementation supports Binance and Bybit only. Maya's documented balance endpoint is for a Maya partner funding account, not a consumer's personal wallet balance; GCash and Coins.ph consumer account support still require provider-specific verification and onboarding.
