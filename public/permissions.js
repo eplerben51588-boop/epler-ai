@@ -1,6 +1,15 @@
 const list=document.getElementById("permissions");
 const form=document.getElementById("permission-form");
 const statusLine=document.getElementById("form-status");
+const FINANCIAL_PROVIDERS=new Set(["coinsph","maya","gcash","binance","bybit","okx","kraken","coinbase","interactive-brokers","etoro"]);
+function updateCategoryOptions(){
+  const financial=FINANCIAL_PROVIDERS.has(document.getElementById("provider").value);
+  document.querySelectorAll("[data-category-group]").forEach(label=>{
+    const group=label.dataset.categoryGroup;
+    label.hidden=(group==="financial"&&!financial)||(group==="general"&&financial);
+    if(label.hidden){const input=label.querySelector("input");if(input)input.checked=false;}
+  });
+}
 async function api(path,options={}) {
   const response=await fetch(path,{...options,headers:{"content-type":"application/json",...(options.headers||{})},cache:"no-store"});
   let data={};try{data=await response.json()}catch{}
@@ -49,4 +58,6 @@ form.addEventListener("submit",async event=>{
   }catch(error){statusLine.textContent=error.message;}
 });
 document.getElementById("refresh").addEventListener("click",loadPermissions);
+document.getElementById("provider").addEventListener("change",updateCategoryOptions);
+updateCategoryOptions();
 loadPermissions();
