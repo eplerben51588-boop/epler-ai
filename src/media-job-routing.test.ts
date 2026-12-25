@@ -13,7 +13,7 @@ const approvedAccounts: AuthorizedSocialAccount[] = [{platform:"facebook",accoun
 describe("campaign dispatch approval gate",()=>{
  it("does not mark a queued job eligible without an approved exact snapshot",async()=>{
   const snapshot=canonicalCampaignApprovalSnapshot(approvedPlan);
-  const approval={ownerId:"owner-1",planSnapshot:snapshot,planDigest:await digestCampaignApprovalSnapshot(snapshot),status:"approved" as const,expiresAt:"2027-02-01T00:00:00.000Z"};
+  const approval={ownerId:"owner-1",planSnapshot:snapshot,planDigest:await digestCampaignApprovalSnapshot(snapshot),status:"approved" as const,approvedAt:"2027-01-01T00:00:00.000Z",approvedBy:"owner-1",expiresAt:"2027-02-01T00:00:00.000Z"};
   const result=await authorizeQueuedCampaignVideoJob({job:{jobType:"generate_video",status:"queued",payload:{operation:"text-to-video",durationSeconds:5,aspectRatio:"9:16",resolution:"720p"}},models,ownerId:"owner-1",actorId:"owner-1",plan:approvedPlan,approval,accounts:approvedAccounts,now:Date.parse("2027-01-02")});
   expect(result.approvalValid).toBe(true); expect(result.eligible).toBe(true); expect(result.dispatchEnabled).toBe(false);
   const changed=await authorizeQueuedCampaignVideoJob({job:{jobType:"generate_video",status:"queued",payload:{operation:"text-to-video",durationSeconds:5,aspectRatio:"9:16",resolution:"720p"}},models,ownerId:"owner-1",actorId:"owner-1",plan:{...approvedPlan,maxSpendUsd:3},approval,accounts:approvedAccounts,now:Date.parse("2027-01-02")});
