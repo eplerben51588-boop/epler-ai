@@ -91,7 +91,7 @@ export async function handleMarketAlertRoutes(request:Request,env:Env,url:URL):P
    env.MEDIA_DB.prepare("SELECT watch_id,market,symbol,timeframe,enabled,last_scanned_at,created_at FROM market_alert_watchlist WHERE owner_id=? ORDER BY created_at DESC").bind(ownerId).all(),
    env.MEDIA_DB.prepare("SELECT alert_id,market,symbol,direction,score,reference_price,summary_json,created_at,read_at FROM market_alert_events WHERE owner_id=? ORDER BY created_at DESC LIMIT 50").bind(ownerId).all()
   ]);
-  return json({watchlist:watches.results||[],alerts:(alerts.results||[]).map((r:Record<string,unknown>)=>({...r,summary:parseJson(r.summary_json)})),limits:{maxWatchlist:MAX_WATCHES,scanEveryMinutes:15,alertThreshold:75},delivery:"persistent_in_app_inbox",pushNotificationsEnabled:false});
+  return json({watchlist:watches.results||[],alerts:(alerts.results||[]).map((r:Record<string,unknown>)=>({...r,summary:parseJson(r.summary_json)})),limits:{maxWatchlist:MAX_WATCHES,scanEveryMinutes:15,alertThreshold:75},providers:{binanceSpot:true,twelveData:!!env.TWELVEDATA_API_KEY},delivery:"persistent_in_app_inbox",pushNotificationsEnabled:false});
  }
  if(url.pathname==="/api/market-alerts"&&request.method==="POST"){
   const value=await readBody(request);if(!value)return json({error:"A valid JSON object under 8 KB is required."},400);
@@ -129,7 +129,7 @@ export async function processMarketAlerts(env:Env,now=new Date()):Promise<{check
   const stamp=now.toISOString();
   try{
    const short=await fetchAnalysis(env,watch.market,watch.symbol,watch.timeframe);
-   const longFrame=watch.timeframe==="1d"?"1w":"4h";
+   const longFrame=watch.timeframe==="1d"?"1w":watch.timeframe==="4h"?"1d":"4h";
    const long=await fetchAnalysis(env,watch.market,watch.symbol,longFrame);
    const signal=buildMarketSignal(short,long);
    if(signal){
