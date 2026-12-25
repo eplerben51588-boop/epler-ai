@@ -1,0 +1,180 @@
+/* EPLER AI Media Studio — campaign planning MVP.
+ * This creates editable planning data locally. It does not render a video or call a generation provider.
+ */
+(() => {
+  "use strict";
+  const form = document.getElementById("campaign-form");
+  const board = document.getElementById("storyboard");
+  const jsonButton = document.getElementById("export-json");
+  const briefButton = document.getElementById("export-brief");
+  const status = document.getElementById("export-status");
+  let project = null;
+
+  const styleNames = {
+    cinematic: "Cinematic product commercial",
+    japan: "Japan-inspired urban billboard",
+    dubai: "Dubai-inspired luxury billboard",
+    anamorphic: "3D anamorphic-style screen illusion",
+    ugc: "Creator / UGC-inspired concept",
+    studio: "Minimal studio showcase",
+    unboxing: "Unboxing / product reveal",
+    tutorial: "Product tutorial"
+  };
+  const formatNames = {
+    vertical: "Vertical 9:16",
+    square: "Square 1:1",
+    landscape: "Landscape 16:9",
+    billboard: "Custom digital billboard — obtain exact screen specs",
+    campaign: "Multi-format campaign pack"
+  };
+
+  function value(name) {
+    return String(new FormData(form).get(name) || "").trim();
+  }
+
+  function buildScenes(data) {
+    const duration = Number(data.duration);
+    const count = duration === 15 ? 4 : duration === 30 ? 5 : 7;
+    const facts = data.facts.split(/[\n.;]+/).map(s => s.trim()).filter(Boolean);
+    const benefit = facts[0] || "Introduce the confirmed product benefit";
+    const proof = facts[1] || "Show only a verified product detail or authentic demonstration";
+    const opening = data.style === "japan"
+      ? "Fast, high-energy city-screen opening; bold type and a clean product silhouette."
+      : data.style === "dubai"
+        ? "Premium architectural-scale reveal with refined lighting and spacious composition."
+        : data.style === "anamorphic"
+          ? "Forced-perspective concept preview from one specified viewer position; label as a screen illusion."
+          : data.style === "ugc"
+            ? "Creator-style framing and conversational pacing; use a real, authorized presenter for any testimonial."
+            : "Establish a strong visual hook and introduce the product clearly.";
+    const scenes = [
+      {title:"Hook / attention",visual:opening,copy:"A short opening line that creates curiosity without an unsupported promise.",audio:"Music begins; optional opening sound cue."},
+      {title:"Product reveal",visual:"Show the supplied product reference clearly. Preserve packaging, logo, shape, color, and labels.",copy:data.product,audio:"Narration introduces the product by its correct name."},
+      {title:"Verified benefit",visual:"Use a close-up or visual metaphor that does not imply an unverified result.",copy:benefit,audio:"Explain this confirmed feature in plain language."},
+      {title:"Proof / detail",visual:"Show authentic supplied footage, label detail, or a demonstrable feature.",copy:proof,audio:"Use only evidence supplied or approved by the campaign owner."},
+      {title:"Brand close / CTA",visual:"End card with logo, product, and clear next step; maintain readable safe areas.",copy:data.offer || "Add an approved call to action.",audio:"Clear closing line; music resolves."}
+    ];
+    if (count > 5) scenes.splice(4,0,
+      {title:"Lifestyle / use context",visual:"Show a realistic context for the product. Mark generated scenes as synthetic and avoid implying a real customer experience.",copy:"Connect the product to the intended audience.",audio:"Optional supporting narration."},
+      {title:"Campaign reminder",visual:"Reinforce one confirmed differentiator with uncluttered graphics.",copy:benefit,audio:"Short recap before the close."}
+    );
+    if (count === 4) scenes.splice(3,1);
+    const each = Math.floor(duration / scenes.length);
+    return scenes.map((s,i)=>({...s,scene:i+1,seconds:i===scenes.length-1?duration-each*(scenes.length-1):each}));
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  }
+
+  function render() {
+    const data = {
+      schemaVersion:1,
+      projectType:"product-ad-campaign",
+      createdAt:new Date().toISOString(),
+      product:value("product"),
+      facts:value("facts"),
+      audience:value("audience"),
+      objective:value("goal"),
+      style:value("style"),
+      styleLabel:styleNames[value("style")],
+      format:value("format"),
+      formatLabel:formatNames[value("format")],
+      language:value("language"),
+      durationSeconds:Number(value("duration")),
+      offer:value("offer"),
+      brandVoice:value("brandvoice"),
+      status:"draft-storyboard",
+      providerStatus:"not-connected",
+      scenes:[]
+    };
+    data.scenes = buildScenes(data);
+    project = data;
+    board.replaceChildren();
+    const summary=document.createElement("div");
+    summary.className="notice";
+    summary.textContent = data.product+" · "+data.styleLabel+" · "+data.formatLabel+" · "+data.durationSeconds+" seconds";
+    board.append(summary);
+    for(const scene of data.scenes){
+      const article=document.createElement("article");
+      article.className="scene";
+      article.innerHTML = '<div class="scene-head"><span>SCENE '+scene.scene+' · '+scene.seconds+'s</span><span class="tag">Storyboard draft</span></div>'+
+        '<strong>'+escapeHtml(scene.title)+'</strong>'+
+        '<p><small>Visual direction</small><br>'+escapeHtml(scene.visual)+'</p>'+
+        '<p><small>On-screen copy</small><br>'+escapeHtml(scene.copy)+'</p>'+
+        '<p><small>Audio direction</small><br>'+escapeHtml(scene.audio)+'</p>';
+      board.append(article);
+    }
+    jsonButton.disabled=false;
+    briefButton.disabled=false;
+    status.textContent="Storyboard ready. Export the project package or production brief.";
+  }
+
+  function download(filename, content, type) {
+    const blob=new Blob([content],{type});
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement("a");
+    anchor.href=url; anchor.download=filename; anchor.rel="noopener";
+    document.body.append(anchor); anchor.click(); anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  function makeBrief(p) {
+    const lines=[
+      "# "+p.product+" — Advertisement Production Brief",
+      "",
+      "- Objective: "+p.objective,
+      "- Audience: "+(p.audience||"To be defined"),
+      "- Style: "+p.styleLabel,
+      "- Format: "+p.formatLabel,
+      "- Language: "+p.language,
+      "- Duration: "+p.durationSeconds+" seconds",
+      "- Brand voice: "+(p.brandVoice||"To be defined"),
+      "",
+      "## Confirmed product facts supplied by owner",
+      p.facts,
+      "",
+      "## Offer / call to action",
+      p.offer||"Not supplied — do not invent.",
+      "",
+      "## Storyboard",
+      ...p.scenes.flatMap(s=>[
+        "### Scene "+s.scene+": "+s.title+" ("+s.seconds+"s)",
+        "- Visual: "+s.visual,
+        "- On-screen copy: "+s.copy,
+        "- Audio: "+s.audio,
+        ""
+      ]),
+      "## Production and approval checklist",
+      "- Verify every product claim, price, offer, and disclaimer.",
+      "- Use authorized logos, footage, music, fonts, and likenesses.",
+      "- Confirm display/platform technical specifications before rendering.",
+      "- Identify synthetic or materially altered scenes.",
+      "- Review product fidelity, captions, audio, and safe areas.",
+      "- Obtain owner approval before paid generation or publishing.",
+      "",
+      "Status: storyboard draft only. No video has been rendered or published."
+    ];
+    return lines.join("\n");
+  }
+
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!form.reportValidity()) return;
+    render();
+  });
+  document.getElementById("reset").addEventListener("click",()=>{
+    form.reset(); project=null; board.innerHTML='<div class="empty">Your storyboard will appear here after you complete the campaign brief.</div>';
+    jsonButton.disabled=true; briefButton.disabled=true; status.textContent="Brief cleared.";
+  });
+  jsonButton.addEventListener("click",()=>{
+    if(!project)return;
+    download("epler-ai-"+project.product.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+".json",JSON.stringify(project,null,2),"application/json");
+    status.textContent="Project JSON download requested.";
+  });
+  briefButton.addEventListener("click",()=>{
+    if(!project)return;
+    download("epler-ai-production-brief.md",makeBrief(project),"text/markdown;charset=utf-8");
+    status.textContent="Production brief download requested.";
+  });
+})();
