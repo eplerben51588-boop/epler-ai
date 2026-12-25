@@ -102,7 +102,9 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       });
       if (!tokenRes.ok) throw new Error("Token exchange failed");
       const token = await tokenRes.json() as Record<string, unknown>;
-      if (typeof token.access_token !== "string" || token.access_token.length > 20000) throw new Error("Invalid access token");
+      if (typeof token.access_token !== "string" || !token.access_token || token.access_token.length > 20000) throw new Error("Invalid access token");
+      if (token.refresh_token !== undefined && (typeof token.refresh_token !== "string" || token.refresh_token.length > 20000)) throw new Error("Invalid refresh token");
+      if (token.expires_in !== undefined && (typeof token.expires_in !== "number" || !Number.isFinite(token.expires_in) || token.expires_in <= 0 || token.expires_in > 315360000)) throw new Error("Invalid token expiry");
       const profileRes = await fetch(config.userInfoUrl, { headers: { authorization: "Bearer " + token.access_token, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
       if (!profileRes.ok) throw new Error("Identity verification failed");
       const profile = await profileRes.json() as Record<string, unknown>;
@@ -133,9 +135,6 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     const rows = await env.MEDIA_DB.prepare("SELECT connection_id,provider,account_id,account_label,scopes_json,status,connected_at,updated_at,token_expires_at FROM connected_accounts WHERE owner_id=? AND status!='disconnected' ORDER BY provider,connected_at DESC")
       .bind(owner).all();
     const providerConfig = configs(env);
-    const providerAccountLimits = Object.fromEntries(Object.entries(providerConfig)
-      .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config))
-      .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
     const readyProviders = Object.entries(providerConfig)
       .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config));
     const providerAccountLimits = Object.fromEntries(readyProviders
