@@ -28,16 +28,18 @@ dialog input{width:100%;background:#081225;border:1px solid var(--line);color:va
 <div id="catalog"></div>
 <dialog id="financial-connect-dialog">
  <h2 id="financial-connect-title">Connect financial account</h2>
- <p class="sub">Use a dedicated API key with read-only permissions. Never enable trading, transfers, or withdrawals. Your key and secret are sent directly to EPLER AI over HTTPS, encrypted on the server, and never saved in this browser.</p>
+ <p class="sub">Use a dedicated API key. Read-only mode accepts read-only permissions. Coins.ph Spot mode accepts Spot and optional Account permissions only; wallet, Fiat, Convert, transfer, and withdrawal permissions are rejected. Your key and secret are sent over HTTPS, encrypted on the server, and never saved in this browser.</p>
  <form id="financial-connect-form">
   <input id="financial-provider" type="hidden">
+  <label for="financial-connection-mode">Connection permissions</label>
+  <select id="financial-connection-mode" style="width:100%;background:#081225;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:11px;font:inherit"><option value="read-only">Read-only balances</option><option value="coinsph-spot">Coins.ph Spot trading · no wallet, fiat, transfer, or withdrawal permissions</option></select>
   <label for="financial-account-label">Account label (optional)</label>
   <input id="financial-account-label" maxlength="80" autocomplete="off" placeholder="e.g. Main spot account">
   <label for="financial-api-key">API key</label>
   <input id="financial-api-key" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="financial-api-secret">API secret</label>
   <input id="financial-api-secret" type="password" required maxlength="512" autocomplete="new-password">
-  <p class="tiny">Create a separate read-only key on the exchange. Do not paste your exchange password, OTP, seed phrase, or withdrawal-enabled key. EPLER verifies that the key has no trading or withdrawal permissions before storing it.</p>
+  <p class="tiny">For Coins.ph Spot mode, use an enabled API key with Spot permission only (optional Account permission). Coins.ph requires API key IP whitelisting. Never paste passwords, OTPs, seed phrases, or withdrawal-enabled keys. Live order submission is currently disabled; each order requires its own confirmation.</p>
   <div class="dialog-actions"><button class="btn" id="financial-connect-cancel" type="button">Cancel</button><button class="btn" type="submit">Verify and connect</button></div>
  </form>
 </dialog>
