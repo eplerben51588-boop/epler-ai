@@ -11,7 +11,7 @@ vi.mock("./bybit-testnet-orders",()=>({
  getBybitTestnetInstrument:vi.fn(async(symbol:string)=>({symbol,status:"Trading",baseCoin:"BTC",quoteCoin:"USDT",minOrderQty:"0.001",maxOrderQty:"10",qtyStep:"0.001",tickSize:"0.1",minOrderAmt:"5"})),
  validateBybitTestnetInstrumentOrder:vi.fn(),
  submitBybitTestnetLimitOrder:vi.fn(async(_credentials:unknown,order:{orderLinkId:string})=>({orderId:"provider-order-1",orderLinkId:order.orderLinkId,status:"accepted",testnet:true})),
- getBybitTestnetOrderStatus:vi.fn(),
+ getBybitTestnetOrderStatus:vi.fn(async()=>({orderId:"provider-order-1",orderLinkId:"epler-test-link-123456",orderStatus:"New",cumExecQty:"0",avgPrice:"0"})),
  cancelBybitTestnetOrder:vi.fn(async(_credentials:unknown,_symbol:string,link:string)=>({orderId:"provider-order-1",orderLinkId:link,status:"cancel_requested" as const}))
 }));
 
