@@ -25,7 +25,10 @@ userInput.addEventListener("keydown", (event) => {
   }
 });
 
-document.getElementById("chat-form").addEventListener("submit", (event) => {\n  event.preventDefault();\n  sendMessage();\n});
+document.getElementById("chat-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendMessage();
+});
 clearButton?.addEventListener("click", clearConversation);
 
 function renderMessage(role, content) {
@@ -105,7 +108,7 @@ async function sendMessage() {
     while (!finished) {
       const { value, done } = await reader.read();
       buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-      const parsed = consumeSseEvents(buffer);
+      const parsed = consumeSseEvents(buffer, done);
       buffer = parsed.buffer;
 
       for (const data of parsed.events) {
@@ -157,10 +160,12 @@ async function sendMessage() {
   }
 }
 
-function consumeSseEvents(input) {
+function consumeSseEvents(input, flush = false) {
   const normalized = input.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const chunks = normalized.split("\n\n");
-  const remainder = chunks.pop() ?? "";
+  const remainder = flush ? "" : (chunks.pop() ?? "");
+  if (flush && chunks.length === 0 && normalized.trim()) chunks.push(normalized);
+  else if (flush && chunks.length > 0 && chunks[chunks.length - 1].trim()) chunks.push(chunks.pop());
   const events = [];
 
   for (const rawEvent of chunks) {
