@@ -1,7 +1,49 @@
 import { describe, expect, it } from "vitest";
-describe("scheduled trade authorization contract", () => {
-  it("documents that schedule approval is bounded and does not enable live execution", () => {
-    const source = "pending_approval approved paused executing completed skipped cancelled";
-    expect(source.includes("pending_approval") && source.includes("approved") && source.includes("paused")).toBe(true);
+import { validateScheduledTradeInput } from "./scheduled-trades";
+
+const now = Date.parse("2026-12-25T12:00:00.000Z");
+const valid = {
+  connectionId: "conn-123",
+  symbol: "btcusdt",
+  side: "buy",
+  maxQuoteAmount: 50,
+  maxQuantity: 0.002,
+  limitPrice: 50000,
+  maxSlippageBps: 25,
+  scheduledAt: "2026-12-25T12:02:00.000Z",
+  expiresAt: "2026-12-25T13:02:00.000Z"
+};
+
+describe("scheduled trade instruction validation", () => {
+  it("normalizes and accepts a bounded future instruction", () => {
+    const result = validateScheduledTradeInput(valid, now);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.symbol).toBe("BTCUSDT");
+      expect(result.value.maxQuoteAmount).toBe(50);
+      expect(result.value.scheduledAt).toBe(valid.scheduledAt);
+    }
+  });
+
+  it.each([
+    ["missing connection", { ...valid, connectionId: "" }],
+    ["invalid symbol", { ...valid, symbol: "BTC/USDT" }],
+    ["invalid side", { ...valid, side: "withdraw" }],
+    ["zero spend", { ...valid, maxQuoteAmount: 0 }],
+    ["non-finite spend", { ...valid, maxQuoteAmount: Number.NaN }],
+    ["negative quantity", { ...valid, maxQuantity: -1 }],
+    ["zero limit", { ...valid, limitPrice: 0 }],
+    ["slippage above cap", { ...valid, maxSlippageBps: 101 }],
+    ["schedule too soon", { ...valid, scheduledAt: "2026-12-25T12:00:30.000Z" }],
+    ["expiry before schedule", { ...valid, expiresAt: "2026-12-25T12:01:00.000Z" }],
+    ["expiry beyond seven days", { ...valid, expiresAt: "2027-01-02T12:02:00.000Z" }]
+  ])("rejects %s", (_label, input) => {
+    expect(validateScheduledTradeInput(input, now).ok).toBe(false);
+  });
+
+  it("does not enable live execution through validation", () => {
+    const result = validateScheduledTradeInput(valid, now);
+    expect(result.ok).toBe(true);
+    expect("liveExecutionEnabled" in (result as object)).toBe(false);
   });
 });
