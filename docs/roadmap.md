@@ -181,3 +181,15 @@ A checked item means code/schema is present in the development branch; it does n
 - [x] Add pure exact-plan campaign approval validation, SHA-256 snapshot binding, owner/account/scope checks, budget ceilings, expiry/revocation handling, automated tests, and an unapplied D1 approval schema. Authenticated persistence and execution wiring remain pending.
 
 - [x] Add owner-authenticated campaign approval/account/catalog/history/revocation APIs, mobile approval UI, catalog-bound model selection, persistent D1 approval writes, and a job authorization gate. Runtime activation still requires D1, Access, OAuth connections, and worker consumers.
+
+
+## App permission implementation progress
+
+The first permission-management foundation is present on the development branch:
+
+- D1 schema for per-owner, per-provider, per-account, read-only permission requests, expiry, revocation, audit events, and registered task cancellation.
+- Authenticated API routes to create requests, list permission history, approve pending requests, deny pending requests, and revoke active or pending grants.
+- A permission-version guard that fails closed and rejects expired, revoked, mismatched-account, mismatched-provider, or out-of-scope data requests.
+- A permission screen linked from the main workspace.
+
+Still required before private account access can be enabled: configure and test Cloudflare Access authentication and D1; apply migration 0007; implement official provider OAuth flows and encrypted server-side token storage; wire every provider read to a fresh permission/task-version check; add race-condition and provider-specific integration tests. Revocation cancels registered tasks in the database, but cannot recall a request already accepted by an external provider. Sending and publishing remain separate capabilities and are not included in read grants. No account integration is active yet.
