@@ -10,7 +10,7 @@ async function body(req:Request):Promise<Row|null>{
  const reader=req.body.getReader(),chunks:Uint8Array[]=[];let size=0;
  try{while(true){const x=await reader.read();if(x.done)break;size+=x.value.byteLength;if(size>2048){await reader.cancel();return null}chunks.push(x.value)}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(size);let i=0;for(const c of chunks){bytes.set(c,i);i+=c.length}
- try{const v:unknown=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));return v&&typeof v==="object"&&!Array.isArray(v)?v as Row:null}catch{return null}
+ try{const v:unknown=JSON.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes));return v&&typeof v==="object"&&!Array.isArray(v)?v as Row:null}catch{return null}
 }
 function dec(v:unknown):v is string{return typeof v==="string"&&/^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/.test(v)&&Number.isFinite(Number(v))&&Number(v)>0}
 export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL):Promise<Response>{
