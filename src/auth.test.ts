@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange } from "./auth";
+import { isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
+import type { Env } from "./types";
 
 describe("EPLER owner authentication safeguards", () => {
   it("requires a strong minimum password length and bounds maximum length", () => {
@@ -31,5 +32,35 @@ describe("EPLER password change validation", () => {
     expect(isValidPasswordChange("", "new-password-456")).toBe(false);
     expect(isValidPasswordChange("current-password-123", "short")).toBe(false);
     expect(isValidPasswordChange("current-password-123", "x".repeat(129))).toBe(false);
+  });
+});
+
+
+describe("EPLER private API session gate", () => {
+  it("rejects chat-style same-origin requests without an owner session", async () => {
+    const env = { MEDIA_DB: {} as D1Database } as Env;
+    const request = new Request("https://epler.example/api/chat", {
+      method: "POST",
+      headers: { origin: "https://epler.example", "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+    });
+    const result = await requireSessionOwner(request, env);
+    expect(result instanceof Response).toBe(true);
+    if (result instanceof Response) {
+      expect(result.status).toBe(401);
+      await expect(result.json()).resolves.toEqual({ error: "Sign in to EPLER AI first." });
+    }
+  });
+
+  it("rejects cross-origin requests before checking the session", async () => {
+    const env = { MEDIA_DB: {} as D1Database } as Env;
+    const request = new Request("https://epler.example/api/chat", {
+      method: "POST",
+      headers: { origin: "https://attacker.example" },
+      body: "{}"
+    });
+    const result = await requireSessionOwner(request, env);
+    expect(result instanceof Response).toBe(true);
+    if (result instanceof Response) expect(result.status).toBe(403);
   });
 });
