@@ -15,6 +15,7 @@ import { isConnectedProvider } from "./connected-providers";
 import { isValidAppPermissionCategorySet } from "./app-permissions";
 import { handleConnectionRoutes } from "./connections";
 import { handleFinancialConnectionRoutes } from "./financial-connections";
+import { handleCoinsphTradingRoutes } from "./coinsph-trading";
 import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
 import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
@@ -77,6 +78,10 @@ export default {
 
     if (url.pathname.startsWith("/api/auth/")) {
       return handleAuthRoutes(request, env, url);
+    }
+
+    if (url.pathname.startsWith("/api/coinsph/")) {
+      return handleCoinsphTradingRoutes(request, env, url);
     }
 
     if (url.pathname.startsWith("/api/financial-connections/")) {
