@@ -78,6 +78,9 @@
       border-radius: 10px; padding: 8px 11px; color: var(--muted); font-size: .75rem;
     }
     .clear-button:disabled { opacity: .45; cursor: not-allowed; }
+    .voice-button { border:1px solid var(--line); border-radius:12px; padding:0 12px; min-height:46px; background:rgba(255,255,255,.04); color:var(--muted); font-size:.78rem; }
+    .voice-button:disabled { opacity:.45; cursor:not-allowed; }
+    .voice-tools { display:flex; gap:6px; align-items:center; }
     .studio-link { display:inline-block; border:1px solid rgba(99,229,244,.3); background:rgba(99,229,244,.08); border-radius:10px; padding:8px 11px; color:var(--cyan); font-size:.75rem; text-decoration:none; white-space:nowrap; }
     .quick-actions { display:flex; gap:7px; padding:10px 13px 0; overflow-x:auto; }
     .quick-actions button { flex:0 0 auto; border:1px solid var(--line); background:rgba(255,255,255,.035); border-radius:999px; padding:7px 11px; color:var(--muted); font-size:.72rem; }
@@ -165,12 +168,13 @@
 
       <form class="composer" id="chat-form">
         <textarea id="user-input" placeholder="Message EPLER AI…" rows="1" aria-label="Message EPLER AI" required></textarea>
+        <div class="voice-tools"><button id="voice-button" class="voice-button" type="button" aria-label="Start voice input">Mic</button><button id="speak-button" class="voice-button" type="button" aria-label="Speak latest reply">Speak</button></div>
         <button id="send-button" type="submit">Send</button>
       </form>
     </section>
 
     <footer>
-      <span class="trust-note">Your conversations stay in this browser session and are not saved by this interface.</span>
+      <span class="trust-note">Your conversations stay in this browser session and are not saved by this interface. Voice input uses your browser speech service when available; review the transcript before sending.</span>
       <br>Built with Cloudflare Workers AI
     </footer>
   </main>
