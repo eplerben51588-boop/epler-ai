@@ -33,5 +33,11 @@ export interface Env {
   COINSPH_LIVE_TRADING_REVIEWED?: string;
   /** Separate gate proving execution-time risk and balance checks are implemented and tested. Defaults off. */
   COINSPH_EXECUTION_RISK_CHECKS_VERIFIED?: string;
+  /** Firebase Cloud Messaging project ID; non-secret identifier. */
+  FCM_PROJECT_ID?: string;
+  /** Firebase service-account email; configure as a Worker variable. */
+  FCM_CLIENT_EMAIL?: string;
+  /** Firebase service-account PKCS#8 private key; configure as a Worker secret. */
+  FCM_PRIVATE_KEY?: string;
 }
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; }
