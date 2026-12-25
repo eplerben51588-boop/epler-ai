@@ -69,18 +69,36 @@ export function buildCampaignSchedule(
   startDay = 1,
   maxDays = 30
 ): CampaignSchedule {
-  if (!plan.campaignId || plan.videosPerDay !== 3 || plan.totalVideos < 3 ||
-      plan.postingTimes.length !== 3 || !plan.platforms.length || !Number.isInteger(startDay) || startDay < 1 ||
+  if (!plan.campaignId?.trim() || plan.videosPerDay !== 3 || !Number.isInteger(plan.totalVideos) || plan.totalVideos < 3 ||
+      !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
+      plan.postingTimes.some(time => !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) ||
+      !Array.isArray(plan.platforms) || !plan.platforms.length ||
+      new Set(plan.platforms).size !== plan.platforms.length ||
+      !Number.isInteger(startDay) || startDay < 1 ||
       !Number.isInteger(maxDays) || maxDays < 1 || maxDays > 30) {
-    throw new Error("Campaign schedule must contain exactly three daily posting slots and valid platforms.");
+    throw new Error("Campaign schedule must contain three valid daily posting slots, unique platforms, and a valid bounded page.");
+  }
+  const validDate = (value: string) => {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    const parsed = new Date(value + "T00:00:00.000Z");
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  if (!validDate(plan.startDate) || !validDate(plan.endDateInclusive)) {
+    throw new Error("Campaign dates must be valid calendar dates.");
   }
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start ||
-      Math.floor((end - start) / 86400000 + 1) * 3 !== plan.totalVideos) {
+  if (end < start || Math.floor((end - start) / 86400000 + 1) * 3 !== plan.totalVideos) {
     throw new Error("Campaign dates and total video count do not match.");
   }
-  const accountMap = new Map(accounts.map(account => [account.platform, account]));
+  const accountMap = new Map<string, ScheduledCampaignAccount>();
+  for (const account of accounts) {
+    if (!account.accountId?.trim() || !account.connectionId?.trim() ||
+        accountMap.has(account.platform)) {
+      throw new Error("Each selected platform must map to exactly one unique authorized account and connection.");
+    }
+    accountMap.set(account.platform, account);
+  }
   for (const platform of plan.platforms) {
     if (!accountMap.has(platform)) throw new Error("Every selected platform needs one authorized account.");
   }
