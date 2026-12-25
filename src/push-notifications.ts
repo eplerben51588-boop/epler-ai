@@ -4,7 +4,7 @@ import { requireSessionOwner } from "./auth";
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 type DeliveryRow={alert_id:string;device_token:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
 type GoogleToken={access_token:string;expires_in:number;token_type:string};
-export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=100&&value.length<=4096&&/^[A-Za-z0-9:_.-]+$/.test(value)}
+export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\\s\\u0000-\\u001f\\u007f]/.test(value)}
 function b64url(bytes:Uint8Array):string{return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");}
 function utf8(value:string):Uint8Array{return new TextEncoder().encode(value);}
 function pemBytes(pem:string):Uint8Array{
