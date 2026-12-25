@@ -4,7 +4,7 @@ import { isConnectedProvider } from "./connected-providers";
 
 type ProviderConfig = {
   clientId: string; clientSecret: string; authorizeUrl: string; tokenUrl: string;
-  userInfoUrl: string; scopes: string[]; maxAccounts?: number;
+  userInfoUrl: string; scopes: string[]; maxAccounts?: number; revocationUrl?: string;
 };
 type ProviderMap = Record<string, ProviderConfig>;
 
@@ -97,7 +97,7 @@ export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
     if (!c || typeof c.clientId !== "string" || !c.clientId || c.clientId.length > 500 ||
         typeof c.clientSecret !== "string" || !c.clientSecret || c.clientSecret.length > 4000 ||
         !Array.isArray(c.scopes) || !c.scopes.length || c.scopes.length > 30) return false;
-    for (const value of [c.authorizeUrl, c.tokenUrl, c.userInfoUrl]) {
+    for (const value of [c.authorizeUrl, c.tokenUrl, c.userInfoUrl, ...(c.revocationUrl === undefined ? [] : [c.revocationUrl])]) {
       const endpoint = new URL(value);
       if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) return false;
     }
@@ -257,8 +257,8 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
 
   const disconnect = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})$/i);
   if (disconnect && request.method === "DELETE") {
-    const row = await env.MEDIA_DB.prepare("SELECT provider,account_id FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
-      .bind(disconnect[1], owner).first<{ provider: string; account_id: string }>();
+    const row = await env.MEDIA_DB.prepare("SELECT provider,account_id,token_ciphertext FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
+      .bind(disconnect[1], owner).first<{ provider: string; account_id: string; token_ciphertext: string | null }>();
     if (!row) return reply({ error: "Connected account not found." }, 404);
     const now = new Date().toISOString();
     await env.MEDIA_DB.batch([
@@ -266,7 +266,28 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       env.MEDIA_DB.prepare("UPDATE app_permissions SET status='revoked',permission_version=permission_version+1,revoked_at=?,updated_at=? WHERE owner_id=? AND provider=? AND account_id=? AND status IN ('approved','pending')").bind(now, now, owner, row.provider, row.account_id),
       env.MEDIA_DB.prepare("UPDATE app_permission_tasks SET status='cancelled',updated_at=? WHERE owner_id=? AND permission_id IN (SELECT permission_id FROM app_permissions WHERE owner_id=? AND provider=? AND account_id=? AND status='revoked') AND status='running'").bind(now, owner, owner, row.provider, row.account_id)
     ]);
-    return reply({ disconnected: true, connectionId: disconnect[1], note: "Local credentials erased and account permissions revoked. Also remove EPLER AI from the provider's connected-app settings to revoke provider-side authorization." });
+    // RFC 7009 revocation is opt-in per provider. Local disconnect always succeeds first.
+    let providerRevocation: "confirmed" | "not_configured" | "failed" = "not_configured";
+    const config = configs(env)[row.provider];
+    if (row.token_ciphertext && config?.revocationUrl && isValidOAuthProviderConfig(config)) {
+      try {
+        const stored = JSON.parse(await decrypt(env, row.token_ciphertext)) as { accessToken?: unknown; refreshToken?: unknown };
+        const token = typeof stored.refreshToken === "string" ? stored.refreshToken : stored.accessToken;
+        if (typeof token === "string" && token.length > 0 && token.length <= 20000) {
+          const response = await fetch(config.revocationUrl, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+            body: new URLSearchParams({ token, client_id: config.clientId, client_secret: config.clientSecret }),
+            signal: AbortSignal.timeout(10000)
+          });
+          providerRevocation = response.ok ? "confirmed" : "failed";
+        } else providerRevocation = "failed";
+      } catch { providerRevocation = "failed"; }
+    }
+    return reply({ disconnected: true, connectionId: disconnect[1], providerRevocation,
+      note: providerRevocation === "confirmed"
+        ? "Local credentials erased, permissions revoked, and the provider accepted the token-revocation request."
+        : "Local credentials erased and permissions revoked. If provider-side revocation is unavailable or failed, remove EPLER AI from the provider's connected-app settings." });
   }
   return reply({ error: "Connection route not found." }, 404);
 }
