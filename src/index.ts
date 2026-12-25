@@ -14,6 +14,7 @@ import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSoc
 import { isConnectedProvider } from "./connected-providers";
 import { handleConnectionRoutes } from "./connections";
 import { handleAccountProfileRoutes } from "./account-profiles";
+import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -454,6 +455,24 @@ export default {
       }
       const result = buildCampaignPlan(input);
       return result.ok ? json(result.plan) : json({ error: result.error }, 400);
+    }
+
+
+    if (url.pathname === "/api/market/analyze") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const input = await readJsonBody(request, 256 * 1024);
+      if (input instanceof Response) return input;
+      const validated = validateMarketAnalysisInput(input);
+      if (!validated.ok) return json({ error: validated.error }, 400);
+      return json({
+        analysis: analyzeCandles(validated.input),
+        dataSource: "caller_supplied_unverified",
+        accountDataAccessed: false,
+        ordersPlaced: false,
+        note: "This endpoint performs descriptive OHLCV analysis only. It does not fetch live market data, access trading accounts, predict guaranteed outcomes, or execute orders."
+      });
     }
 
     if (url.pathname === "/api/chat") {
