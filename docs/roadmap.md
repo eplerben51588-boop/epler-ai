@@ -175,3 +175,5 @@ A checked item means code/schema is present in the development branch; it does n
 - [x] Add a validated, revisioned media model catalog, authenticated read-only provider API health checks, a private routing endpoint, and a queued campaign video-job routing adapter. Paid dispatch remains disabled until the campaign approval and durable consumer gates are active.
 
 - [x] Add pure exact-plan campaign approval validation, SHA-256 snapshot binding, owner/account/scope checks, budget ceilings, expiry/revocation handling, automated tests, and an unapplied D1 approval schema. Authenticated persistence and execution wiring remain pending.
+
+- [x] Add owner-authenticated campaign approval/account/catalog/history/revocation APIs, mobile approval UI, catalog-bound model selection, persistent D1 approval writes, and a job authorization gate. Runtime activation still requires D1, Access, OAuth connections, and worker consumers.
