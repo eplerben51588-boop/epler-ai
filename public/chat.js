@@ -31,6 +31,28 @@ document.getElementById("chat-form").addEventListener("submit", (event) => {
 });
 clearButton?.addEventListener("click", clearConversation);
 
+document.querySelectorAll("[data-open-app]").forEach((button) => {
+  button.addEventListener("click", () => openPhoneApp(button.dataset.openApp));
+});
+
+function openPhoneApp(appId) {
+  if (!window.EplerNative || typeof window.EplerNative.openApp !== "function") {
+    renderMessage("assistant", "Opening installed apps is available in the EPLER AI Android app. In a browser, use the service website instead.");
+    return false;
+  }
+  const opened = window.EplerNative.openApp(appId);
+  renderMessage("assistant", opened ? "Opening " + appId + " on your phone." : "I could not open " + appId + ". It may not be installed.");
+  return opened;
+}
+
+function handleExplicitAppCommand(message) {
+  const match = message.trim().match(/^(?:please\\s+)?(?:open|go\\s+to|launch)\\s+(?:my\\s+)?(email|gmail|facebook|instagram|tiktok|threads|whatsapp|telegram)(?:\\s+app)?[.!]?$/i);
+  if (!match) return false;
+  const appId = match[1].toLowerCase() === "email" ? "gmail" : match[1].toLowerCase();
+  openPhoneApp(appId);
+  return true;
+}
+
 function renderMessage(role, content) {
   const message = document.createElement("article");
   message.className = `message ${role}-message`;
@@ -69,6 +91,12 @@ async function checkConnection() {
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message || isProcessing) return;
+  if (handleExplicitAppCommand(message)) {
+    renderMessage("user", message);
+    userInput.value = "";
+    userInput.style.height = "auto";
+    return;
+  }
 
   isProcessing = true;
   userInput.disabled = true;
