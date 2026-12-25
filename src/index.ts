@@ -19,6 +19,7 @@ import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
 import { runBacktest, validateBacktestInput } from "./trading-lab";
 import { fetchPublicMarketCandles } from "./market-data";
 import { rankMarketCandidate, validateScanSymbols } from "./market-scanner";
+import { listPaperPortfolios, createPaperPortfolio, getPaperPortfolio, executePaperOrder } from "./paper-trading";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -511,6 +512,36 @@ export default {
       if (!validated.ok) return json({ error: validated.error }, 400);
       const result = runBacktest(validated.candles, validated.config);
       return json({ backtest: result, mode: "historical_simulation_only", liveOrdersEnabled: false, accountDataAccessed: false });
+    }
+
+
+    if (url.pathname === "/api/paper-portfolios") {
+      if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Paper trading storage is not configured." }, 503);
+      if (request.method === "GET") return json({ portfolios: await listPaperPortfolios(env.MEDIA_DB, owner.ownerId), mode: "virtual_only" });
+      const input = await readJsonBody(request, 8 * 1024);
+      if (input instanceof Response) return input;
+      const created = await createPaperPortfolio(env.MEDIA_DB, owner.ownerId, input);
+      return created.ok ? json({ ...created, mode: "virtual_only" }, 201) : json({ error: created.error }, 400);
+    }
+
+    const paperRoute = url.pathname.match(/^\/api\/paper-portfolios\/([0-9a-f-]{36})(?:\/(orders))?$/i);
+    if (paperRoute) {
+      if (request.method !== "GET" && !(paperRoute[2] && request.method === "POST")) return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Paper trading storage is not configured." }, 503);
+      const portfolioId = paperRoute[1];
+      if (paperRoute[2] === "orders") {
+        const input = await readJsonBody(request, 8 * 1024);
+        if (input instanceof Response) return input;
+        const result = await executePaperOrder(env.MEDIA_DB, owner.ownerId, portfolioId, input);
+        return result.ok ? json({ ...result, mode: "virtual_only" }, 201) : json({ error: result.error, mode: "virtual_only" }, result.status);
+      }
+      const portfolio = await getPaperPortfolio(env.MEDIA_DB, owner.ownerId, portfolioId);
+      return portfolio ? json({ ...portfolio, mode: "virtual_only" }) : json({ error: "Paper portfolio not found." }, 404);
     }
 
     if (url.pathname === "/api/trading/risk-check") {
