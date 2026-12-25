@@ -213,9 +213,9 @@ function openFinancialConnect(service){
  const title=document.getElementById("financial-connect-title");
  const form=document.getElementById("financial-connect-form");
  const mode=document.getElementById("financial-connection-mode");
+ form.reset();
  provider.value=service.id;
  title.textContent="Connect "+service.name;
- form.reset();
  mode.value="read-only";
  mode.querySelector('option[value="coinsph-spot"]').disabled=service.id!=="coinsph";
  mode.hidden=service.id!=="coinsph";
