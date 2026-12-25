@@ -54,6 +54,21 @@ export default {
       if (owner instanceof Response) return owner;
       if (!env.MEDIA_DB) return json({ error: "Permission storage is not configured. Access remains denied." }, 503);
       if (request.method === "GET") {
+        const now = new Date().toISOString();
+        const expired = await env.MEDIA_DB.prepare(
+          "SELECT permission_id FROM app_permissions WHERE owner_id = ? AND status = 'approved' AND expires_at <= ?"
+        ).bind(owner.ownerId, now).all();
+        for (const row of expired.results || []) {
+          const permissionId = String((row as Record<string, unknown>).permission_id);
+          await env.MEDIA_DB.batch([
+            env.MEDIA_DB.prepare("UPDATE app_permissions SET status = 'expired', permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'approved' AND expires_at <= ?")
+              .bind(now, permissionId, owner.ownerId, now),
+            env.MEDIA_DB.prepare("UPDATE app_permission_tasks SET status = 'cancelled', updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'running'")
+              .bind(now, permissionId, owner.ownerId),
+            env.MEDIA_DB.prepare("INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) SELECT ?, ?, ?, 'expired', ? WHERE EXISTS (SELECT 1 FROM app_permissions WHERE permission_id = ? AND owner_id = ? AND status = 'expired')")
+              .bind(crypto.randomUUID(), permissionId, owner.ownerId, now, permissionId, owner.ownerId)
+          ]);
+        }
         const records = await env.MEDIA_DB.prepare(
           "SELECT permission_id, provider, account_id, data_categories_json, purpose, requested_duration_minutes, status, created_at, approved_at, expires_at, revoked_at FROM app_permissions WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100"
         ).bind(owner.ownerId).all();
