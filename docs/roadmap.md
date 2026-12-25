@@ -107,7 +107,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Product truth and disclosure safeguards: preserve the real product's identity and key features, do not invent specifications, prices, endorsements, reviews, or performance claims; flag AI-generated scenes/voice and require user review before publishing.
 - [ ] Image, audio, video, and document workflows through approved providers.
 - [ ] Import/export for project data.
-- [ ] Connected services with least-privilege permissions.
+- [ ] Connected services with least-privilege permissions and just-in-time approval before private account access.\n- [ ] Email, messaging, and social inbox reading only after service/account-specific approval; sending and publishing require separate exact-action confirmation.
 - [ ] Multi-device synchronization and conflict resolution.
 
 ## Phase 7 — Native camera intelligence and creative tools
