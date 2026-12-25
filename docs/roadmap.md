@@ -220,6 +220,7 @@ Still required before private account access can be enabled: deploy and integrat
 - [x] Keep account linking separate from read, send, purchase, and publish permissions; disconnect revokes matching EPLER AI permission grants and cancels registered tasks.
 - [x] Add an owner-scoped refresh endpoint with encrypted refresh-token rotation, bounded provider responses, and explicit reauthorization state on `invalid_grant`/`invalid_token`.
 - [x] Bound OAuth token and identity-profile JSON responses while streaming; reject oversized, malformed, or non-object provider payloads, with automated tests.
+- [x] Add opt-in RFC 7009 provider token revocation on account disconnect when a provider's HTTPS revocation endpoint is explicitly configured; erase local credentials and revoke EPLER permissions first, then report remote revocation status. Test revocation endpoint validation.
 - [ ] Implement provider-specific official OAuth adapters, provider-side revocation, and provider eligibility/review checks.
 - [ ] Add account-specific permission scopes to every real provider read/action adapter and test the full lifecycle against official provider sandboxes.
 
