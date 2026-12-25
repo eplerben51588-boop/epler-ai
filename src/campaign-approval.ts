@@ -63,7 +63,7 @@ export async function validateCampaignApproval(input: {
   catch { return reject("Campaign timezone must be a valid IANA timezone."); }
   if (!Number.isFinite(plan.estimatedCostUsd) || plan.estimatedCostUsd < 0 ||
       !Number.isFinite(plan.maxSpendUsd) || plan.maxSpendUsd < 0 || plan.estimatedCostUsd > plan.maxSpendUsd)
-    return reject("Verified estimated cost must fit within the campaign spending ceiling.");
+    return reject("The supplied cost estimate must fit within the campaign spending ceiling.");
   const dayCount = Math.floor((end - start) / 86400000) + 1;
   if (!Number.isInteger(plan.videosPerDay) || plan.videosPerDay !== 3 ||
       !Number.isInteger(plan.totalVideos) || plan.totalVideos !== dayCount * plan.videosPerDay ||
