@@ -15,7 +15,7 @@ const services=[
  {id:"amazon-seller",name:"Amazon Seller",initials:"Am",group:"shopping",desc:"Seller Central workflows subject to Selling Partner API role approval."},
  {id:"ebay",name:"eBay",initials:"eB",group:"shopping",desc:"Marketplace listings and order tools through eligible eBay APIs."},
  {id:"etsy",name:"Etsy",initials:"Et",group:"shopping",desc:"Shop management and listings through approved Etsy API access."},
- {id:"coinsph",name:"Coins.ph",initials:"C",group:"finance",desc:"Read-only API-key balance connection is implemented. Trading, transfers, and withdrawals are not supported."},
+ {id:"coinsph",name:"Coins.ph",initials:"C",group:"finance",desc:"Read-only balance access and Spot-only limit-order preflight are implemented. Exact-order approval is required; live order submission remains disabled. No transfers or withdrawals."},
  {id:"maya",name:"Maya",initials:"M",group:"finance",desc:"Not connectable yet. Requires an approved Maya partner API for the exact wallet product; no personal-wallet scraping or password login."},
  {id:"gcash",name:"GCash",initials:"G",group:"finance",desc:"Not connectable yet. Requires an approved GCash partner API for the exact wallet product; no personal-wallet scraping or password login."},
  {id:"binance",name:"Binance",initials:"B",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
@@ -186,9 +186,13 @@ function openFinancialConnect(service){
  const provider=document.getElementById("financial-provider");
  const title=document.getElementById("financial-connect-title");
  const form=document.getElementById("financial-connect-form");
+ const mode=document.getElementById("financial-connection-mode");
  provider.value=service.id;
- title.textContent="Connect "+service.name+" · read-only";
+ title.textContent="Connect "+service.name;
  form.reset();
+ mode.value="read-only";
+ mode.querySelector('option[value="coinsph-spot"]').disabled=service.id!=="coinsph";
+ mode.hidden=service.id!=="coinsph";
  dialog.showModal();
 }
 document.getElementById("financial-connect-form").addEventListener("submit",async event=>{
@@ -199,7 +203,10 @@ document.getElementById("financial-connect-form").addEventListener("submit",asyn
  const apiSecret=document.getElementById("financial-api-secret");
  submit.disabled=true;submit.textContent="Verifying securely…";
  try{
-  const response=await fetch("/api/financial-connections/"+encodeURIComponent(document.getElementById("financial-provider").value),{
+  const providerId=document.getElementById("financial-provider").value;
+  const mode=document.getElementById("financial-connection-mode").value;
+  const endpoint=providerId==="coinsph"&&mode==="coinsph-spot"?"/api/coinsph/trading/connect":"/api/financial-connections/"+encodeURIComponent(providerId);
+  const response=await fetch(endpoint,{
    method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
    body:JSON.stringify({apiKey:apiKey.value,apiSecret:apiSecret.value,label:document.getElementById("financial-account-label").value})
   });
@@ -207,7 +214,7 @@ document.getElementById("financial-connect-form").addEventListener("submit",asyn
   if(!response.ok)throw new Error(data.error||"Could not verify this read-only API key.");
   apiKey.value="";apiSecret.value="";document.getElementById("financial-connect-dialog").close();
   await loadAccounts();
-  alert("Read-only account connected. You can choose Read balances once on its account card. No trading or withdrawal access was granted.");
+  alert(mode==="coinsph-spot"?"Coins.ph Spot-only API key connected. Order preflight is available, but live order submission remains disabled. No wallet, fiat, transfer, or withdrawal permissions were accepted.":"Read-only account connected. You can choose Read balances once on its account card. No trading or withdrawal access was granted.");
  }catch(error){alert(error.message||"Connection failed.");}
  finally{apiKey.value="";apiSecret.value="";submit.disabled=false;submit.textContent="Verify and connect";}
 });
