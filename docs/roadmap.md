@@ -73,7 +73,9 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
 - [x] Campaign planning MVP: responsive product-ad brief form, creative style/format/language/duration selection, scene-by-scene storyboard draft, local image/video previews, provider-readiness indicator, and downloadable JSON project plus Markdown production brief.
 - [x] Media capability API contract: expose honest image/video/audio provider availability without claiming rendering is enabled.
-- [ ] Implement authenticated private uploads, durable render jobs, provider adapter, cost/consent gate, and verified downloadable output.
+- [x] Implement the fail-closed private media API boundary: Cloudflare Access JWT verification, owner-scoped D1 metadata, private R2 object operations, MIME/signature checks, and asset list/download/delete routes.
+- [ ] Provision Cloudflare Access, D1, and R2 resources; apply the migration and test the private upload lifecycle before exposing upload controls.
+- [ ] Implement durable render jobs, real provider adapter, cost/consent gate, and verified generated output.
 - [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
 - [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
 - [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
