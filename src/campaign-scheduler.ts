@@ -71,7 +71,7 @@ export function buildCampaignSchedule(
 ): CampaignSchedule {
   if (!plan.campaignId?.trim() || plan.videosPerDay !== 3 || !Number.isInteger(plan.totalVideos) || plan.totalVideos < 3 ||
       !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
-      plan.postingTimes.some(time => !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) ||
+      plan.postingTimes.some(time => !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
       !Array.isArray(plan.platforms) || !plan.platforms.length ||
       new Set(plan.platforms).size !== plan.platforms.length ||
       !Number.isInteger(startDay) || startDay < 1 ||
@@ -79,7 +79,7 @@ export function buildCampaignSchedule(
     throw new Error("Campaign schedule must contain three valid daily posting slots, unique platforms, and a valid bounded page.");
   }
   const validDate = (value: string) => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = new Date(value + "T00:00:00.000Z");
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
