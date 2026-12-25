@@ -258,3 +258,19 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [x] Validate HTTPS profile URLs against the provider's official domain and keep all records marked `saved_unverified` until OAuth succeeds.
 - [x] Apply migration `0012_account_profile_references.sql` to D1; private profile writes still require Cloudflare Access authentication.
 - [ ] Add the user's initial profile references after private storage and authenticated access are active.
+
+## EPLER-owned owner authentication — development implementation
+
+- [x] Add a one-time first-owner enrollment API gated by a strong operator-configured Worker secret; registration is closed after the first owner is created.
+- [x] Add PBKDF2-HMAC-SHA-256 password hashing with per-account random salts and 310,000 iterations; never store plaintext passwords.
+- [x] Add opaque 256-bit random server-side sessions, SHA-256 token hashes in D1, seven-day expiry, and Secure/HttpOnly/SameSite=Strict host-only cookies.
+- [x] Add same-origin enforcement for state-changing requests, logout/revocation, generic login errors, and IP-based failed-login throttling.
+- [x] Route private missions, permissions, connections, account profiles, media routing, and media asset endpoints through the EPLER session owner check instead of Cloudflare Access identity.
+- [x] Add a sign-in and one-time owner enrollment page; keep setup key out of source code and transmit it only in a request header.
+- [x] Add an additive D1 migration for owner, session, login-limit, and one-time setup records.
+- [ ] Run TypeScript checks, unit tests, and Worker dry-run; review bootstrap concurrency, login throttling, cookie behavior, and session revocation under integration tests.
+- [ ] Apply migration 0013 to D1 and configure a strong one-time `BOOTSTRAP_SETUP_KEY` Worker secret; these operations require an approved infrastructure change.
+- [ ] Perform first-owner enrollment over HTTPS, verify sign-in/logout/expiry and owner isolation, and then remove/rotate the bootstrap secret.
+- [ ] Add password change and a safe account recovery procedure before treating authentication as production-ready.
+
+This is a development-branch implementation, not a live authentication service. The deployed Worker has not been changed. Until migration 0013 and the code are deployed together and tested, private routes on the live service must not be considered authenticated by this new system. No email verification or self-service password recovery is implemented yet.
