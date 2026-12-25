@@ -171,7 +171,7 @@ async function verifyReadOnly(provider: Provider, credentials: Credentials): Pro
     const profile = await coinsRequestObject(credentials, "/openapi/v1/account");
     const email = typeof profile.email === "string" ? profile.email.trim().toLowerCase() : "";
     if (!email || email.length > 254) throw new Error("Coins.ph did not return a verified account identifier.");
-    return { accountId: email + "-key-" + fingerprint, label: "Coins.ph · " + email };
+    return { accountId: email, label: "Coins.ph · " + email };
   }
   if (provider === "binance") {
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
@@ -184,7 +184,7 @@ async function verifyReadOnly(provider: Provider, credentials: Credentials): Pro
   const userId = assertBybitReadOnly(keyInfo);
   const balance = await bybitRequest(credentials, "/v5/account/wallet-balance", "accountType=UNIFIED");
   if (balance.retCode !== 0 || !balance.result) throw new Error("Bybit account verification failed.");
-  return { accountId: userId + "-key-" + fingerprint, label: "Bybit · UID " + userId };
+  return { accountId: userId, label: "Bybit · UID " + userId };
 }
 async function readBalances(provider: Provider, credentials: Credentials, beforeEachRequest: () => Promise<boolean>): Promise<unknown[]> {
   if (provider === "coinsph") {
@@ -238,11 +238,28 @@ function validProvider(value: string): value is Provider {
 }
 async function readRequestBody(request: Request): Promise<JsonObject | Response> {
   const declared = Number(request.headers.get("content-length") || "0");
-  if (declared > MAX_REQUEST_BYTES) return reply({ error: "Request is too large." }, 413);
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) return reply({ error: "Request is too large." }, 413);
+  if (!request.body) return reply({ error: "A JSON request body is required." }, 400);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
   try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BYTES) return reply({ error: "Request is too large." }, 413);
-    const parsed: unknown = JSON.parse(raw);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return reply({ error: "Request is too large." }, 413);
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return reply({ error: "A JSON object is required." }, 400);
     return parsed as JsonObject;
   } catch { return reply({ error: "A valid JSON request is required." }, 400); }
