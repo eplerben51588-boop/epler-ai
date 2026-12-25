@@ -5,7 +5,7 @@ export interface ProviderHealth {
   provider: "fal.ai" | "Runway" | "Replicate";
   configured: boolean;
   reachable: boolean;
-  modelVerified: boolean;
+  apiAuthenticated: boolean;
   available: boolean;
   checkedAt: string;
   reason: string;
@@ -66,14 +66,14 @@ export function parseReviewedModelCatalog(raw?: string): { ok: true; catalog: Re
   return { ok: true, catalog: { revision: obj.revision, models } };
 }
 
-async function check(url: string, headers: Record<string, string>): Promise<{ reachable: boolean; modelVerified: boolean; reason: string }> {
+async function check(url: string, headers: Record<string, string>): Promise<{ reachable: boolean; apiAuthenticated: boolean; reason: string }> {
   try {
     const response = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return { reachable: true, modelVerified: false, reason: response.status === 401 || response.status === 403 ? "Provider rejected credentials or permissions." : "Provider API returned HTTP " + response.status + "." };
+    if (!response.ok) return { reachable: true, apiAuthenticated: false, reason: response.status === 401 || response.status === 403 ? "Provider rejected credentials or permissions." : "Provider API returned HTTP " + response.status + "." };
     const data = await response.json() as unknown;
-    return { reachable: true, modelVerified: Boolean(data && typeof data === "object"), reason: "Authenticated provider API responded." };
+    return { reachable: true, apiAuthenticated: Boolean(data && typeof data === "object"), reason: "Authenticated provider API responded." };
   } catch {
-    return { reachable: false, modelVerified: false, reason: "Provider API is unreachable or timed out." };
+    return { reachable: false, apiAuthenticated: false, reason: "Provider API is unreachable or timed out." };
   }
 }
 
@@ -82,27 +82,27 @@ export async function checkVideoProviderHealth(env: Env): Promise<ProviderHealth
   const results = await Promise.all([
     (async (): Promise<ProviderHealth> => {
       const configured = Boolean(env.FAL_API_KEY?.trim() && env.FAL_VIDEO_MODEL?.trim());
-      if (!configured) return { provider: "fal.ai", configured, reachable: false, modelVerified: false, available: false, checkedAt, reason: "fal.ai key or default model is not configured." };
+      if (!configured) return { provider: "fal.ai", configured, reachable: false, apiAuthenticated: false, available: false, checkedAt, reason: "fal.ai key or default model is not configured." };
       const result = await check("https://api.fal.ai/v1/models?limit=1", { authorization: "Key " + env.FAL_API_KEY });
-      return { provider: "fal.ai", configured, ...result, available: result.reachable && result.modelVerified, checkedAt, reason: result.reason };
+      return { provider: "fal.ai", configured, ...result, available: result.reachable && result.apiAuthenticated, checkedAt, reason: result.reason };
     })(),
     (async (): Promise<ProviderHealth> => {
       const configured = Boolean(env.RUNWAY_API_KEY?.trim());
-      if (!configured) return { provider: "Runway", configured, reachable: false, modelVerified: false, available: false, checkedAt, reason: "Runway API key is not configured." };
+      if (!configured) return { provider: "Runway", configured, reachable: false, apiAuthenticated: false, available: false, checkedAt, reason: "Runway API key is not configured." };
       const result = await check("https://api.dev.runwayml.com/v1/model_catalog?includePrice=false", {
         authorization: "Bearer " + env.RUNWAY_API_KEY, "X-Runway-Version": "2024-11-06"
       });
-      return { provider: "Runway", configured, ...result, available: result.reachable && result.modelVerified, checkedAt, reason: result.reason };
+      return { provider: "Runway", configured, ...result, available: result.reachable && result.apiAuthenticated, checkedAt, reason: result.reason };
     })(),
     (async (): Promise<ProviderHealth> => {
       const configured = Boolean(env.REPLICATE_API_TOKEN?.trim() && env.REPLICATE_VIDEO_MODEL?.trim());
-      if (!configured) return { provider: "Replicate", configured, reachable: false, modelVerified: false, available: false, checkedAt, reason: "Replicate token or owner/model identifier is not configured." };
+      if (!configured) return { provider: "Replicate", configured, reachable: false, apiAuthenticated: false, available: false, checkedAt, reason: "Replicate token or owner/model identifier is not configured." };
       const model = env.REPLICATE_VIDEO_MODEL!.trim();
-      if (!/^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(model)) return { provider: "Replicate", configured, reachable: false, modelVerified: false, available: false, checkedAt, reason: "Replicate model identifier is invalid." };
+      if (!/^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(model)) return { provider: "Replicate", configured, reachable: false, apiAuthenticated: false, available: false, checkedAt, reason: "Replicate model identifier is invalid." };
       const result = await check("https://api.replicate.com/v1/models/" + model.split("/").map(encodeURIComponent).join("/"), {
         authorization: "Bearer " + env.REPLICATE_API_TOKEN
       });
-      return { provider: "Replicate", configured, ...result, available: result.reachable && result.modelVerified, checkedAt, reason: result.reason };
+      return { provider: "Replicate", configured, ...result, available: result.reachable && result.apiAuthenticated, checkedAt, reason: result.reason };
     })()
   ]);
   return results;
