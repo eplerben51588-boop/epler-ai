@@ -8,5 +8,18 @@ async function request(url,body,headers={}){const response=await fetch(url,{meth
 $("login-form").addEventListener("submit",async event=>{event.preventDefault();const button=$("login-button");button.disabled=true;message.textContent="Signing in…";try{await request("/api/auth/login",{email:$("login-email").value,password:$("login-password").value});location.assign("/")}catch(error){showError(error.message)}finally{button.disabled=false}});
 $("setup-form").addEventListener("submit",async event=>{event.preventDefault();const button=$("setup-button");button.disabled=true;message.textContent="Creating the owner account…";try{await request("/api/auth/bootstrap",{email:$("setup-email").value,password:$("setup-password").value},{"x-epler-setup-key":$("setup-key").value});$("setup-key").value="";$("setup-password").value="";location.assign("/")}catch(error){showError(error.message)}finally{button.disabled=false}});
 $("password-form").addEventListener("submit",async event=>{event.preventDefault();const button=$("password-button");button.disabled=true;message.textContent="Updating password…";try{await request("/api/auth/password",{currentPassword:$("current-password").value,newPassword:$("new-password").value});$("current-password").value="";$("new-password").value="";showError("Password changed. Other active sessions have been signed out.")}catch(error){showError(error.message)}finally{button.disabled=false}});
-$("logout-button").addEventListener("click",async()=>{const button=$("logout-button");button.disabled=true;try{await request("/api/auth/logout",{});location.assign("/auth.html")}catch(error){showError(error.message);button.disabled=false}});
+$("logout-button").addEventListener("click",async()=>{
+ const button=$("logout-button");button.disabled=true;
+ try{
+  const token=window.EplerNative?.getStoredPushToken?.();
+  if(token){
+   try{
+    const response=await fetch("/api/market-alerts/push-token",{method:"DELETE",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({token})});
+    if(response.ok)window.EplerNative?.clearStoredPushToken?.();
+   }catch{}
+  }
+  await request("/api/auth/logout",{});
+  location.assign("/auth.html")
+ }catch(error){showError(error.message);button.disabled=false}
+});
 (async()=>{try{const response=await fetch("/api/auth/session",{credentials:"same-origin",cache:"no-store"});const data=await response.json();if(data.authenticated){$("signed-in-as").textContent="Signed in as "+(data.email||"owner");showPanel("security")}else showPanel("login")}catch{showPanel("login")}})();
