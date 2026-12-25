@@ -7,7 +7,7 @@ The approval engine canonicalizes and SHA-256 hashes the campaign snapshot. The 
 Before an approval can be used, each selected platform must have an explicit target account owned by the authenticated user, active, and granted the required publish scope. The current minimum scope map is intentionally conservative and must be checked against each platform's current API and app-review requirements before enabling publishing.
 
 ## Spending limits
-The verified estimate must be finite, non-negative, and no greater than the campaign's explicit maximum. Unknown estimates cannot satisfy an approved budget. Provider/model/catalog changes require a new approval.
+The owner-supplied estimate must be finite, non-negative, and no greater than the campaign's explicit maximum. The server does not independently verify provider pricing; owners must check current provider pricing before approval. Unknown or omitted estimates are rejected. Provider/model/catalog changes require a new approval.
 
 ## Status and expiry
 Approvals are owner-scoped and may be pending, approved, revoked, or expired. Only approved, unexpired approvals matching the exact snapshot are valid. Approval records should be immutable except for status/expiry audit transitions.
