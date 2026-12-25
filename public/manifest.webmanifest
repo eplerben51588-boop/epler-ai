@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "EPLER AI",
+  "short_name": "EPLER AI",
+  "description": "Your personal AI workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080d1b",
+  "theme_color": "#080d1b",
+  "icons": [
+    {
+      "src": "/icons/epler-ai.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
