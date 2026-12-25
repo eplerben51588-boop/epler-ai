@@ -55,7 +55,7 @@ describe("campaign scheduler",()=>{
  });
 
  it("pages long campaigns in bounded chunks with stable global day keys",()=>{
-  const longPlan={...plan,endDateInclusive:"2027-02-04",totalVideos:105};
+  const longPlan={...plan,endDateInclusive:"2027-03-06",totalVideos:195};
   const accounts=[
    {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
    {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
@@ -64,10 +64,10 @@ describe("campaign scheduler",()=>{
   const second=buildCampaignSchedule(longPlan,accounts,31,30);
   const final=buildCampaignSchedule(longPlan,accounts,61,30);
   expect(first.generationJobs).toHaveLength(90);
-  expect(second.generationJobs).toHaveLength(15);
-  expect(final.generationJobs).toHaveLength(0);
+  expect(second.generationJobs).toHaveLength(90);
+  expect(final.generationJobs).toHaveLength(15);
   expect(second.generationJobs[0].dayNumber).toBe(31);
   expect(second.generationJobs[0].idempotencyKey).toContain(":day:31:");
-  expect(()=>buildCampaignSchedule(longPlan,accounts,36,30)).toThrow(/after the campaign end date/);
+  expect(()=>buildCampaignSchedule(longPlan,accounts,66,30)).toThrow(/after the campaign end date/);
  });
 });
