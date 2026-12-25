@@ -154,14 +154,19 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const user = await env.MEDIA_DB.prepare("SELECT user_id,password_hash FROM auth_users WHERE email=? LIMIT 1")
       .bind(email).first<{ user_id: string; password_hash: string }>();
     let valid = false;
-    if (user) {
-      try {
+    try {
+      if (user) {
         const [scheme, iterations, saltText, stored] = user.password_hash.split("$");
         if (scheme === "pbkdf2-sha256" && Number(iterations) === PASSWORD_ITERATIONS && saltText && stored) {
           valid = constantTimeEqual(await derivePassword(password, decode(saltText)), stored);
+        } else {
+          await derivePassword(password, new Uint8Array(16));
         }
-      } catch { valid = false; }
-    }
+      } else {
+        // Keep unknown-email responses closer in cost to wrong-password responses.
+        await derivePassword(password, new Uint8Array(16));
+      }
+    } catch { valid = false; }
     if (!valid) {
       await env.MEDIA_DB.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
         .bind(ipHash, now.toISOString(), now.toISOString(), windowStart, windowStart).run();
