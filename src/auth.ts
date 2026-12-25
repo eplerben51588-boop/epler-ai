@@ -66,6 +66,10 @@ async function createSession(db: D1Database, ownerId: string): Promise<{ token: 
 }
 
 export async function requireSessionOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
+  const requestUrl = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (request.method !== "GET" && origin !== requestUrl.origin) return reply({ error: "A same-origin request is required." }, 403);
+  if (origin && origin !== requestUrl.origin) return reply({ error: "Cross-origin request denied." }, 403);
   if (!env.MEDIA_DB) return reply({ error: "Private storage is unavailable." }, 503);
   const token = getCookie(request);
   if (!token || token.length > 128) return reply({ error: "Sign in to EPLER AI first." }, 401);
@@ -113,8 +117,12 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const passwordHash = "pbkdf2-sha256$" + PASSWORD_ITERATIONS + "$" + encode(salt) + "$" + await derivePassword(password, salt);
     try {
-      await env.MEDIA_DB.prepare("INSERT INTO auth_users (user_id,email,password_hash,created_at,updated_at) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM auth_users)")
-        .bind(userId, email, passwordHash, now, now).run();
+      await env.MEDIA_DB.batch([
+        env.MEDIA_DB.prepare("UPDATE auth_setup SET completed_at=? WHERE setup_id='primary' AND completed_at IS NULL AND NOT EXISTS (SELECT 1 FROM auth_users)")
+          .bind(now),
+        env.MEDIA_DB.prepare("INSERT INTO auth_users (user_id,email,password_hash,created_at,updated_at) SELECT ?,?,?,?,? WHERE changes()=1")
+          .bind(userId, email, passwordHash, now, now)
+      ]);
       const created = await env.MEDIA_DB.prepare("SELECT user_id FROM auth_users WHERE email=?").bind(email).first<{ user_id: string }>();
       if (!created || created.user_id !== userId) return reply({ error: "Initial owner is already registered. Use sign in." }, 409);
       const session = await createSession(env.MEDIA_DB, userId);
