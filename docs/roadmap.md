@@ -463,3 +463,21 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Add backtesting/walk-forward validation and calibrated forecast evaluation before a strategy can be considered eligible for real-money proposals.
 
 **Safety boundary:** Scheduled jobs may monitor and prepare proposals only. No background job may submit a real buy or sell order. A proposal is not an order authorization; each real order requires a fresh explicit confirmation. Withdrawals, transfers, and payments remain disabled. Profit is not guaranteed.
+
+
+## Repository, CI, and push-delivery audit (2026-12-25)
+
+- [x] Keep all current work isolated on `epler-ai-foundation`; no merge to `main` or production deployment was performed.
+- [x] Record the current GitHub comparison: `epler-ai-foundation` is diverged from `main`, 626 commits ahead and 4 behind at the time of this audit. The merge base is `f1aa8b5b0c474d65cb58426420033fd39d6c8275`. Do not perform a blind merge, rebase, or force-push; first inspect the four main-only commits and resolve any overlap deliberately.
+- [x] Extend CI browser-JavaScript syntax checks to include `public/trading.js`.
+- [x] Tighten FCM invalid-token handling: only delete a device registration when the Firebase response explicitly identifies the token as `UNREGISTERED`; generic HTTP 404 responses no longer cause token deletion.
+- [x] Add tests for explicit `UNREGISTERED` responses and for generic `NOT_FOUND`, `INVALID_ARGUMENT`, and server-error responses.
+- [x] Re-register an already opted-in native token when the market-alert page opens, so a token saved by Android after Firebase token rotation can be refreshed on the next visit. Sign-out continues to request owner-scoped server-side token removal and clears the local token only after successful removal.
+- [ ] Verify the latest GitHub Actions run to completion. A run was observed queued for an earlier CI commit; no completed green result was available during this audit.
+- [ ] Add an Android integration test for token refresh, opt-in, permission denial, sign-out removal, and notification tap behavior; current push unit coverage is limited to token validation and FCM error classification.
+- [ ] Test the FCM flow on a physical Android device after Firebase app identifiers, server-side service-account credentials, D1 migration 0020, and the approved Worker deployment are available.
+- [ ] Before the first future D1 migration application, review the multiple files sharing numeric prefixes 0015, 0016, and 0017. Their full filenames are distinct and lexicographic order currently places their dependent schemas in sequence, but normalize the sequence or document the exact ordered migration plan before applying them to any environment.
+- [ ] Verify the deployed Worker has the `MEDIA_DB` binding; the repository Wrangler config declares it, but the live Worker configuration previously inspected did not expose it.
+- [ ] Keep migrations 0019 and 0020 unapplied in production until the owner explicitly approves a release and the D1 binding/schema plan has been reviewed.
+
+This audit is a development-branch record, not evidence of a passing CI run, live Firebase delivery, physical-device validation, or production activation.
