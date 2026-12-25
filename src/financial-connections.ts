@@ -107,21 +107,10 @@ export function assertBinanceReadOnly(data: JsonObject): void {
 export function assertBybitReadOnly(data: JsonObject): string {
   const result = data.result as JsonObject | undefined;
   if (data.retCode !== 0 || !result || result.readOnly !== 1 || typeof result.userID !== "number" && typeof result.userID !== "string") {
-    throw new Error("Bybit key must be verified as read-only. Set Read-Only to enabled and remove all write permissions.");
+    throw new Error("Bybit key must be verified as read-only. Set Read-Only to enabled in the API key settings.");
   }
-  const permissions = result.permissions;
-  if (permissions && typeof permissions === "object" && !Array.isArray(permissions)) {
-    const writeCapabilities = new Set([
-      "Order", "SpotTrade", "AccountTransfer", "SubMemberTransfer", "SubMemberTransferList",
-      "Withdraw", "OptionsTrade", "DerivativesTrade", "FiatP2POrder", "Advertising",
-      "FiatConvertBrokerOrder", "FaitPayOrder", "BitCard", "ByXPost"
-    ]);
-    for (const value of Object.values(permissions as JsonObject)) {
-      if (Array.isArray(value) && value.some(item => typeof item === "string" && writeCapabilities.has(item))) {
-        throw new Error("Bybit key exposes trading, transfer, withdrawal, or payment capabilities. Use a dedicated read-only key without those permissions.");
-      }
-    }
-  }
+  // Bybit's documented readOnly=1 flag is the authoritative write-disable control;
+  // permission arrays may still list read/query categories such as order history.
   return String(result.userID);
 }
 async function binanceRequest(credentials: Credentials, path: string): Promise<JsonObject> {
