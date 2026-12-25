@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOAuthTokenExpiry, isValidOAuthProviderConfig } from "./connections";
+import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson } from "./connections";
 
 const valid = {
   clientId: "test-client",
@@ -58,5 +58,29 @@ describe("OAuth token expiry validation", () => {
     for (const value of [0, -1, NaN, Infinity, "3600", 315360001]) {
       expect(() => getOAuthTokenExpiry(value, 0)).toThrow("Invalid token expiry");
     }
+  });
+});
+
+describe("bounded OAuth response parsing", () => {
+  it("accepts a small JSON object", async () => {
+    const response = new Response(JSON.stringify({ access_token: "token" }), {
+      headers: { "content-type": "application/json" }
+    });
+    await expect(readBoundedOAuthJson(response)).resolves.toEqual({ access_token: "token" });
+  });
+
+  it("rejects a response larger than the configured limit", async () => {
+    const response = new Response(JSON.stringify({ data: "x".repeat(100) }));
+    await expect(readBoundedOAuthJson(response, 32)).rejects.toThrow("too large");
+  });
+
+  it("rejects arrays and malformed JSON", async () => {
+    await expect(readBoundedOAuthJson(new Response("[1,2,3]"))).rejects.toThrow("JSON object");
+    await expect(readBoundedOAuthJson(new Response("{"))).rejects.toThrow();
+  });
+
+  it("rejects an oversized declared content length before reading", async () => {
+    const response = new Response("{}", { headers: { "content-length": "9999" } });
+    await expect(readBoundedOAuthJson(response, 100)).rejects.toThrow("too large");
   });
 });
