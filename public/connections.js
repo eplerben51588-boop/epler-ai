@@ -100,6 +100,13 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({label:next})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Rename failed.");await loadAccounts()}
      catch(error){alert(error.message||"Rename failed.");rename.disabled=false}
     });
+    const refresh=document.createElement("button");refresh.type="button";refresh.className="btn";refresh.textContent="Refresh token";
+    refresh.disabled=account.status==="disconnected";
+    refresh.addEventListener("click",async()=>{
+     refresh.disabled=true;refresh.textContent="Refreshing…";
+     try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id)+"/refresh",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"}});const data=await res.json();if(!res.ok)throw new Error(data.error||"Token refresh failed.");await loadAccounts()}
+     catch(error){alert(error.message||"Token refresh failed.");refresh.disabled=false;refresh.textContent="Refresh token"}
+    });
     const remove=document.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Disconnect";
     remove.addEventListener("click",async()=>{
      if(!confirm("Disconnect "+account.account_label+"? This removes its local token and revokes its EPLER AI permissions."))return;
@@ -107,7 +114,7 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Disconnect failed.");await loadAccounts()}
      catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
     });
-    actions.append(rename,remove);line.append(label,actions);card.append(line);
+    actions.append(rename,refresh,remove);line.append(label,actions);card.append(line);
    }
    grid.append(card);
   }
