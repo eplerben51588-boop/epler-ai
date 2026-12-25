@@ -18,6 +18,52 @@ export function supportsGenericOAuthFlow(provider: string): boolean {
   return isConnectedProvider(provider) && !FINANCIAL_PROVIDER_IDS.has(provider);
 }
 
+export type FinancialProviderReadiness = {
+  provider: string;
+  status: "read_only_api_available" | "official_partner_integration_required" | "adapter_not_implemented";
+  connectionMode: "read_only_api_key" | "official_partner_authorization" | "not_available";
+  supportedScopes: string[];
+  explanation: string;
+};
+
+/**
+ * Capability declarations are deliberately conservative: only Coins.ph has
+ * an implemented read-only adapter. Maya and GCash stay unavailable until
+ * an approved, product-specific partner API is verified and implemented.
+ */
+export function getFinancialProviderReadiness(): FinancialProviderReadiness[] {
+  return [
+    {
+      provider: "coinsph",
+      status: "read_only_api_available",
+      connectionMode: "read_only_api_key",
+      supportedScopes: ["balances"],
+      explanation: "Read-only API-key verification and balance retrieval are implemented. Trading, transfers, and withdrawals are not supported."
+    },
+    {
+      provider: "maya",
+      status: "official_partner_integration_required",
+      connectionMode: "official_partner_authorization",
+      supportedScopes: [],
+      explanation: "No consumer-wallet connection is enabled. An approved Maya partner API and product-specific authorization are required."
+    },
+    {
+      provider: "gcash",
+      status: "official_partner_integration_required",
+      connectionMode: "official_partner_authorization",
+      supportedScopes: [],
+      explanation: "No consumer-wallet connection is enabled. An approved GCash partner API and product-specific authorization are required."
+    },
+    ...["binance", "bybit", "okx", "kraken", "coinbase", "interactive-brokers", "etoro"].map(provider => ({
+      provider,
+      status: "adapter_not_implemented" as const,
+      connectionMode: "not_available" as const,
+      supportedScopes: [],
+      explanation: "A dedicated provider adapter and verified authorization configuration are not enabled."
+    }))
+  ];
+}
+
 
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -212,6 +258,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })),
       configuredProviders: readyProviders.map(([provider]) => provider),
       financialApiProviders: env.OAUTH_TOKEN_ENCRYPTION_KEY ? ["binance", "bybit", "coinsph"] : [],
+      financialProviderStatus: getFinancialProviderReadiness(),
       providerAccountLimits, defaultAccountLimit: 3
     });
   }
