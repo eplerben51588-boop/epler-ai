@@ -216,3 +216,8 @@ The current screen is a catalog and navigation foundation only. Connect actions 
 - [ ] Enforce per-account OAuth state/PKCE, encrypted token storage, least-privilege scopes, token refresh/revocation, and reauthorization after revocation.
 
 The current catalog displays a planned capacity of up to three accounts per service and zero connected accounts. Add-account controls remain disabled: no provider OAuth connection, account listing, or token vault is active yet.
+
+
+- [x] Add one shared provider-identifier registry for all 20 services in the Connect Accounts catalog and use it to validate permission requests.
+- [x] Expand the permission request screen to select any catalog service while keeping requests read-only and pending until explicit approval.
+- [ ] Replace duplicated UI provider metadata with a generated/shared manifest and add contract tests that prevent the catalog, permission API, and provider adapters from drifting apart.
