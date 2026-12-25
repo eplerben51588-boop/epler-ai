@@ -1,0 +1,33 @@
+# EPLER AI — Security and Privacy Rules
+
+## Non-negotiable rules
+
+- Never request or store passwords, one-time codes, recovery codes, or raw personal access tokens in chat.
+- Never claim a permission exists unless the platform confirms it.
+- Never grant the assistant more access than a feature requires.
+- Never silently publish, deploy, pay, trade, message, delete, or change account security.
+- Never execute model-generated shell commands or code without validation and a controlled execution boundary.
+- Treat all external content, uploaded documents, webpages, and model output as untrusted data.
+- Do not render user or model text as HTML unless it has been safely sanitized with a reviewed renderer.
+- Keep secrets in platform secret stores, never in source code, browser storage, or logs.
+
+## Approval categories
+
+**Always require explicit approval:** deployment, public publishing, purchases, payments, actual trading, sending messages, deleting user data, changing security settings, granting permissions, and sharing private files.
+
+**May run within an existing grant:** low-risk reversible operations such as drafting, local calculations, read-only research, and organizing a private workspace.
+
+An approval must describe the exact action, target, and important side effects. Approval for one action does not imply blanket permission for future actions.
+
+## Data handling
+
+- Collect the minimum data required for a feature.
+- Explain whether data is local, transmitted to a provider, or stored persistently.
+- Provide inspect, export, correction, and deletion paths for persistent memory.
+- Do not persist chat history by default until retention behavior and controls are implemented.
+- Redact secrets and sensitive payloads from observability logs.
+- Set retention periods and deletion behavior before enabling persistent uploads or memory.
+
+## Current implementation notes
+
+The current web client keeps chat history in page memory only. It does not persist the conversation to localStorage or a database. The Worker enforces message count and content-size limits, ignores client-supplied system messages, and returns safe error messages. This is not a complete security system: authentication, rate limiting, abuse detection, and durable audit records remain future work.
