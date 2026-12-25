@@ -2,6 +2,16 @@
 
 This roadmap is intentionally staged. A phase is not complete until its code is implemented, tested, and documented. Production deployment is a separate owner-approved release decision.
 
+## Cost-constrained infrastructure decision (2026-12-25)
+
+- [x] Keep the existing D1 database and applied migrations as the current metadata store.
+- [x] Do not require a payment card, paid Cloudflare plan, or paid add-on as a prerequisite for continued development.
+- [ ] Replace Cloudflare Access as the mandatory owner-authentication dependency with an EPLER-owned, security-reviewed authentication and session system before enabling any private API. Until then, all private account, memory, permission, and profile routes must remain fail-closed.
+- [ ] Keep R2 optional. Use device-local storage for temporary phone media in the initial release; introduce a cloud object-storage adapter only after a no-card option, its limits, privacy, and export path have been verified.
+- [ ] Keep large media uploads and paid generation disabled until storage, quotas, retention, and explicit cost approval are implemented.
+
+Cloudflare Access and R2 activation were blocked by a dashboard payment-card requirement in the owner's account. This is an account-plan constraint, not a reason to stop work on the application. Do not ask the owner to add a card or upgrade solely to unblock development. D1 provisioning does not mean private APIs are authenticated or that R2 exists. No production deployment is authorized by this decision.
+
 ## Phase 0 — Stabilize the web foundation
 
 - [x] Replace the retired Workers AI model identifier with a currently documented model.
