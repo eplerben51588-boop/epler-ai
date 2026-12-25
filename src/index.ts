@@ -49,7 +49,7 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
-      return json(getMediaReadiness());
+      return json(getMediaReadiness(env));
     }
 
     if (url.pathname.startsWith("/api/media/assets")) {
