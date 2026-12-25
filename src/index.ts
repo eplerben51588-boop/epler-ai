@@ -6,7 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
-import { verifyAccessIdentity } from "./access";
+import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
@@ -44,7 +44,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname.startsWith("/api/connections")) {
+    if (url.pathname.startsWith("/api/auth/")) {\n      return handleAuthRoutes(request, env, url);\n    }\n\n    if (url.pathname.startsWith("/api/connections")) {
       return handleConnectionRoutes(request, env, url);
     }
     if (url.pathname === "/api/account-profiles") {
@@ -469,16 +469,7 @@ export default {
 
 
 
-async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
-  const url = new URL(request.url);
-  const origin = request.headers.get("origin");
-  if (request.method !== "GET" && origin !== url.origin) return json({ error: "Mutating campaign requests must come from the same origin." }, 403);
-  if (origin && origin !== url.origin) return json({ error: "Cross-origin campaign requests are not allowed." }, 403);
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({ error: "Private campaign access is not configured." }, 503);
-  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
-  if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
-  return { ownerId: identity.sub };
-}
+async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {\n  return requireSessionOwner(request, env);\n}
 function parseScopes(value: unknown): string[] {
   try { const parsed = JSON.parse(String(value || "[]")); return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []; }
   catch { return []; }
