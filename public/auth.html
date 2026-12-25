@@ -24,6 +24,13 @@ button.secondary{background:transparent;border:1px solid var(--line);color:var(-
 <label for="setup-password">Create password (12–128 characters)</label><input id="setup-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
 <button id="setup-button" type="submit">Create owner account</button></form>
 <button class="secondary" id="show-login" type="button">Back to sign in</button></section>
+<section id="security-panel" hidden><h2>Account security</h2><p class="muted" id="signed-in-as"></p>
+<form id="password-form">
+<label for="current-password">Current password</label><input id="current-password" type="password" autocomplete="current-password" required maxlength="128">
+<label for="new-password">New password (12–128 characters)</label><input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<button id="password-button" type="submit">Change password</button></form>
+<button class="secondary" id="logout-button" type="button">Sign out</button>
+</section>
 <div class="note muted">Sessions are stored server-side and use secure, HttpOnly cookies. Password recovery is not configured yet; keep your password safe. <a href="/">Return to chat</a></div>
 <div id="message" role="status" aria-live="polite"></div>
 </main><script src="auth.js" defer></script></body></html>
