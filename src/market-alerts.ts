@@ -61,7 +61,7 @@ export function buildMarketSignal(short:MarketAnalysis,long:MarketAnalysis):Sign
    direction,score,referencePrice:short.structure.latestClose,signalKey,
    summary:{
     label:direction==="buy_watch"?"Strong bullish setup to review":"Strong bearish setup to review",
-    confirmation:"1h and 4h trend structure align",
+    confirmation:`${short.timeframe} and ${long.timeframe} trend structure align`,
     timeframeScores:{[short.timeframe]:shortScore,[long.timeframe]:longScore},
     rsi14:short.indicators.rsi14,relativeVolume:short.indicators.latestVolumeRatio,
     ema20:short.indicators.ema20,ema50:short.indicators.ema50,
