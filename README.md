@@ -13,13 +13,16 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 - Responsive dark glass-style EPLER AI interface.
 - Product Advertisement Media Studio at `/media-studio.html`: campaign briefs, creative-style and format presets, editable scene storyboards, local-only product image/video previews, and downloadable JSON/Markdown planning files.
 - `GET /api/media/capabilities` reports which generation services are actually configured; the current implementation explicitly reports planning-only mode.
+- Social campaign planner at `/media-studio.html` supports durations in days, weeks, months, or years, calculates three videos per day, selects a general niche when omitted, and previews selected social platforms and suggested posting times.
+- `POST /api/campaigns/plan` calculates calendar-aware campaign totals. `src/social.ts` defines a tested publish-state lifecycle that requires verified platform post IDs/permalinks before temporary-media cleanup can become eligible.
+- `migrations/0003_social_campaigns.sql` defines D1 tables for campaign schedules, OAuth connection references, per-platform posts, and audit events; raw OAuth tokens are deliberately not stored in D1.
 - Private media API routes are implemented behind Cloudflare Access JWT verification and optional D1/R2 bindings; they fail closed until account resources are provisioned. Uploads are not enabled in the browser yet.
 - Safe text rendering using DOM `textContent` rather than injecting user or model text as HTML.
 - Client-side conversation history for the current page session only.
 
 ## Current limitations
 
-This is an early foundation, not the complete personal assistant. The Media Studio currently creates campaign plans and storyboards only; selected assets are previewed locally and are not uploaded. No AI image/video/audio provider, video renderer, provisioned private asset storage, or durable render-job execution pipeline is connected yet. Month-long social video campaigns (three videos per day) for Facebook, TikTok, Threads, and Instagram are specified in the roadmap, but social account connections, generation, scheduling, publishing, and phone-file cleanup are not implemented. The project also does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
+This is an early foundation, not the complete personal assistant. The Media Studio currently creates campaign plans and storyboards only; selected assets are previewed locally and are not uploaded. No AI image/video/audio provider, video renderer, provisioned private asset storage, or durable render-job execution pipeline is connected yet. Social campaign planning and the publishing/cleanup safety state machine are implemented in the development branch, but real OAuth connections, generation, durable scheduling, publishing adapters, and phone-file cleanup are not operational. The social D1 migration is not applied because the database and required Cloudflare resources have not been provisioned. The project also does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
 
 ## Repository layout
 
