@@ -100,3 +100,8 @@ The first provider-specific API-key connectors are Binance Spot account read and
 - API keys should be dedicated to EPLER AI, restricted to read-only, and protected by exchange-side IP restrictions when the hosting egress IP can be safely pinned. A key that fails the permission check is not stored.
 - No real account is connected until the user enters their own key in the app and provider verification succeeds. The Worker encryption secret and D1 binding must be configured in the deployed environment before the feature can operate.
 - This first implementation supports Binance and Bybit only. Maya's documented balance endpoint is for a Maya partner funding account, not a consumer's personal wallet balance; GCash and Coins.ph consumer account support still require provider-specific verification and onboarding.
+
+
+### Coins.ph read-only adapter
+
+Coins.ph's official REST API documents HMAC-SHA256 signed USER_DATA endpoints, `GET /openapi/v1/api-keys`, and `GET /openapi/account/v3/crypto-accounts`. EPLER verifies that the submitted key is enabled and its API type is exactly `Read only` (not Spot, Convert, Crypto Wallet, Fiat, or Account). It then verifies the account identity using `GET /openapi/v1/account`. Balance reads re-check the key role and return only balance identifiers, currency, balance, and pending balance. See the [Coins.ph REST API documentation](https://docs.coins.ph/rest-api/).
