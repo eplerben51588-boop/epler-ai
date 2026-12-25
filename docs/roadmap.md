@@ -71,6 +71,10 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Camera mode presets and capture profiles that respect device thermal, storage, battery, and processing limits.
 - [ ] On-device processing for privacy and responsiveness where practical; optional cloud enhancement only after clear upload/consent and cost disclosure.
 - [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
+- [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
+- [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
+- [ ] Ad campaign formats and exports: vertical short-form, square, and landscape variants; platform-specific duration/aspect-ratio presets; multiple creative variations for A/B testing; editable project timeline and reusable brand kits.
+- [ ] Product truth and disclosure safeguards: preserve the real product's identity and key features, do not invent specifications, prices, endorsements, reviews, or performance claims; flag AI-generated scenes/voice and require user review before publishing.
 - [ ] Image, audio, video, and document workflows through approved providers.
 - [ ] Import/export for project data.
 - [ ] Connected services with least-privilege permissions.
@@ -86,6 +90,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Still-image shake reduction using OIS where available, optional multi-frame alignment, gyro metadata where available, and AI deblur; preserve a no-generative option for faithful edits.
 - [ ] Media enhancement pipeline with GPU/NNAPI acceleration where compatible, memory-aware tiling, thermal throttling, and cancellation.
 - [ ] AI-assisted editing timeline with keyframes, subject tracking, masks, and reversible adjustments.
+- [ ] Product-ad production pipeline: brief/product intake → claim and asset validation → concept/script → storyboard → scene generation/editing → voice/music/captions → aspect-ratio variants → preview and user approval → downloadable exports.
+- [ ] Brand workspace with reusable logos, colors, fonts, product facts, approved claims, disclaimers, and campaign templates; support batch creation and controlled creative variations.
 - [ ] Transparent quality labels: native capture, computational enhancement, generative reconstruction, and synthetic content must be distinguishable.
 - [ ] Export presets for social platforms, messaging, archival quality, and storage-saving copies.
 
