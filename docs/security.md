@@ -36,3 +36,8 @@ The current web client keeps chat history in page memory only. It does not persi
 ## Private media API
 
 The initial private media asset API verifies Cloudflare Access JWT signatures and validates issuer, audience, expiry, and subject. It uses the verified subject to scope every D1 lookup and R2 object operation. The API fails closed unless Access configuration, D1, and R2 bindings are all present. Uploaded content is limited by size and MIME/signature checks; these checks do not replace malware scanning or full media parsing. R2 objects must remain private. Do not enable client upload controls until the Access application and storage bindings have been provisioned and tested.
+
+
+## Social publishing and temporary media cleanup
+
+Social accounts must be connected through official OAuth flows with least-privilege scopes; never collect social-media passwords or store raw access tokens in client code. Publishing requires a clear approval showing the exact campaign, accounts, video count, dates, and schedule. A platform response or permalink must verify each post before the job is marked published. Failed or ambiguous posts must not trigger deletion of the only recoverable media copy. Optional post-publication cleanup may delete only EPLER AI-created temporary working files, never original user media. Keep minimal audit metadata, respect platform policies and quotas, and allow disconnect/revocation.
