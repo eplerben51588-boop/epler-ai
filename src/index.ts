@@ -43,7 +43,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname.startsWith("/api/connections")) {\n      return handleConnectionRoutes(request, env, url);\n    }\n\n    if (url.pathname === "/api/health") {
+    if (url.pathname.startsWith("/api/connections")) {
+      return handleConnectionRoutes(request, env, url);
+    }
+
+    if (url.pathname === "/api/health") {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
