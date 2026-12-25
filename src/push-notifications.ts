@@ -7,7 +7,7 @@ type GoogleToken={access_token:string;expires_in:number;token_type:string};
 function b64url(bytes:Uint8Array):string{return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");}
 function utf8(value:string):Uint8Array{return new TextEncoder().encode(value);}
 function pemBytes(pem:string):Uint8Array{
- const body=pem.replace(/-----BEGIN PRIVATE KEY-----/g,"").replace(/-----END PRIVATE KEY-----/g,"").replace(/\s/g,"");
+ const body=pem.replace(/\\n/g,"\n").replace(/-----BEGIN PRIVATE KEY-----/g,"").replace(/-----END PRIVATE KEY-----/g,"").replace(/\s/g,"");
  const binary=atob(body);return Uint8Array.from(binary,c=>c.charCodeAt(0));
 }
 async function googleAccessToken(env:Env):Promise<string>{
