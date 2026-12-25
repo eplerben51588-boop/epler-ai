@@ -199,11 +199,14 @@ Still required before private account access can be enabled: configure and test 
 
 - [x] Add a searchable Connect Accounts screen for social networks, messaging, email, shopping/seller platforms, and other channels.
 - [x] Add the hub to the main chat navigation.
-- [ ] Implement provider-specific official OAuth authorization, callback validation, encrypted token vault storage, account listing, disconnect, and token revocation.
-- [ ] Enable each Connect button only after the provider's developer app, redirect URI, secrets, permissions, and API eligibility have been configured and tested.
-- [ ] Add account-specific permission scopes so account connection never silently enables inbox reading, message sending, purchases, or publishing.
+- [x] Add a generic OAuth 2.0 authorization-code + PKCE foundation, one-time hashed state, owner-bound callback transactions, HTTPS endpoint validation, encrypted AES-256-GCM token/verifier storage, account listing, account-specific rename, and independent disconnect.
+- [x] Enable Add account only for providers with a valid operator-supplied OAuth configuration; keep unconfigured providers disabled.
+- [x] Enforce provider-configured account limits with a default target of three; never assume every provider permits three accounts.
+- [x] Keep account linking separate from read, send, purchase, and publish permissions; disconnect revokes matching EPLER AI permission grants and cancels registered tasks.
+- [ ] Implement provider-specific official OAuth adapters, refresh-token rotation, provider-side revocation, and provider eligibility/review checks.
+- [ ] Add account-specific permission scopes to every real provider read/action adapter and test the full lifecycle against official provider sandboxes.
 
-The current screen is a catalog and navigation foundation only. Connect actions are deliberately disabled until real official OAuth flows exist. The listed services are not connected by this change.
+The generic OAuth foundation is code only. No provider credentials, Cloudflare Access configuration, D1 migration, or live provider account is configured. Provider-specific OAuth behavior and provider-side token revocation remain unfinished.
 
 
 ### Multi-account support per connected service
