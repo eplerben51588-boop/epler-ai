@@ -408,3 +408,4 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [x] Add owner-scoped virtual paper portfolios with persistent virtual cash, long-only positions, weighted-average entry prices, order history, concurrency-guarded ledger updates, and public Binance spot reference prices. No exchange account or real order is used.
 - [x] Add authenticated paper portfolio APIs: `GET/POST /api/paper-portfolios`, `GET /api/paper-portfolios/:id`, and `POST /api/paper-portfolios/:id/orders`; virtual-only balances are separate from real balances.
 - [ ] Add licensed, production-approved stock, forex, and commodity data providers. Do not use unlicensed scraping or label indicative/reference rates as executable prices.
+- [x] Add Twelve Data OHLCV adapter wiring for stocks, forex, and supported commodity symbols behind a server-side API-key secret; no credential is bundled, and no request is made until the owner configures the secret.
