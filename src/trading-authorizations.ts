@@ -148,14 +148,15 @@ export async function handleTradingAuthorizationRoutes(request: Request, env: En
       ).bind(ownerId, verified).first<{ connection_id: string; account_id: string }>();
       if (!connection) return json({ error: "First connect this same Bybit account with a separate read-only key. The verified UID must match." }, 409);
       const encrypted = await encrypt(env, credentials);
-      const now = new Date().toISOString(), id = crypto.randomUUID();
+      const now = new Date().toISOString();
       const existing = await env.MEDIA_DB.prepare("SELECT authorization_id,status FROM trading_authorizations WHERE owner_id=? AND connection_id=? LIMIT 1")
         .bind(ownerId, connection.connection_id).first<{ authorization_id: string; status: string }>();
       if (existing?.status === "active") return json({ error: "An active trading authorization already exists. Pause or revoke it before replacing its key." }, 409);
+      const id = existing?.authorization_id || crypto.randomUUID();
       if (existing) {
         await env.MEDIA_DB.prepare(
-          "UPDATE trading_authorizations SET authorization_id=?,account_id=?,encrypted_trade_credentials=?,max_order_quote=?,max_daily_quote=?,max_slippage_bps=?,status='pending_confirmation',permission_version=permission_version+1,approved_at=NULL,expires_at=?,updated_at=? WHERE authorization_id=? AND owner_id=?"
-        ).bind(id, connection.account_id, encrypted, limits.maxOrderQuote, limits.maxDailyQuote, limits.maxSlippageBps, limits.expiresAt, now, existing.authorization_id, ownerId).run();
+          "UPDATE trading_authorizations SET account_id=?,encrypted_trade_credentials=?,max_order_quote=?,max_daily_quote=?,max_slippage_bps=?,status='pending_confirmation',permission_version=permission_version+1,approved_at=NULL,expires_at=?,updated_at=? WHERE authorization_id=? AND owner_id=?"
+        ).bind(connection.account_id, encrypted, limits.maxOrderQuote, limits.maxDailyQuote, limits.maxSlippageBps, limits.expiresAt, now, existing.authorization_id, ownerId).run();
       } else {
         await env.MEDIA_DB.prepare(
           "INSERT INTO trading_authorizations (authorization_id,owner_id,connection_id,provider,account_id,encrypted_trade_credentials,allowed_actions_json,max_order_quote,max_daily_quote,max_slippage_bps,status,permission_version,approved_at,expires_at,created_at,updated_at) VALUES (?,?,?,'bybit',?,?,'[\"buy\",\"sell\"]',?,?,?,'pending_confirmation',1,NULL,?,?,?)"
