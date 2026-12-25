@@ -20,7 +20,7 @@ function reply(data: unknown, status = 200): Response {
 }
 function encode(bytes: Uint8Array): string {
   let raw = ""; for (const b of bytes) raw += String.fromCharCode(b);
-  return btoa(raw).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function decode(value: string): Uint8Array {
   const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "="));
@@ -73,7 +73,7 @@ async function boundedJsonValue(response: Response, maxBytes = 128 * 1024): Prom
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
   if (!value || typeof value !== "object") throw new Error("Provider returned an invalid response.");
   return value;
 }
