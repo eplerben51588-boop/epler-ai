@@ -136,7 +136,6 @@ async function bybitRequest(credentials: Credentials, path: string, query = ""):
 async function verifyReadOnly(provider: Provider, credentials: Credentials): Promise<{ accountId: string; label: string }> {
   const fingerprint = (await sha256Hex(credentials.apiKey)).slice(0, 16);
   if (provider === "binance") {
-    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
     assertBinanceReadOnly(restrictions);
     const account = await binanceRequest(credentials, "/api/v3/account");
@@ -151,6 +150,7 @@ async function verifyReadOnly(provider: Provider, credentials: Credentials): Pro
 }
 async function readBalances(provider: Provider, credentials: Credentials, beforeEachRequest: () => Promise<boolean>): Promise<unknown[]> {
   if (provider === "binance") {
+    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
     assertBinanceReadOnly(restrictions);
     if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
