@@ -122,3 +122,36 @@ Maya and GCash must not be connected through consumer password entry, OTP captur
 Coins.ph's current adapter is limited to verifying that an API key is enabled with the exact `Read only` role and reading crypto-account balances. It is not a Coins.ph trading integration and does not support withdrawals or transfers. The user must configure the required encrypted-storage secret and D1 schema before this code can operate in a deployed environment.
 
 This readiness metadata is descriptive and fail-closed. It does not imply that a provider account is connected, that credentials exist, or that production has been deployed.
+
+
+## Coins.ph Spot order adapter (development branch)
+
+The repository now includes a dedicated Coins.ph Spot limit-order adapter and a D1 exact-order intent ledger.
+
+- A separate connection mode accepts an enabled API key with exactly `Enable Spot` and `Enable Account` permissions. It rejects any additional Convert, Crypto Wallet, Fiat, transfer, or withdrawal scope.
+- Coins.ph credentials are encrypted server-side with the existing AES-256-GCM key. The key is never placed in browser storage, source control, chat, or logs.
+- Only Spot `LIMIT` orders with `GTC` time-in-force are supported in this first adapter. Market orders are deliberately excluded to avoid unbounded execution price.
+- The prepare route verifies the currently enabled API-key scopes, confirms the trading pair exists, and calls the provider's `POST /openapi/v1/order/test` preflight endpoint. It creates a five-minute pending order intent but sends no live order.
+- A separate confirm route requires the exact phrase `PLACE_THIS_COINS_PH_ORDER`, atomically claims the pending intent, re-verifies the key scope, and uses a unique client order ID. Network/provider uncertainty is recorded as `outcome_unknown`; automatic resubmission is prohibited.
+- Real order submission is protected by the optional Worker variable `COINSPH_LIVE_TRADING_ENABLED=true`. It is not configured in the current environment and defaults to disabled. Do not enable it until security review, order reconciliation, risk/balance checks, and explicit deployment approval are complete.
+- New migration `0018_coinsph_order_intents.sql` must be applied to the intended D1 environment before these routes can operate. It has not been applied to the live database.
+- Coins.ph requires at least one IP address on the API-key whitelist. Cloudflare egress IP pinning must be assessed before asking the user to enable this key; do not ask the user to weaken the provider's IP restrictions.
+- The adapter has not been tested against a real Coins.ph account or real API key. Unit tests cover permission-scope and order-input validation only.
+
+Official provider references:
+- [Coins.ph REST API](https://docs.coins.ph/rest-api/) — HMAC-SHA256 signed `POST /openapi/v1/order`, `POST /openapi/v1/order/test`, `GET /openapi/v1/order`, and `DELETE /openapi/v1/order`.
+- [Coins.ph Spot Trade API key setup](https://support.coins.ph/hc/en-us/articles/11620395767193-How-to-set-up-API-for-Spot-Trade) — identity verification, 2FA, one API key per account, and IP whitelist requirements.
+
+## Maya and GCash adapter contracts
+
+Provider-specific capability contracts and tests now distinguish public partner APIs from personal crypto trading:
+
+- Maya's public developer portal documents merchant checkout, Pay with Maya, remittance and transfer products. Those are not documented APIs for a customer's personal Maya Crypto holdings or crypto buy/sell orders.
+- GCash's API access is restricted to selected partner organizations. The public information reviewed does not document a third-party GCrypto portfolio or buy/sell API.
+- The code contains fail-closed adapter contracts for consumer crypto balances/trading, merchant payments and partner transfers. All Maya and GCash operations remain non-executable until the provider confirms the exact product, partner eligibility, scopes, credentials and production onboarding in writing.
+- Never use consumer password/OTP capture, screen scraping, accessibility automation, or unofficial app endpoints as a substitute.
+- A documented merchant payment or remittance API must not be repurposed as authority to trade crypto or move a user's personal wallet balance.
+
+Official references:
+- [Maya Developers](https://developers.maya.ph/) and [Maya API authentication/onboarding](https://developers.maya.ph/reference/basic-authentication).
+- [GCash API Portal FAQ](https://gcash.com/business/api-portal-faqs).
