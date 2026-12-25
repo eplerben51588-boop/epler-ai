@@ -6,7 +6,7 @@
 </style></head><body><main>
 <div class="top"><div><h1>Trading safety center</h1><div class="sub">Manage bounded trading authorization separately from read-only account access.</div></div><a class="back" href="/connections.html">← Accounts</a> <a class="back" href="/testnet.html">Bybit testnet</a></div>
 <section class="panel" id="market-alert-center">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Market opportunity alerts</h2><button id="market-alert-refresh" type="button">Refresh</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Market opportunity alerts</h2><button id="market-alert-refresh" type="button">Refresh</button></div><div class="actions"><button id="market-alert-enable-push" type="button">Enable Android push notifications</button></div><p id="market-alert-push-status" class="small" role="status" aria-live="polite">Push notifications require an Android build configured with Firebase.</p>
 <p class="muted">EPLER's cloud scanner checks your watchlist every 15 minutes, even while your phone is offline. It looks for strong BUY WATCH / SELL WATCH setups confirmed across two timeframes. A score is setup strength, not a probability or guarantee. No order is placed.</p>
 <form id="market-watch-form">
 <div class="grid"><div><label for="market-kind">Market</label><select id="market-kind" style="width:100%;background:#081225;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px"><option value="crypto">Crypto</option><option value="memecoin">Memecoin (Binance-listed)</option><option value="stock">Stocks</option><option value="forex">Forex</option><option value="commodity">Commodities</option></select></div>
