@@ -311,7 +311,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     // RFC 7009 revocation is opt-in per provider. Local disconnect always succeeds first.
     let providerRevocation: "confirmed" | "not_configured" | "failed" = "not_configured";
     const config = configs(env)[row.provider];
-    if (row.token_ciphertext && config?.revocationUrl && isValidOAuthProviderConfig(config)) {
+    if (!FINANCIAL_PROVIDER_IDS.has(row.provider) && row.token_ciphertext && config?.revocationUrl && isValidOAuthProviderConfig(config)) {
       try {
         const stored = JSON.parse(await decrypt(env, row.token_ciphertext)) as { accessToken?: unknown; refreshToken?: unknown };
         const tokens = [stored.refreshToken, stored.accessToken].filter((value): value is string =>
