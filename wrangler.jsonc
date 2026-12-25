@@ -18,5 +18,13 @@
 	"ai": {
 		"binding": "AI"
 	},
+	"d1_databases": [
+		{
+			"binding": "MEDIA_DB",
+			"database_name": "epler-ai-db",
+			"database_id": "5cadc56c-32fd-4afb-9593-05ad61fb3467",
+			"migrations_dir": "migrations"
+		}
+	],
 	"upload_source_maps": true
 }
