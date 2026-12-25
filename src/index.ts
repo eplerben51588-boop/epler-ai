@@ -23,6 +23,7 @@ import { runBacktest, validateBacktestInput } from "./trading-lab";
 import { fetchPublicMarketCandles, fetchTwelveDataCandles } from "./market-data";
 import { rankMarketCandidate, validateScanSymbols } from "./market-scanner";
 import { handleMarketAlertRoutes, processMarketAlerts } from "./market-alerts";
+import { handlePushNotificationRoutes, processMarketAlertPushDeliveries } from "./push-notifications";
 import { listPaperPortfolios, createPaperPortfolio, getPaperPortfolio, executePaperOrder } from "./paper-trading";
 import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./scheduled-trades";
 import { handleTradingAuthorizationRoutes } from "./trading-authorizations";
@@ -58,6 +59,7 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     await processDueScheduledTrades(env);
     await processMarketAlerts(env);
+    await processMarketAlertPushDeliveries(env);
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -521,6 +523,10 @@ export default {
         }
       }
       return json({ results, scannedAt: new Date().toISOString(), provider: "Binance public spot candles", ordersPlaced: false, note: "Research ranking only. Scores are heuristic, not calibrated probabilities or trade recommendations. No trade is generated." });
+    }
+
+    if (url.pathname === "/api/market-alerts/push-token") {
+      return handlePushNotificationRoutes(request, env, url);
     }
 
     if (url.pathname === "/api/market-alerts" || url.pathname.startsWith("/api/market-alerts/")) {
