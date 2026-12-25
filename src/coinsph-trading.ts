@@ -6,6 +6,10 @@ type Credentials = { apiKey: string; apiSecret: string };
 const ORIGIN = "https://api.pro.coins.ph";
 const MAX_BODY = 4096;
 const CONFIRM_TEXT = "PLACE_THIS_COINS_PH_ORDER";
+function liveExecutionReady(env: Env): boolean {
+  return env.COINSPH_EGRESS_IP_VERIFIED === "true" && env.COINSPH_LIVE_TRADING_ENABLED === "true" &&
+    env.COINSPH_LIVE_TRADING_REVIEWED === "true" && env.COINSPH_EXECUTION_RISK_CHECKS_VERIFIED === "true";
+}
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
@@ -131,7 +135,7 @@ export async function handleCoinsphTradingRoutes(request: Request, env: Env, url
         .bind(connectionId, ownerId, accountId, label || "Coins.ph Spot trading", "encrypted-d1:" + connectionId, JSON.stringify(["trade_prepare"]), now, now, encrypted).run();
       const row = await env.MEDIA_DB.prepare("SELECT connection_id,account_id,account_label,status FROM connected_accounts WHERE owner_id=? AND provider='coinsph' AND account_id=?").bind(ownerId, accountId).first<Obj>();
       if (!row) return json({ error: "Verified Coins.ph connection could not be saved." }, 500);
-      return json({ connected: true, account: row, tradingAdapter: "spot_limit_orders", liveExecutionEnabled: env.COINSPH_LIVE_TRADING_ENABLED === "true", note: "Spot-only key verified and encrypted. Each order still requires its own exact review and confirmation. Withdrawals and transfers are not supported." }, 201);
+      return json({ connected: true, account: row, tradingAdapter: "spot_limit_orders", liveExecutionEnabled: liveExecutionReady(env), note: "Spot-only key verified and encrypted. Each order still requires its own exact review and confirmation. Withdrawals and transfers are not supported." }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : "Coins.ph key verification failed." }, 422); }
   }
 
@@ -165,7 +169,7 @@ export async function handleCoinsphTradingRoutes(request: Request, env: Env, url
   if (confirm && request.method === "POST") {
     const body = await readBody(request); if (body instanceof Response) return body;
     if (body.confirm !== CONFIRM_TEXT) return json({ error: "Exact order confirmation phrase is required." }, 400);
-    if (env.COINSPH_EGRESS_IP_VERIFIED !== "true" || env.COINSPH_LIVE_TRADING_ENABLED !== "true") return json({ error: "Live Coins.ph order submission is deliberately disabled until stable egress, security review, risk/balance checks, and explicit enablement are complete." }, 503);
+    if (!liveExecutionReady(env)) return json({ error: "Live Coins.ph order submission is deliberately disabled until stable egress, independent security review, execution-time risk/balance checks, and explicit enablement are all verified." }, 503);
     const id = confirm[1], now = new Date().toISOString();
     const intent = await env.MEDIA_DB.prepare("SELECT connection_id,account_id,symbol,side,quantity,price,client_order_id,status,expires_at FROM coinsph_order_intents WHERE intent_id=? AND owner_id=? LIMIT 1").bind(id, ownerId).first<{connection_id:string;account_id:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;client_order_id:string;status:string;expires_at:string}>();
     if (!intent || intent.status !== "pending_approval") return json({ error: "Order intent is missing, expired, or already handled. Never retry an uncertain order automatically." }, 409);
