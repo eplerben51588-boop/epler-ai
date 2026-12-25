@@ -139,9 +139,23 @@ async function audit(db: D1Database, id: string, ownerId: string, event: string,
 }
 export async function handleTradingAuthorizationRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (!url.pathname.startsWith("/api/trading-authorizations")) return json({ error: "Not found." }, 404);
-  if (!env.MEDIA_DB || !env.OAUTH_TOKEN_ENCRYPTION_KEY) return json({ error: "Encrypted trading authorization storage is not configured." }, 503);
+  if (!env.MEDIA_DB) return json({ error: "Trading authorization storage is not configured." }, 503);
   const ownerId = await owner(request, env);
   if (ownerId instanceof Response) return ownerId;
+  if (url.pathname === "/api/trading-authorizations" && request.method === "GET") {
+    const rows = await env.MEDIA_DB.prepare(
+      "SELECT authorization_id,provider,account_id,max_order_quote,max_daily_quote,max_slippage_bps,status,permission_version,approved_at,expires_at,created_at,updated_at FROM trading_authorizations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 50"
+    ).bind(ownerId).all<Record<string, unknown>>();
+    return json({ authorizations: (rows.results || []).map(row => ({
+      authorizationId: row.authorization_id, provider: row.provider, accountId: row.account_id,
+      maxOrderQuote: row.max_order_quote, maxDailyQuote: row.max_daily_quote,
+      maxSlippageBps: row.max_slippage_bps, status: row.status,
+      permissionVersion: row.permission_version, approvedAt: row.approved_at,
+      expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at,
+      withdrawalsEnabled: false, transfersEnabled: false, liveExecutionEnabled: false
+    })) })
+  }
+  if (!env.OAUTH_TOKEN_ENCRYPTION_KEY) return json({ error: "Encrypted trading authorization storage is not configured." }, 503);
   if (url.pathname === "/api/trading-authorizations/bybit" && request.method === "POST") {
     const input = await body(request); if (input instanceof Response) return input;
     const apiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
