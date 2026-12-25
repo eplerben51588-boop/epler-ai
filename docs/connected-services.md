@@ -172,3 +172,19 @@ The Trading safety center now has a cloud-backed watchlist and persistent market
 - The persistent inbox is available when the user returns, including alerts created while the phone is offline. The first implementation does not yet send Android push notifications, SMS, or email. Foreground dashboard refresh checks the inbox once per minute.
 - Alerts never submit orders. Any real order continues to require a separate exact-order authorization and confirmation; no alert can bypass risk checks or trading permissions.
 - Migration `0019_market_alerts.sql` must be applied to the intended D1 environment before watchlists and alert storage work. It has not been applied to the live database, and no production deployment has been made.
+
+
+## Verified partner onboarding and fixed-IP prerequisites
+
+See [financial-provider-partner-onboarding.md](./financial-provider-partner-onboarding.md) for the verified official onboarding routes and blockers for Coins.ph, Maya, GCash/GCrypto, and Cloudflare egress.
+
+Key decisions:
+- Coins.ph Spot Trade API keys require verified account status, 2FA, and at least one IP whitelist entry (up to five). The live order adapter remains disabled until a dedicated stable source IP is actually available and whitelisted.
+- Cloudflare Workers VPC Network can route outbound Worker traffic through Gateway, but dedicated Gateway egress IPs are an add-on to Zero Trust Enterprise. Do not use shared Cloudflare IP ranges as a substitute, and do not incur paid infrastructure without explicit budget approval.
+- Maya's public partner onboarding flow is documented, but a consumer Maya Crypto trading API has not been verified. Payment/remittance APIs must not be treated as crypto trading authorization.
+- GCash API Portal is restricted to selected partner organizations. GCash's official FAQ directs prospective API access through an account manager; `api-portal-support@gcash.com` is for portal support. GCrypto/PDAX third-party trading access is not verified.
+- No partner request has been submitted. Accurate applicant/business details and acceptance of provider agreements must come from the account holder/legal applicant.
+
+## Android push notifications
+
+The Android app now has an opt-in Firebase Cloud Messaging client, owner-scoped token registration, a D1 delivery outbox, and a scheduled Worker sender using FCM HTTP v1. See [android/README.md](../android/README.md) for the Firebase project setup and Worker secret requirements. Push remains inactive until Firebase app identifiers, service-account sender credentials, migration `0020_market_alert_push.sql`, and the matching Worker deployment are configured. A signed-in Android device must grant notification permission and register its token. Sign-out unregisters that device token. The feature sends market alert notifications only; it never places trades.
