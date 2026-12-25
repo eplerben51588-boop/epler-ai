@@ -379,3 +379,23 @@ This phase covers research and analysis across global financial markets. It is a
 6. [ ] Optional live order execution only after sandbox verification, security review, owner enablement, and exact per-order confirmation.
 
 No trading provider is connected and no live trading is enabled by this roadmap entry. Exchange/broker availability, API permissions, instrument eligibility, data licensing, and local regulations must be verified individually. No development roadmap or model can eliminate financial loss.
+
+## Advanced trading intelligence additions (2026-12-25)
+
+The following modules make the owner's requested advanced trading capabilities explicit within Phase 8. They remain planned work until implemented and tested.
+
+- [ ] **Multi-market opportunity scanner:** continuously screen supported stock, crypto, memecoin, forex, and commodity markets; rank candidates using liquidity, volatility, relative strength, catalysts, fees, correlation, and event risk.
+- [ ] **Independent AI research panel:** have separate analytical agents/models produce forecasts and challenge assumptions; preserve disagreement, cite evidence, expose uncertainty, and never treat model consensus as proof.
+- [ ] **Whale and institutional activity monitor:** track verifiable public on-chain transfers, exchange flows, institutional filings/disclosures, and unusual volume; distinguish observed facts from inferred intent.
+- [ ] **News and event intelligence:** connect timestamped market news, earnings, economic calendars, central-bank decisions, geopolitical events, and social sentiment with source reliability and manipulation checks.
+- [ ] **Market manipulation and fraud defense:** screen for pump-and-dump patterns, wash-trading indicators, spoofing-like behavior, rug-pull risks, malicious token permissions, concentrated holders, and sudden liquidity removal; alert without presenting signals as conclusive proof.
+- [ ] **Capital allocation optimizer:** evaluate cash reserves, diversification, asset correlations, concentration, risk budgets, and cross-account exposure; recommend allocations only within owner-configured limits.
+- [ ] **Dynamic position sizing and execution-quality gate:** calculate size from verified balance and risk budget; reject orders with unacceptable spread, fees, slippage, depth, liquidity, latency, or market impact.
+- [ ] **Strategy research and invention lab:** generate testable strategy hypotheses, compare alternatives, document assumptions, and require out-of-sample and walk-forward validation before promotion.
+- [ ] **Simulation suite:** provide historical backtesting, paper/shadow trading, Monte Carlo simulations, and stress scenarios with realistic costs and execution constraints.
+- [ ] **Forecast and strategy scorecards:** measure calibration, accuracy by asset and horizon, drawdown, expectancy, sample size, regime drift, and failure causes; suspend degraded strategies rather than silently adapting them for live use.
+- [ ] **Financial knowledge graph:** connect verified assets, issuers, sectors, currencies, commodities, macroeconomic events, supply chains, and source-linked relationships.
+- [ ] **Unified trading dashboard:** display venue-specific actual available balances, equity, reserved/margin funds, positions, orders, realized/unrealized P&L, fees, exposure, risk limits, forecasts and their historical accuracy, screened/rejected opportunities, and strategy/backtest/paper results.
+- [ ] **No-trade and emergency controls:** make capital preservation the default; provide a prominent kill switch, configured loss/exposure limits, and fail-closed behavior whenever required data or controls cannot be verified.
+
+These additions do not authorize automatic trading. The system remains analysis-only by default; every real order requires a user request and fresh confirmation of the exact order. It must never claim a trade is certain to win or that losses can be eliminated.
