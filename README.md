@@ -19,7 +19,7 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 
 ## Current limitations
 
-This is an early foundation, not the complete personal assistant. The Media Studio currently creates campaign plans and storyboards only; selected assets are previewed locally and are not uploaded. No AI image/video/audio provider, video renderer, private asset storage, or durable render-job pipeline is connected yet. The project also does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
+This is an early foundation, not the complete personal assistant. The Media Studio currently creates campaign plans and storyboards only; selected assets are previewed locally and are not uploaded. No AI image/video/audio provider, video renderer, provisioned private asset storage, or durable render-job execution pipeline is connected yet. Month-long social video campaigns (three videos per day) for Facebook, TikTok, Threads, and Instagram are specified in the roadmap, but social account connections, generation, scheduling, publishing, and phone-file cleanup are not implemented. The project also does not yet include persistent memory, user accounts, specialist agents, external web research tools, voice, native Android overlays, device automation, or offline models. The health endpoint checks that the Worker route is responding; it does not prove that an inference request will succeed.
 
 ## Repository layout
 
