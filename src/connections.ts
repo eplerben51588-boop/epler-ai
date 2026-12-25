@@ -132,7 +132,11 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
   if (url.pathname === "/api/connections" && request.method === "GET") {
     const rows = await env.MEDIA_DB.prepare("SELECT connection_id,provider,account_id,account_label,scopes_json,status,connected_at,updated_at,token_expires_at FROM connected_accounts WHERE owner_id=? AND status!='disconnected' ORDER BY provider,connected_at DESC")
       .bind(owner).all();
-    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: Object.keys(configs(env)).filter(isConnectedProvider), defaultAccountLimit: 3 });
+    const providerConfig = configs(env);
+    const providerAccountLimits = Object.fromEntries(Object.entries(providerConfig)
+      .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config))
+      .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
+    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: Object.keys(providerConfig).filter(isConnectedProvider), providerAccountLimits, defaultAccountLimit: 3 });
   }
   const start = url.pathname.match(/^\/api\/connections\/([a-z0-9-]+)\/start$/);
   if (start && request.method === "POST") {
