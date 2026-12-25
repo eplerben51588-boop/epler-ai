@@ -1,19 +1,22 @@
-# Bybit testnet order adapter
+# Bybit TESTNET Spot order review
 
-The module `src/bybit-testnet-orders.ts` is an isolated testnet-only Spot limit-order adapter.
+The testnet credential vault and order flow are separate from production financial connections.
 
-## Safety boundary
+## Flow
+1. Add a Bybit Testnet API key in `/testnet.html`. The key is verified against the fixed `api-testnet.bybit.com` origin and must be SpotTrade-only.
+2. Confirm the saved testnet credential. This does not place an order.
+3. Prepare an order intent. The API stores the exact symbol, side, quantity, limit price, quote notional, and unique client order link ID. The order is pending and has a ten-minute review window.
+4. The UI displays the exact order. Only a separate confirmation action claims the pending intent and submits it to the fixed testnet Spot limit-order endpoint.
+5. The database status transition from pending to submitting is conditional, so repeated confirmations cannot submit the same intent twice. If the network/provider outcome cannot be verified, the intent becomes `outcome_unknown` and is not retried automatically.
 
-- Fixed request origin: `https://api-testnet.bybit.com`.
-- Fixed request path: `/v5/order/create`.
-- Callers cannot provide a URL, hostname, environment, category, order type, or time-in-force.
-- Only Spot limit orders with GTC are constructed.
-- Redirects are rejected.
-- Request and response bodies are bounded; response order identity must match the submitted idempotency key (`orderLinkId`).
-- No production API hostname, withdrawal route, transfer route, market-order route, or production fallback exists in this module.
+## Hard boundaries
+- Fixed testnet API hostname; redirects are rejected.
+- Spot limit orders only, GTC, max estimated quote notional 1,000 units.
+- No market orders, leverage, derivatives, transfers, withdrawals, or production endpoints.
+- Testnet credential is encrypted at rest and owner-scoped. The browser never receives the API secret.
+- Order intents are owner-scoped and immutable after creation; confirmation submits the stored order, not altered client fields.
+- Duplicate submission attempts are blocked by a conditional database state transition and unique `order_link_id`.
+- An uncertain provider outcome is not retried automatically; inspect testnet order history first.
 
-## Not connected to user credentials
-
-This adapter is deliberately not wired to an HTTP endpoint or the existing production Bybit trading authorization. That existing authorization flow verifies credentials against Bybit production and must never be reused for testnet credentials. A separate testnet-only credential vault, distinct encryption context, owner-facing testnet-key enrollment and confirmation UI, testnet account identity check, order-status reconciliation, and audit lifecycle are required before any app route may call this adapter.
-
-Unit tests use mocked fetch and do not contact Bybit or place even a testnet order. No real-money execution is enabled.
+## Not production-ready
+This is simulated testnet plumbing only. It does not read balances, check available inventory, verify exchange symbol tick/step sizes, poll order status, cancel an exchange-accepted order, or guarantee a fill. It is not a live trading integration and must not be used with production credentials. The migration must be applied to a development database before use. No migration, secret configuration, or deployment is performed by the code changes.
