@@ -53,6 +53,28 @@
     </form>
     <div id="social-plan-result" class="plan-result" role="status" aria-live="polite">Your campaign totals and daily posting schedule will appear here.</div>
   </section>
+  <section class="panel" id="campaign-approval-panel" style="margin-bottom:15px">
+    <h2>00A · Campaign approval & spending limit</h2>
+    <div class="notice">This is the owner confirmation step. Select accounts you own, choose the reviewed provider/model, and confirm the exact schedule and maximum spend. Approval is saved only when you press the approval button. It does not start generation or publishing.</div>
+    <div id="approval-plan-summary" class="plan-result">Calculate a campaign plan above first. Its exact dates, posting times, video count, platforms, and timezone will be bound to your approval.</div>
+    <form id="campaign-approval-form">
+      <label for="approval-accounts">Connected social accounts (only active, authorized accounts can be approved)</label>
+      <select id="approval-accounts" name="connectionIds" multiple size="5" required></select>
+      <div class="actions"><button type="button" class="secondary" id="reload-accounts">Refresh connected accounts</button></div>
+      <div class="two">
+        <div><label for="approval-provider">Video provider</label><select id="approval-provider" required><option value="fal.ai">fal.ai</option><option value="Runway">Runway</option><option value="Replicate">Replicate</option></select></div>
+        <div><label for="approval-model">Reviewed model ID</label><input id="approval-model" maxlength="200" required placeholder="Exact model ID from reviewed catalog"></div>
+      </div>
+      <label for="approval-catalog">Reviewed model catalog revision</label><input id="approval-catalog" maxlength="100" required placeholder="Exact catalog revision">
+      <div class="two">
+        <div><label for="approval-estimate">Estimated total cost (USD)</label><input id="approval-estimate" type="number" min="0" step="0.01" required placeholder="Verified estimate"></div>
+        <div><label for="approval-budget">Maximum spend (USD)</label><input id="approval-budget" type="number" min="0" step="0.01" required placeholder="Your hard spending limit"></div>
+      </div>
+      <label class="platforms"><input id="approval-confirm" type="checkbox" required> I reviewed the exact campaign schedule, selected accounts, provider/model, estimated cost, and maximum spend. I explicitly approve saving this campaign approval.</label>
+      <div class="actions"><button type="submit" id="approve-campaign">Approve exact campaign plan</button><button type="button" class="secondary" id="revoke-campaign" disabled>Revoke approval</button></div>
+    </form>
+    <div id="approval-status" class="plan-result" role="status" aria-live="polite">Approval has not been created.</div>
+  </section>
   <div class="layout">
     <section class="panel">
       <h2>01 · Campaign brief</h2>
