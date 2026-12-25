@@ -320,10 +320,13 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
           ? "confirmed" : "failed";
       } catch { providerRevocation = "failed"; }
     }
+    const financialKey = FINANCIAL_PROVIDER_IDS.has(row.provider);
     return reply({ disconnected: true, connectionId: disconnect[1], providerRevocation,
-      note: providerRevocation === "confirmed"
-        ? "Local credentials erased, permissions revoked, and the provider accepted the token-revocation request."
-        : "Local credentials erased and permissions revoked. If provider-side revocation is unavailable or failed, remove EPLER AI from the provider's connected-app settings." });
+      note: financialKey
+        ? "The encrypted API key was erased locally and EPLER AI permissions were revoked. Also delete this API key in the exchange security settings; EPLER AI cannot revoke exchange API keys automatically."
+        : providerRevocation === "confirmed"
+          ? "Local credentials erased, permissions revoked, and the provider accepted the token-revocation request."
+          : "Local credentials erased and permissions revoked. If provider-side revocation is unavailable or failed, remove EPLER AI from the provider's connected-app settings." });
   }
   return reply({ error: "Connection route not found." }, 404);
 }
