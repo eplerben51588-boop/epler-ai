@@ -30,6 +30,16 @@ Connection state is not the same as permission to use account data. After connec
 | Pinterest | Pinterest API | Business access and approved scopes apply. |
 | X | X developer OAuth/API | Current API plan, endpoint access, and cost limits apply. |
 | LinkedIn | LinkedIn OAuth APIs | Many organization publishing permissions require approval. |
+| Coins.ph | Official exchange API or documented partner authorization, if available for the requested account features | No password/OTP collection; only provider-supported scopes can be enabled. |
+| Maya | Official Maya developer/partner APIs where the product and account type are eligible | Consumer wallet access is not assumed; transfers and payments require separate exact-action approval. |
+| GCash | Official GCash partner APIs where available and eligible | No unofficial personal-wallet login automation or credential scraping. |
+| Binance | Official API key/authorization flow with least-privilege permissions | Read/trade scopes are separate; withdrawal permission must never be requested. |
+| Bybit | Official API authorization | Read/trade scopes are separate; withdrawal permission must never be requested. |
+| OKX | Official API authorization | Read/trade scopes are separate; withdrawal permission must never be requested. |
+| Kraken | Official API authorization | Read/trade scopes are separate; withdrawal permission must never be requested. |
+| Coinbase | Official API authorization for eligible products and regions | Supported account products and permissions vary; transfers need separate approval. |
+| Interactive Brokers | Official Client Portal / approved brokerage integration | Availability depends on account type and supported authorization flow. |
+| eToro | Official API/partner integration only if made available to the application | Do not automate consumer login or scrape authenticated pages. |
 
 ## OAuth security requirements
 
@@ -51,6 +61,18 @@ The repository currently contains the searchable Connect Accounts catalog and a 
 
 ## Multi-account model and current permission coverage
 
-The product default is a target capacity of up to three accounts per provider, subject to each provider's actual terms and API limits. The catalog and permission API share a validated list of 20 provider identifiers. A permission request can identify any catalog provider and a specific account label/ID, but creating a request does not prove that the account is connected or accessible. It remains pending until explicit approval, and access still fails closed without configured authentication, D1, official provider authorization, and an encrypted token vault.
+The product default is a target capacity of up to three accounts per provider, subject to each provider's actual terms and API limits. The catalog and permission API share a validated list of 30 provider identifiers, including financial and trading providers. A permission request can identify any catalog provider and a specific account label/ID, but creating a request does not prove that the account is connected or accessible. It remains pending until explicit approval, and access still fails closed without configured authentication, D1, official provider authorization, and an encrypted token vault.
 
 Each eventual connection must be uniquely identified by provider plus provider-issued account ID and owner. Tokens, permission grants, task state, and disconnect operations must remain isolated to that one account. Never infer provider identity from a user-entered label. Disconnecting one account must not affect sibling accounts.
+
+
+## Financial & trading account hub
+
+The Connect Accounts screen includes a dedicated **Financial & trading apps** category for Coins.ph, Maya, GCash, Binance, Bybit, OKX, Kraken, Coinbase, Interactive Brokers, and eToro. These entries are a provider directory, not a claim that a live integration exists. The UI must keep Add account disabled until the corresponding provider's official authorization flow, credentials, redirect URI, token handling, scopes, and security tests are configured.
+
+- Prefer read-only balance and transaction scopes first. Trading permission is a separate opt-in and must be scoped to the individual exchange account.
+- Never request withdrawal, transfer-out, recovery phrase, seed phrase, or wallet-export permissions for a trading integration.
+- Every real order requires a fresh preview containing account, instrument, side, quantity, order type, price/limits, fees estimate, and risk checks, followed by explicit confirmation for that exact order.
+- Wallet transfers, bill payments, cash-outs, deposits, and withdrawals are separate high-impact workflows and are not authorized by connecting an account or approving trading.
+- If a provider has no official API/partner route for a consumer account, show it as not available yet and offer no password-based workaround.
+- Do not store financial credentials or API secrets in browser storage, chat history, source control, or logs. Use encrypted server-side secret storage and rotate/revoke credentials on disconnect.
