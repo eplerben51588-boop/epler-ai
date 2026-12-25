@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson, revokeOAuthTokens, supportsGenericOAuthFlow } from "./connections";
+import { getOAuthTokenExpiry, getFinancialProviderReadiness, isValidOAuthProviderConfig, readBoundedOAuthJson, revokeOAuthTokens, supportsGenericOAuthFlow } from "./connections";
 
 const valid = {
   clientId: "test-client",
@@ -144,5 +144,33 @@ describe("financial provider authorization isolation", () => {
   });
   it("rejects unknown provider identifiers", () => {
     expect(supportsGenericOAuthFlow("unknown-service")).toBe(false);
+  });
+});
+
+describe("financial provider readiness declarations", () => {
+  it("declares only Coins.ph as an implemented read-only balance adapter", () => {
+    const providers = getFinancialProviderReadiness();
+    expect(providers.find(provider => provider.provider === "coinsph")).toMatchObject({
+      status: "read_only_api_available",
+      connectionMode: "read_only_api_key",
+      supportedScopes: ["balances"]
+    });
+  });
+
+  it("keeps Maya and GCash unavailable until official partner APIs are approved and implemented", () => {
+    const providers = getFinancialProviderReadiness();
+    for (const providerId of ["maya", "gcash"]) {
+      expect(providers.find(provider => provider.provider === providerId)).toMatchObject({
+        status: "official_partner_integration_required",
+        connectionMode: "official_partner_authorization",
+        supportedScopes: []
+      });
+    }
+  });
+
+  it("does not advertise trading, transfers, or withdrawals for Coins.ph", () => {
+    const coins = getFinancialProviderReadiness().find(provider => provider.provider === "coinsph");
+    expect(coins?.supportedScopes).toEqual(["balances"]);
+    expect(coins?.explanation).toMatch(/trading, transfers, and withdrawals are not supported/i);
   });
 });
