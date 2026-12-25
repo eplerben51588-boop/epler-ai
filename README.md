@@ -13,6 +13,7 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 - Responsive dark glass-style EPLER AI interface.
 - Product Advertisement Media Studio at `/media-studio.html`: campaign briefs, creative-style and format presets, editable scene storyboards, local-only product image/video previews, and downloadable JSON/Markdown planning files.
 - `GET /api/media/capabilities` reports which generation services are actually configured; the current implementation explicitly reports planning-only mode.
+- Affiliate commerce planning in Media Studio: optional Shopee, TikTok Shop, or Lazada selection, owner-supplied HTTPS affiliate URL, a 3-minute video duration option, and draft captions/hashtags with affiliate-disclosure wording. This is a local planning/export feature only; it does not connect affiliate accounts, validate commissions, render videos, or publish posts.
 - Social campaign planner at `/media-studio.html` supports durations in days, weeks, months, or years, calculates three videos per day, selects a general niche when omitted, and previews selected social platforms and suggested posting times.
 - `POST /api/campaigns/plan` calculates calendar-aware campaign totals. `src/social.ts` defines a tested publish-state lifecycle that requires verified platform post IDs/permalinks before temporary-media cleanup can become eligible.
 - `migrations/0003_social_campaigns.sql` defines D1 tables for campaign schedules, OAuth connection references, per-platform posts, and audit events; raw OAuth tokens are deliberately not stored in D1.
