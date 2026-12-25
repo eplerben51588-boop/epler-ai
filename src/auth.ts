@@ -194,5 +194,37 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     return reply({ authenticated: true }, 200, { "set-cookie": cookie(session.token, SESSION_SECONDS) });
   }
 
+  if (url.pathname === "/api/auth/password") {
+    const owner = await requireSessionOwner(request, env);
+    if (owner instanceof Response) return owner;
+    const body = await readBody(request);
+    const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
+    if (!currentPassword || !isValidOwnerPassword(newPassword)) {
+      return reply({ error: "Enter your current password and a new password of 12–128 characters." }, 400);
+    }
+    const user = await env.MEDIA_DB.prepare("SELECT password_hash FROM auth_users WHERE user_id=?")
+      .bind(owner.ownerId).first<{ password_hash: string }>();
+    let valid = false;
+    try {
+      if (user) {
+        const [scheme, iterations, saltText, stored] = user.password_hash.split("$");
+        if (scheme === "pbkdf2-sha256" && Number(iterations) === PASSWORD_ITERATIONS && saltText && stored) {
+          valid = constantTimeEqual(await derivePassword(currentPassword, decode(saltText)), stored);
+        }
+      }
+    } catch { valid = false; }
+    if (!valid) return reply({ error: "Current password is incorrect." }, 401);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const passwordHash = "pbkdf2-sha256$" + PASSWORD_ITERATIONS + "$" + encode(salt) + "$" + await derivePassword(newPassword, salt);
+    const now = new Date().toISOString();
+    await env.MEDIA_DB.prepare("UPDATE auth_users SET password_hash=?, updated_at=? WHERE user_id=?")
+      .bind(passwordHash, now, owner.ownerId).run();
+    await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE owner_id=?").bind(owner.ownerId).run();
+    const session = await createSession(env.MEDIA_DB, owner.ownerId);
+    return reply({ passwordChanged: true, sessionsRevoked: true }, 200,
+      { "set-cookie": cookie(session.token, SESSION_SECONDS) });
+  }
+
   return reply({ error: "Authentication route not found." }, 404);
 }
