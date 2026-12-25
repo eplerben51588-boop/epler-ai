@@ -73,6 +73,18 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
 - [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
 - [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
+- [ ] Guided product intake: scan/import product photos, packaging, labels, and user-provided product pages; extract draft product facts and ask the owner to confirm uncertain details.
+- [ ] Creative strategy tools: audience/persona selection, campaign objective, unique selling proposition, offer framing, competitor positioning from supplied/approved sources, hook generator, benefit-to-proof mapping, and call-to-action suggestions.
+- [ ] Ad formats: UGC-style concept, studio product commercial, cinematic showcase, unboxing, tutorial/how-to, feature comparison, problem-solution, testimonial-style only with authentic authorized testimony, seasonal promotion, and simple catalog/product showcase.
+- [ ] Script controls: 6/15/30/60-second drafts where suitable, scene-by-scene narration, on-screen text, shot direction, pacing, emotional tone, and alternate hooks/endings.
+- [ ] Production modes: use existing footage only; animate still product photos; generate fully synthetic scenes; or combine real footage with generated backgrounds and graphics. Clearly label synthetic or materially altered scenes.
+- [ ] Product fidelity tools: product reference lock, logo/packaging preservation checks, text/label review, color/shape consistency checks, and frame-by-frame warnings when generated scenes visibly distort the product.
+- [ ] Audio studio: selectable licensed/user-owned music, sound effects, voice styles and languages, pronunciation dictionary for brand/product names, voice timing, audio ducking, noise cleanup, and caption synchronization.
+- [ ] Editing controls: scene reorder/replace/regenerate, trim, transitions, speed, overlays, motion graphics, keyframes, safe-area guides, subtitle styling, and manual timeline editing.
+- [ ] Localization: translate and adapt scripts, voice-over, captions, currency/date/units, and calls to action for selected regions; require confirmation of local offers and legal wording.
+- [ ] Campaign packs: produce a hero ad, short cutdowns, story/reel versions, product stills, thumbnail/cover, caption copy, headline options, and a posting brief from one approved campaign brief.
+- [ ] Accessibility: readable captions, contrast checks, optional audio description, text-safe areas, and exports that remain understandable with sound off.
+- [ ] Creative review: side-by-side variations, scene-level feedback, revision history, approvals, and final quality checklist before export.
 - [ ] Ad campaign formats and exports: vertical short-form, square, and landscape variants; platform-specific duration/aspect-ratio presets; multiple creative variations for A/B testing; editable project timeline and reusable brand kits.
 - [ ] Product truth and disclosure safeguards: preserve the real product's identity and key features, do not invent specifications, prices, endorsements, reviews, or performance claims; flag AI-generated scenes/voice and require user review before publishing.
 - [ ] Image, audio, video, and document workflows through approved providers.
@@ -92,6 +104,9 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] AI-assisted editing timeline with keyframes, subject tracking, masks, and reversible adjustments.
 - [ ] Product-ad production pipeline: brief/product intake → claim and asset validation → concept/script → storyboard → scene generation/editing → voice/music/captions → aspect-ratio variants → preview and user approval → downloadable exports.
 - [ ] Brand workspace with reusable logos, colors, fonts, product facts, approved claims, disclaimers, and campaign templates; support batch creation and controlled creative variations.
+- [ ] Campaign workspace with briefs, target audience, objective, budgets as user-entered planning data, deliverables, asset versions, review comments, and export history.
+- [ ] Cost and render controls: estimate provider credits/storage/render time before jobs, allow resolution/quality tiers, show usage, and require approval before paid generation or cloud upload.
+- [ ] Optional publishing integrations only after explicit account connection and a separate confirmation for each publish action; never auto-publish generated ads.
 - [ ] Transparent quality labels: native capture, computational enhancement, generative reconstruction, and synthetic content must be distinguishable.
 - [ ] Export presets for social platforms, messaging, archival quality, and storage-saving copies.
 
