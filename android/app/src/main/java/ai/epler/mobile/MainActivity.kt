@@ -38,6 +38,20 @@ class MainActivity : Activity() {
         return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
     }
 
+    private fun openExternalUri(uri: Uri): Boolean {
+        if (uri.scheme !in setOf("https", "mailto", "tel")) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            if (intent.resolveActivity(packageManager) == null) false
+            else {
+                startActivity(intent)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     inner class EplerBridge {
         @JavascriptInterface
         fun openApp(appId: String): Boolean {
@@ -145,9 +159,7 @@ class MainActivity : Activity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
                     if (uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port) return false
-                    if (uri.scheme == "https" || uri.scheme == "mailto" || uri.scheme == "tel") {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    }
+                    openExternalUri(uri)
                     return true
                 }
             }
