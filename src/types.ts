@@ -21,6 +21,8 @@ export interface Env {
   MEDIA_MODEL_CATALOG_JSON?: string;
   /** JSON provider OAuth config; store as a Worker secret, including client secrets. */
   OAUTH_PROVIDER_CONFIG?: string;
+  /** Twelve Data market-data API key; configure as a Worker secret. Never expose it to the browser. */
+  TWELVEDATA_API_KEY?: string;
   /** Base64url-encoded 32-byte AES-256-GCM key; configure as a Worker secret. */
   OAUTH_TOKEN_ENCRYPTION_KEY?: string;
 }
