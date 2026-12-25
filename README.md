@@ -7,7 +7,7 @@ EPLER AI is an Android-first personal AI assistant project. This repository curr
 ## Current foundation
 
 - Cloudflare Worker with a same-origin `POST /api/chat` endpoint.
-- Workers AI streaming using the current `@cf/google/gemma-4-26b-a4b-it` model.
+- Workers AI streaming using the current `@cf/meta/llama-3.3-70b-instruct-fp8-fast` model.
 - Input validation, request-size limits, server-owned system instructions, and safe JSON errors.
 - `GET /api/health` endpoint for basic API availability checks.
 - Responsive dark glass-style EPLER AI interface.
