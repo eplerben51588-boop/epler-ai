@@ -211,7 +211,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     return reply({
       accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })),
       configuredProviders: readyProviders.map(([provider]) => provider),
-      financialApiProviders: env.OAUTH_TOKEN_ENCRYPTION_KEY ? ["binance", "bybit"] : [],
+      financialApiProviders: env.OAUTH_TOKEN_ENCRYPTION_KEY ? ["binance", "bybit", "coinsph"] : [],
       providerAccountLimits, defaultAccountLimit: 3
     });
   }
