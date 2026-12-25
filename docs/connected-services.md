@@ -83,3 +83,8 @@ The Connect Accounts screen includes a dedicated **Financial & trading apps** ca
 The permission ledger accepts these additional read-only categories for eligible financial providers: `balances`, `transactions`, `positions`, `order_history`, and `market_data`. These scopes only describe information that a provider may expose. They do not create a connection, prove provider access, or enable an API call. A separate provider integration must enforce the requested scope and re-check the grant before every read.
 
 Trading/order submission, deposits, withdrawals, transfers, cash-outs, and bill payments are intentionally excluded from this read-only permission category set. Those require separate purpose-built workflows and exact-action confirmation; a read grant must never be interpreted as trading authorization.
+
+
+### Financial authorization adapter boundary
+
+Financial providers are intentionally excluded from the generic OAuth connector, even if a generic OAuth configuration entry is accidentally supplied. The generic connector assumes a standard OAuth user-info response and is not a substitute for exchange API-key signing, broker session handshakes, partner onboarding, wallet-specific authorization, or provider-specific account verification. A dedicated adapter must be implemented and tested for each provider before its Connect button can become available.
