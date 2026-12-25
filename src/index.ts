@@ -44,7 +44,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname.startsWith("/api/auth/")) {\n      return handleAuthRoutes(request, env, url);\n    }\n\n    if (url.pathname.startsWith("/api/connections")) {
+    if (url.pathname.startsWith("/api/auth/")) {
+      return handleAuthRoutes(request, env, url);
+    }
+
+    if (url.pathname.startsWith("/api/connections")) {
       return handleConnectionRoutes(request, env, url);
     }
     if (url.pathname === "/api/account-profiles") {
@@ -466,7 +470,9 @@ export default {
 
 
 
-async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {\n  return requireSessionOwner(request, env);\n}
+async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
+  return requireSessionOwner(request, env);
+}
 function parseScopes(value: unknown): string[] {
   try { const parsed = JSON.parse(String(value || "[]")); return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []; }
   catch { return []; }
