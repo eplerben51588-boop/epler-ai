@@ -14,6 +14,7 @@ import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSoc
 import { isConnectedProvider } from "./connected-providers";
 import { isValidAppPermissionCategorySet } from "./app-permissions";
 import { handleConnectionRoutes } from "./connections";
+import { handleFinancialConnectionRoutes } from "./financial-connections";
 import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
 import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
@@ -55,6 +56,9 @@ export default {
       return handleAuthRoutes(request, env, url);
     }
 
+    if (url.pathname.startsWith("/api/financial-connections/")) {
+      return handleFinancialConnectionRoutes(request, env, url);
+    }
     if (url.pathname.startsWith("/api/connections")) {
       return handleConnectionRoutes(request, env, url);
     }
