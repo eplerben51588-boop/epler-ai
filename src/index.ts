@@ -238,6 +238,7 @@ export default {
 async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
+  if (request.method !== "GET" && origin !== url.origin) return json({ error: "Mutating campaign requests must come from the same origin." }, 403);
   if (origin && origin !== url.origin) return json({ error: "Cross-origin campaign requests are not allowed." }, 403);
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({ error: "Private campaign access is not configured." }, 503);
   const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
