@@ -15,6 +15,16 @@ const services=[
  {id:"amazon-seller",name:"Amazon Seller",initials:"Am",group:"shopping",desc:"Seller Central workflows subject to Selling Partner API role approval."},
  {id:"ebay",name:"eBay",initials:"eB",group:"shopping",desc:"Marketplace listings and order tools through eligible eBay APIs."},
  {id:"etsy",name:"Etsy",initials:"Et",group:"shopping",desc:"Shop management and listings through approved Etsy API access."},
+ {id:"coinsph",name:"Coins.ph",initials:"C",group:"finance",desc:"Crypto exchange and wallet connection only if Coins.ph provides an approved API or partner authorization for the requested account features."},
+ {id:"maya",name:"Maya",initials:"M",group:"finance",desc:"Wallet and financial account connection only through an official supported API or partner flow; transfers and payments always need separate approval."},
+ {id:"gcash",name:"GCash",initials:"G",group:"finance",desc:"Wallet information only where an official supported integration permits it; no credential scraping or unofficial login automation."},
+ {id:"binance",name:"Binance",initials:"B",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
+ {id:"bybit",name:"Bybit",initials:"By",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
+ {id:"okx",name:"OKX",initials:"OK",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
+ {id:"kraken",name:"Kraken",initials:"Kr",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; withdrawals must remain disabled."},
+ {id:"coinbase",name:"Coinbase",initials:"Cb",group:"finance",desc:"Exchange data and trading scopes only through official API authorization; transfers require separate approval."},
+ {id:"interactive-brokers",name:"Interactive Brokers",initials:"IB",group:"finance",desc:"Brokerage account connection only through an approved official integration and eligible account permissions."},
+ {id:"etoro",name:"eToro",initials:"eT",group:"finance",desc:"Brokerage account connection only where an official supported API or partner authorization is available."},
  {id:"youtube",name:"YouTube",initials:"Yt",group:"other",desc:"Channel uploads and analytics through Google/YouTube APIs."},
  {id:"pinterest",name:"Pinterest",initials:"P",group:"other",desc:"Business account content and analytics where supported."},
  {id:"x",name:"X",initials:"X",group:"other",desc:"Account features depend on current API access and plan."},
@@ -28,7 +38,7 @@ let providerAccountLimits={};
 let savedProfiles=[];
 // Provider-specific limits will be supplied by verified integration metadata.
 const accountLimit=service=>service.maxAccounts||providerAccountLimits[service.id]||DEFAULT_ACCOUNT_LIMIT;
-const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
+const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",finance:"Financial & trading apps",other:"Other platforms"};
 const catalog=document.getElementById("catalog");
 function render(){
  const q=document.getElementById("search").value.trim().toLowerCase(), filter=document.getElementById("filter").value;
@@ -49,10 +59,11 @@ function render(){
    const foot=document.createElement("div");foot.className="foot";
    const count=accountCounts[service.id]||0,limit=accountLimit(service);
    const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
-   const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Add account";
+   const connect=document.createElement("button");connect.type="button";connect.className="btn";
    const configured=configuredProviders.includes(service.id);
+   connect.textContent=configured?"Add account":"Not available yet";
    connect.disabled=!configured || count>=limit;
-   connect.title=configured?"Continue to the provider's official authorization page.":"Official OAuth credentials are not configured for this provider yet.";
+   connect.title=configured?"Continue to the provider official authorization page.":"This provider is listed, but its official integration is not configured yet.";
    connect.addEventListener("click",async()=>{
     connect.disabled=true;connect.textContent="Connecting…";
     try{
@@ -61,7 +72,7 @@ function render(){
      if(!response.ok)throw new Error(data.error||"Could not start authorization.");
      if(!data.authorizationUrl||!data.authorizationUrl.startsWith("https://"))throw new Error("Provider returned an invalid authorization URL.");
      window.location.assign(data.authorizationUrl);
-    }catch(error){alert(error.message||"Could not start authorization.");connect.disabled=false;connect.textContent="Add account";}
+    }catch(error){alert(error.message||"Could not start authorization.");connect.disabled=false;connect.textContent=configured?"Add account":"Not available yet";}
    });
    const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
    foot.append(state,connect);card.append(head,desc,accountHint,foot);
