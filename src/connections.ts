@@ -52,7 +52,7 @@ function configs(env: Env): ProviderMap {
     return {};
   }
 }
-function validConfig(c: ProviderConfig): boolean {
+export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
   try {
     if (!c || typeof c.clientId !== "string" || !c.clientId || c.clientId.length > 500 ||
         typeof c.clientSecret !== "string" || !c.clientSecret || c.clientSecret.length > 4000 ||
@@ -93,7 +93,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     if (!used.meta.changes) return reply({ error: "This sign-in request was already used." }, 409);
     try {
       const config = configs(env)[tx.provider];
-      if (!isConnectedProvider(tx.provider) || !config || !validConfig(config)) throw new Error("Provider configuration unavailable");
+      if (!isConnectedProvider(tx.provider) || !config || !isValidOAuthProviderConfig(config)) throw new Error("Provider configuration unavailable");
       const verifier = await decrypt(env, tx.pkce_verifier_ciphertext);
       const tokenRes = await fetch(config.tokenUrl, {
         method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -138,12 +138,15 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
   if (start && request.method === "POST") {
     const provider = start[1], config = configs(env)[provider];
     if (!isConnectedProvider(provider)) return reply({ error: "Unsupported provider." }, 404);
-    if (!config || !validConfig(config)) return reply({ error: "Official OAuth credentials and endpoints are not configured for this provider." }, 503);
+    if (!config || !isValidOAuthProviderConfig(config)) return reply({ error: "Official OAuth credentials and endpoints are not configured for this provider." }, 503);
     const redirectUri = new URL("/api/connections/callback", url.origin).toString();
     const state = encode(crypto.getRandomValues(new Uint8Array(32)));
     const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     const now = new Date(), expires = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    // Bound transaction-table growth without touching still-valid sign-in attempts.
+    await env.MEDIA_DB.prepare("DELETE FROM oauth_connection_states WHERE expires_at<=? OR consumed_at IS NOT NULL")
+      .bind(now.toISOString()).run();
     await env.MEDIA_DB.prepare("INSERT INTO oauth_connection_states (state_hash,owner_id,provider,pkce_verifier_ciphertext,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?)")
       .bind(await hash(state), owner, provider, await encrypt(env, verifier), redirectUri, now.toISOString(), expires).run();
     const auth = new URL(config.authorizeUrl);
