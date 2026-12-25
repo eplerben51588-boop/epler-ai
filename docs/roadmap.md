@@ -71,6 +71,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Camera mode presets and capture profiles that respect device thermal, storage, battery, and processing limits.
 - [ ] On-device processing for privacy and responsiveness where practical; optional cloud enhancement only after clear upload/consent and cost disclosure.
 - [ ] Live camera analysis must be opt-in, visibly active, and stoppable immediately; never silently record or upload frames.
+- [x] Campaign planning MVP: responsive product-ad brief form, creative style/format/language/duration selection, scene-by-scene storyboard draft, and downloadable JSON project plus Markdown production brief.
+- [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
 - [ ] AI advertisement video creator for products and services: turn a product photo, uploaded clips, product URL/details, or a written brief into a complete ad concept, script, storyboard, shot list, and finished video.
 - [ ] Product ad assets: generate or refine product scenes/backgrounds, create lifestyle/product demonstrations and motion graphics, add brand logo/colors, headlines, captions, voice-over, music, calls to action, and localized versions.
 - [ ] Guided product intake: scan/import product photos, packaging, labels, and user-provided product pages; extract draft product facts and ask the owner to confirm uncertain details.
@@ -108,7 +110,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Still-image shake reduction using OIS where available, optional multi-frame alignment, gyro metadata where available, and AI deblur; preserve a no-generative option for faithful edits.
 - [ ] Media enhancement pipeline with GPU/NNAPI acceleration where compatible, memory-aware tiling, thermal throttling, and cancellation.
 - [ ] AI-assisted editing timeline with keyframes, subject tracking, masks, and reversible adjustments.
-- [ ] Product-ad production pipeline: brief/product intake → claim and asset validation → concept/script → storyboard → scene generation/editing → voice/music/captions → aspect-ratio variants → preview and user approval → downloadable exports.
+- [x] Initial campaign brief → storyboard draft → local downloadable JSON project and Markdown production brief.
+- [ ] Full product-ad production pipeline: verified product/asset intake → concept/script → storyboard approval → image/video/audio generation → editing/mixing → format variants → quality review → downloadable rendered media.
 - [ ] Brand workspace with reusable logos, colors, fonts, product facts, approved claims, disclaimers, and campaign templates; support batch creation and controlled creative variations.
 - [ ] Campaign workspace with briefs, target audience, objective, budgets as user-entered planning data, deliverables, asset versions, review comments, and export history.
 - [ ] Cost and render controls: estimate provider credits/storage/render time before jobs, allow resolution/quality tiers, show usage, and require approval before paid generation or cloud upload.
