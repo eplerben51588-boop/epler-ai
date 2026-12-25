@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d1b">
+  <title>App permissions — EPLER AI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d1b;--panel:#121c31;--line:rgba(132,190,255,.2);--text:#edf6ff;--muted:#91a8c5;--cyan:#63e5f4;--danger:#ff8294}
+    *{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:radial-gradient(ellipse at 15% 0%,rgba(45,119,190,.22),transparent 42%),var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+    main{width:min(100%,760px);margin:auto}a{color:var(--cyan);text-decoration:none}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:10px 0 22px}h1{font-size:1.35rem;margin:0}.muted{color:var(--muted);font-size:.85rem;line-height:1.5}
+    section{border:1px solid var(--line);border-radius:18px;background:rgba(18,28,49,.86);padding:17px;margin:14px 0}
+    label{display:block;color:var(--muted);font-size:.82rem;margin:12px 0 6px}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:#0b1425;color:var(--text);padding:11px;font:inherit}
+    .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.checks label{margin:0;padding:9px;border:1px solid var(--line);border-radius:9px;display:flex;gap:8px;align-items:center}.checks input{width:auto}
+    button{border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:#1b3553;color:var(--text);font:inherit;cursor:pointer;margin:8px 6px 0 0}button.primary{background:linear-gradient(135deg,#63e5f4,#8db7ff);color:#06111e;font-weight:700}button.danger{border-color:rgba(255,130,148,.5);color:var(--danger);background:transparent}
+    .notice{border-left:3px solid var(--cyan);padding:10px 12px;background:rgba(99,229,244,.06);font-size:.82rem;line-height:1.5}.status{font-size:.75rem;color:var(--muted)}.item{border-top:1px solid var(--line);padding:13px 0}.item:first-child{border-top:0}.item strong{display:block;margin-bottom:5px}.actions{display:flex;gap:6px;flex-wrap:wrap}
+    @media(max-width:420px){.checks{grid-template-columns:1fr}.top{align-items:flex-start}}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div><h1>App permissions</h1><div class="muted">Review, approve, and revoke access for connected services.</div></div><a href="/">← Chat</a></div>
+  <div class="notice">Requests are read-only and tied to one service, one account, selected data categories, a stated purpose, and a time limit. Reading approval never authorizes sending or publishing. Revoking access blocks future checks; a request already accepted by an external provider cannot be recalled.</div>
+  <section>
+    <h2>Request access</h2>
+    <p class="muted">No account is inspected when you submit a request. The request stays pending until you explicitly approve it.</p>
+    <form id="permission-form">
+      <label for="provider">Service</label><select id="provider" required><option value="gmail">Gmail</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="threads">Threads</option><option value="tiktok">TikTok</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select>
+      <label for="account">Exact account identifier or label</label><input id="account" maxlength="200" required placeholder="Account email, username, or connected account ID">
+      <label>Data categories requested (read only)</label><div class="checks">
+        <label><input type="checkbox" value="profile"> Profile</label><label><input type="checkbox" value="inbox"> Inbox</label>
+        <label><input type="checkbox" value="messages"> Messages</label><label><input type="checkbox" value="media"> Photos / media</label>
+        <label><input type="checkbox" value="analytics"> Analytics</label><label><input type="checkbox" value="contacts"> Contacts</label>
+        <label><input type="checkbox" value="files"> Files</label>
+      </div>
+      <label for="purpose">What should EPLER AI use this access for?</label><textarea id="purpose" rows="3" maxlength="500" required placeholder="Describe the specific task"></textarea>
+      <label for="duration">Access duration</label><select id="duration"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60" selected>1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="10080">7 days</option></select>
+      <button class="primary" type="submit">Create permission request</button>
+    </form>
+    <p id="form-status" class="status" role="status"></p>
+  </section>
+  <section><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Permission history</h2><button id="refresh" type="button">Refresh</button></div><div id="permissions"><p class="muted">Loading permission status…</p></div></section>
+  <p class="muted">Private account access is unavailable until EPLER AI authentication, the permission database, and the service's official integration are configured. If any are missing, access remains denied.</p>
+</main><script src="permissions.js" defer></script></body></html>
