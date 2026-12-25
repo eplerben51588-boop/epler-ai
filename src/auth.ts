@@ -5,6 +5,14 @@ const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const PASSWORD_ITERATIONS = 310_000;
 const MAX_BODY = 4096;
 
+export function isValidOwnerPassword(password: string): boolean {
+  return typeof password === "string" && password.length >= 12 && password.length <= 128;
+}
+export function isSameOriginRequest(request: Request): boolean {
+  const url = new URL(request.url);
+  return url.protocol === "https:" && request.headers.get("origin") === url.origin;
+}
+
 function reply(data: unknown, status = 200, headers: HeadersInit = {}): Response {
   const h = new Headers(headers);
   h.set("content-type", "application/json; charset=utf-8");
@@ -44,10 +52,6 @@ function getCookie(request: Request): string | null {
     if (name === COOKIE) return rest.join("=") || null;
   }
   return null;
-}
-function sameOrigin(request: Request): boolean {
-  const url = new URL(request.url);
-  return url.protocol === "https:" && request.headers.get("origin") === url.origin;
 }
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -92,7 +96,7 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
   }
 
   if (request.method !== "POST") return reply({ error: "Method not allowed." }, 405);
-  if (!sameOrigin(request)) return reply({ error: "A secure same-origin request is required." }, 403);
+  if (!isSameOriginRequest(request)) return reply({ error: "A secure same-origin request is required." }, 403);
 
   if (url.pathname === "/api/auth/logout") {
     const token = getCookie(request);
@@ -110,7 +114,7 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
-        password.length < 12 || password.length > 128) {
+        !isValidOwnerPassword(password)) {
       return reply({ error: "Use a valid email and a password of 12–128 characters." }, 400);
     }
     const userId = crypto.randomUUID(), now = new Date().toISOString();
