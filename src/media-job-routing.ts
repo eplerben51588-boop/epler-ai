@@ -43,3 +43,26 @@ export function routeQueuedCampaignVideoJob(
     reason: route.ok ? "Queued job has an eligible provider recommendation; dispatch remains disabled pending approval and durable consumer checks."
       : route.reason };
 }
+
+import { validateCampaignApproval, type CampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
+
+export async function authorizeQueuedCampaignVideoJob(input: {
+  job: QueuedVideoJob;
+  models: ReviewedVideoModel[];
+  ownerId: string;
+  actorId: string;
+  plan: CampaignApprovalPlan;
+  approval: CampaignApproval;
+  accounts: AuthorizedSocialAccount[];
+  now?: number;
+}): Promise<CampaignVideoRoute & { approvalValid: boolean }> {
+  const approval = await validateCampaignApproval({
+    ownerId: input.ownerId, actorId: input.actorId, plan: input.plan,
+    approval: input.approval, accounts: input.accounts, now: input.now
+  });
+  const route = routeQueuedCampaignVideoJob(input.job, input.models);
+  if (!approval.ok) return { ...route, eligible: false, approvalValid: false, reason: approval.reason };
+  return { ...route, approvalValid: true,
+    eligible: route.eligible,
+    reason: route.reason };
+}
