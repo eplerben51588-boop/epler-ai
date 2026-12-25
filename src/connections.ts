@@ -1,4 +1,4 @@
-import { verifyAccessIdentity } from "./access";
+import { requireSessionOwner } from "./auth";
 import type { Env } from "./types";
 import { isConnectedProvider } from "./connected-providers";
 
@@ -75,16 +75,7 @@ export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
     return c.scopes.every(s => typeof s === "string" && s.trim().length > 0 && s.length <= 150);
   } catch { return false; }
 }
-async function requireOwner(request: Request, env: Env): Promise<string | Response> {
-  const url = new URL(request.url), origin = request.headers.get("origin");
-  // Access uses an ambient session cookie, so every state-changing browser request
-  // must carry the exact same-origin header; missing Origin is not accepted.
-  if (request.method !== "GET" && origin !== url.origin) return reply({ error: "A same-origin request is required." }, 403);
-  if (origin && origin !== url.origin) return reply({ error: "Cross-origin request denied." }, 403);
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return reply({ error: "Cloudflare Access is not configured." }, 503);
-  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
-  return identity?.sub || reply({ error: "Sign in through EPLER AI Access first." }, 401);
-}
+async function requireOwner(request: Request, env: Env): Promise<string | Response> {\n  const owner = await requireSessionOwner(request, env);\n  return owner instanceof Response ? reply({ error: "Sign in to EPLER AI first." }, owner.status) : owner.ownerId;\n}
 
 export async function handleConnectionRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (!url.pathname.startsWith("/api/connections")) return reply({ error: "Not found." }, 404);
