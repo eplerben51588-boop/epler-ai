@@ -1,13 +1,14 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
 val fcmProjectId = providers.gradleProperty("FCM_PROJECT_ID").orElse(providers.environmentVariable("FCM_PROJECT_ID")).getOrElse("")
 val fcmAppId = providers.gradleProperty("FCM_APP_ID").orElse(providers.environmentVariable("FCM_APP_ID")).getOrElse("")
 val fcmApiKey = providers.gradleProperty("FCM_API_KEY").orElse(providers.environmentVariable("FCM_API_KEY")).getOrElse("")
 val fcmSenderId = providers.gradleProperty("FCM_SENDER_ID").orElse(providers.environmentVariable("FCM_SENDER_ID")).getOrElse("")
 fun buildConfigString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
 
 android {
     namespace = "ai.epler.mobile"
