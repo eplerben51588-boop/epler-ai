@@ -25,6 +25,7 @@ const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
 let connectedAccounts=[];
 let configuredProviders=[];
 let providerAccountLimits={};
+let savedProfiles=[];
 // Provider-specific limits will be supplied by verified integration metadata.
 const accountLimit=service=>service.maxAccounts||providerAccountLimits[service.id]||DEFAULT_ACCOUNT_LIMIT;
 const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
@@ -64,6 +65,28 @@ function render(){
    });
    const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
    foot.append(state,connect);card.append(head,desc,accountHint,foot);
+   const canSaveProfile=["facebook","youtube","instagram","threads","tiktok","gmail","outlook"].includes(service.id);
+   if(canSaveProfile){
+    const addProfile=document.createElement("button");addProfile.type="button";addProfile.className="btn";addProfile.textContent="Save profile / email";
+    addProfile.addEventListener("click",async()=>{
+     const isEmail=["gmail","outlook"].includes(service.id);
+     const value=prompt(isEmail?"Email address:":"Official profile URL:");
+     if(value===null||!value.trim())return;
+     const label=prompt("Account label:",service.name+" account");
+     if(label===null||!label.trim())return;
+     addProfile.disabled=true;
+     try{const res=await fetch("/api/account-profiles",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({provider:service.id,label:label.trim(),...(isEmail?{email:value.trim()}:{profileUrl:value.trim()})})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not save profile.");await loadAccounts()}
+     catch(error){alert(error.message||"Could not save profile.");addProfile.disabled=false}
+    });
+    const profileHead=document.createElement("div");profileHead.className="foot";profileHead.style.marginTop="8px";profileHead.append(addProfile);card.append(profileHead);
+   }
+   for(const profile of savedProfiles.filter(p=>p.provider===service.id)){
+    const line=document.createElement("div");line.className="foot";line.style.marginTop="8px";
+    const detail=document.createElement("span");detail.className="kind";detail.textContent=profile.account_label+" · "+(profile.email_address||profile.profile_url)+" · saved, not connected";
+    const removeProfile=document.createElement("button");removeProfile.type="button";removeProfile.className="btn";removeProfile.textContent="Remove";
+    removeProfile.addEventListener("click",async()=>{if(!confirm("Remove this saved profile reference?"))return;removeProfile.disabled=true;try{const res=await fetch("/api/account-profiles?id="+encodeURIComponent(profile.profile_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Remove failed.");await loadAccounts()}catch(error){alert(error.message||"Remove failed.");removeProfile.disabled=false}});
+    line.append(detail,removeProfile);card.append(line);
+   }
    const accounts=connectedAccounts.filter(a=>a.provider===service.id);
    for(const account of accounts){
     const line=document.createElement("div");line.className="foot";line.style.marginTop="9px";
@@ -94,8 +117,9 @@ function render(){
 }
 async function loadAccounts(){
  try{
-  const res=await fetch("/api/connections",{credentials:"same-origin"});
-  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{};}
+  const [res,profilesRes]=await Promise.all([fetch("/api/connections",{credentials:"same-origin"}),fetch("/api/account-profiles",{credentials:"same-origin"})]);
+  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{ };}
+  if(profilesRes.ok){const data=await profilesRes.json();savedProfiles=Array.isArray(data.profiles)?data.profiles:[];}
  }catch{}
  for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&(a.status==="connected"||a.status==="needs_reauthorization")).length;
  render();
