@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d1b"><title>Sign in · EPLER AI</title>
+<style>
+:root{color-scheme:dark;--bg:#080d1b;--panel:#121c31;--line:rgba(132,190,255,.2);--text:#edf6ff;--muted:#91a8c5;--cyan:#63e5f4;--danger:#ff8294}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 15% 0%,rgba(45,119,190,.25),transparent 42%),var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+main{width:min(100%,440px);border:1px solid var(--line);border-radius:22px;background:rgba(18,28,49,.92);padding:24px;box-shadow:0 24px 70px #0006}
+h1{margin:0;font-size:1.35rem;letter-spacing:.12em}.muted{color:var(--muted);font-size:.84rem;line-height:1.55}
+label{display:block;font-size:.8rem;margin:15px 0 6px}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:#0b1426;color:var(--text);font:inherit}
+button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--cyan),#8db7ff);color:#06111e;font-weight:750;font:inherit}
+button.secondary{background:transparent;border:1px solid var(--line);color:var(--muted)}button:disabled{opacity:.55}
+[hidden]{display:none!important}#message{margin-top:14px;font-size:.83rem;line-height:1.5;color:var(--danger)}a{color:var(--cyan);font-size:.8rem;text-decoration:none}
+.note{padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:15px}
+</style></head><body><main>
+<h1>EPLER AI</h1><p class="muted">Private owner sign-in. Your password is verified by EPLER AI and is never sent to a third-party identity provider.</p>
+<section id="login-panel"><h2>Sign in</h2><form id="login-form">
+<label for="login-email">Email</label><input id="login-email" type="email" autocomplete="username" required maxlength="254">
+<label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required maxlength="128">
+<button id="login-button" type="submit">Sign in</button></form>
+<button class="secondary" id="show-setup" type="button">First-time owner setup</button></section>
+<section id="setup-panel" hidden><h2>Register the owner</h2><p class="muted">This is a one-time setup. It works only while the server's first-owner setup secret is configured and no owner exists.</p>
+<form id="setup-form">
+<label for="setup-key">One-time setup key</label><input id="setup-key" type="password" autocomplete="off" required maxlength="256">
+<label for="setup-email">Owner email</label><input id="setup-email" type="email" autocomplete="username" required maxlength="254">
+<label for="setup-password">Create password (12–128 characters)</label><input id="setup-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<button id="setup-button" type="submit">Create owner account</button></form>
+<button class="secondary" id="show-login" type="button">Back to sign in</button></section>
+<div class="note muted">Sessions are stored server-side and use secure, HttpOnly cookies. Password recovery is not configured yet; keep your password safe. <a href="/">Return to chat</a></div>
+<div id="message" role="status" aria-live="polite"></div>
+</main><script src="auth.js" defer></script></body></html>
