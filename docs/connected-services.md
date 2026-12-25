@@ -76,3 +76,10 @@ The Connect Accounts screen includes a dedicated **Financial & trading apps** ca
 - Wallet transfers, bill payments, cash-outs, deposits, and withdrawals are separate high-impact workflows and are not authorized by connecting an account or approving trading.
 - If a provider has no official API/partner route for a consumer account, show it as not available yet and offer no password-based workaround.
 - Do not store financial credentials or API secrets in browser storage, chat history, source control, or logs. Use encrypted server-side secret storage and rotate/revoke credentials on disconnect.
+
+
+## Financial read-only permission scopes
+
+The permission ledger accepts these additional read-only categories for eligible financial providers: `balances`, `transactions`, `positions`, `order_history`, and `market_data`. These scopes only describe information that a provider may expose. They do not create a connection, prove provider access, or enable an API call. A separate provider integration must enforce the requested scope and re-check the grant before every read.
+
+Trading/order submission, deposits, withdrawals, transfers, cash-outs, and bill payments are intentionally excluded from this read-only permission category set. Those require separate purpose-built workflows and exact-action confirmation; a read grant must never be interpreted as trading authorization.
