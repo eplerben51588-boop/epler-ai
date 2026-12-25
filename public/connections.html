@@ -11,14 +11,35 @@ main{max-width:850px;margin:auto}.top{display:flex;justify-content:space-between
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tools input,.tools select{background:#101a2e;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit}.tools input{flex:1;min-width:170px}
 .group{margin:22px 0}.group h2{font-size:1rem;margin:0 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .card{border:1px solid var(--line);background:rgba(18,28,49,.85);border-radius:16px;padding:14px;min-width:0}.head{display:flex;align-items:center;gap:10px}.logo{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(141,183,255,.12);font-weight:750;color:var(--cyan);font-size:.82rem}.name{font-weight:700}.kind{color:var(--muted);font-size:.72rem;margin-top:2px}.desc{color:var(--muted);font-size:.78rem;line-height:1.45;margin:10px 0}.foot{display:flex;justify-content:space-between;align-items:center;gap:8px}.state{font-size:.7rem;color:#e8c58a}.btn{border:1px solid rgba(99,229,244,.25);background:rgba(99,229,244,.08);color:var(--cyan);border-radius:9px;padding:8px 11px;font:inherit;font-size:.75rem}.btn:disabled{opacity:.62;cursor:not-allowed}.tiny{font-size:.72rem;color:var(--muted);line-height:1.5;margin-top:18px}
+dialog{width:min(92vw,480px);border:1px solid var(--line);border-radius:16px;background:#121c31;color:var(--text);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.72)}dialog h2{font-size:1.1rem;margin:0 0 8px}
+dialog label{display:block;color:var(--muted);font-size:.8rem;margin:12px 0 5px}
+dialog input{width:100%;background:#081225;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:11px;font:inherit}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.balance-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;background:#081225;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.72rem;color:#c4e4ff}
 @media(max-width:430px){.top{align-items:flex-start}.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body><main>
 <div class="top"><div><h1>Connect accounts</h1><div class="sub">Connect social, messaging, email, shopping, wallet, and trading services in one secure hub.</div></div><a class="back" href="/">← Back to chat</a></div>
 <div class="notice"><strong>Secure account connection</strong><br>When a connector is ready, tap Connect and sign in on the service’s official authorization page. EPLER AI will not ask for your password in chat. You can disconnect services and revoke access later. Account connection alone does not authorize private-data reading, sending, purchases, or publishing.</div>
-<div class="notice"><strong>Financial account safety</strong><br>Coins.ph, Maya, GCash, and other exchanges are listed for future in-app linking. A Connect button becomes available only after an official provider integration is configured and verified. Never enter your wallet password, OTP, recovery phrase, or API secret into EPLER AI chat. Account linking does not authorize trades, transfers, withdrawals, or payments. Withdrawals will not be enabled through trading integrations.</div>
+<div class="notice"><strong>Financial account safety</strong><br>Binance and Bybit can be connected with dedicated read-only API keys when secure storage is configured. Coins.ph, Maya, GCash, and other services remain unavailable until their specific supported integrations are verified. Never enter your wallet password, OTP, recovery phrase, or API secret into EPLER AI chat. Account linking does not authorize trades, transfers, withdrawals, or payments. Withdrawals will not be enabled through trading integrations.</div>
 <div class="tools"><input id="search" type="search" placeholder="Find a service…" aria-label="Find a service"><select id="filter" aria-label="Filter services"><option value="all">All services</option><option value="social">Social media</option><option value="messaging">Messaging</option><option value="email">Email</option><option value="shopping">Shopping & seller tools</option><option value="finance">Financial & trading apps</option><option value="other">Other platforms</option></select></div>
 <div id="catalog"></div>
+<dialog id="financial-connect-dialog">
+ <h2 id="financial-connect-title">Connect financial account</h2>
+ <p class="sub">Use a dedicated API key with read-only permissions. Never enable trading, transfers, or withdrawals. Your key and secret are sent directly to EPLER AI over HTTPS, encrypted on the server, and never saved in this browser.</p>
+ <form id="financial-connect-form">
+  <input id="financial-provider" type="hidden">
+  <label for="financial-account-label">Account label (optional)</label>
+  <input id="financial-account-label" maxlength="80" autocomplete="off" placeholder="e.g. Main spot account">
+  <label for="financial-api-key">API key</label>
+  <input id="financial-api-key" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="financial-api-secret">API secret</label>
+  <input id="financial-api-secret" type="password" required maxlength="512" autocomplete="new-password">
+  <p class="tiny">Create a separate read-only key on the exchange. Do not paste your exchange password, OTP, seed phrase, or withdrawal-enabled key. EPLER verifies that the key has no trading or withdrawal permissions before storing it.</p>
+  <div class="dialog-actions"><button class="btn" id="financial-connect-cancel" type="button">Cancel</button><button class="btn" type="submit">Verify and connect</button></div>
+ </form>
+</dialog>
 <p class="tiny">Connection availability depends on each provider’s official API, developer approval, region, and account type. Some services expose business/page messaging but do not permit access to personal inboxes. A connector will be marked connected only after the provider confirms authorization.</p>
 </main><script src="connections.js" defer></script></body></html>
