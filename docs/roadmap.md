@@ -449,3 +449,17 @@ These additions do not authorize automatic trading. The system remains analysis-
 
 - [x] Add Coins.ph HMAC-SHA256 read-only key verification using the official API key information endpoint; require exactly the enabled `Read only` API type.
 - [x] Add Coins.ph account identity verification and read-only crypto balance retrieval.
+
+## Portfolio-aware crypto trading (development foundation)
+
+- [x] Add owner-scoped schema for scheduled portfolio monitoring, exact-order proposals, and an audit trail (migration 0015).
+- [x] Add strict schedule validation with bounded intervals (5 minutes to 24 hours), symbol allowlists, per-order value caps, daily loss caps, and maximum exposure.
+- [x] Add fail-closed proposal construction that requires a verified connected account balance, fresh market data, and passing risk checks.
+- [x] Proposals expire after five minutes and explicitly require confirmation of the exact order; the proposal engine cannot execute orders.
+- [ ] Add scheduled Worker consumer and owner dashboard for portfolio snapshots, valuations, P/L, allocations, and alert history.
+- [ ] Add provider-specific read-only portfolio normalization and pricing/valuation with freshness and unsupported-asset labels.
+- [ ] Add separate trade-enabled provider adapters only after provider-specific permission review, granular account scopes, security tests, and explicit owner opt-in. Read-only API keys cannot place orders.
+- [ ] Add exact-order confirmation endpoint, idempotency, exchange order-status reconciliation, cancellation, emergency pause/revoke, daily-loss lockout, and immutable audit records before any real execution.
+- [ ] Add backtesting/walk-forward validation and calibrated forecast evaluation before a strategy can be considered eligible for real-money proposals.
+
+**Safety boundary:** Scheduled jobs may monitor and prepare proposals only. No background job may submit a real buy or sell order. A proposal is not an order authorization; each real order requires a fresh explicit confirmation. Withdrawals, transfers, and payments remain disabled. Profit is not guaranteed.
