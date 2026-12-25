@@ -39,7 +39,7 @@ dialog input{width:100%;background:#081225;border:1px solid var(--line);color:va
   <input id="financial-api-key" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="financial-api-secret">API secret</label>
   <input id="financial-api-secret" type="password" required maxlength="512" autocomplete="new-password">
-  <p class="tiny">For Coins.ph Spot mode, use an enabled API key with Spot permission only (optional Account permission). Coins.ph requires API key IP whitelisting. Never paste passwords, OTPs, seed phrases, or withdrawal-enabled keys. Live order submission is currently disabled; each order requires its own confirmation.</p>
+  <p class="tiny">For Coins.ph Spot mode, use an enabled API key with exactly Spot and Account permissions. Coins.ph requires API key IP whitelisting. Never paste passwords, OTPs, seed phrases, or withdrawal-enabled keys. Live order submission is currently disabled; each order requires its own confirmation.</p>
   <div class="dialog-actions"><button class="btn" id="financial-connect-cancel" type="button">Cancel</button><button class="btn" type="submit">Verify and connect</button></div>
  </form>
 </dialog>
