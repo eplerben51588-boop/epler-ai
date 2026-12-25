@@ -33,7 +33,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 
 ## Phase 3 — Memory and knowledge
 
-- [ ] Opt-in profile and project memory.
+- [x] Opt-in owner-scoped profile, preference, project, and note memory API with explicit save/list/delete and JSON export (requires D1 + Access configuration).
 - [ ] Memory inspection, correction, export, and deletion.
 - [ ] Source-linked knowledge retrieval.
 - [ ] Context compression and conflict handling.
