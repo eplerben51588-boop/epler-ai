@@ -115,7 +115,7 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({label:next})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Rename failed.");await loadAccounts()}
      catch(error){alert(error.message||"Rename failed.");rename.disabled=false}
     });
-    if(["binance","bybit"].includes(account.provider)&&account.status==="connected"){
+    if(["binance","bybit","coinsph"].includes(account.provider)&&account.status==="connected"){
      const readBalance=document.createElement("button");readBalance.type="button";readBalance.className="btn";readBalance.textContent="Read balances once";
      readBalance.addEventListener("click",async()=>{
       readBalance.disabled=true;readBalance.textContent="Reading…";
