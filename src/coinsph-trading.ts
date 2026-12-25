@@ -120,6 +120,7 @@ export async function handleCoinsphTradingRoutes(request: Request, env: Env, url
   const ownerId = await owner(request, env); if (ownerId instanceof Response) return ownerId;
 
   if (url.pathname === "/api/coinsph/trading/connect" && request.method === "POST") {
+    if (env.COINSPH_EGRESS_IP_VERIFIED !== "true") return json({ error: "Coins.ph requires an IP-whitelisted API key. EPLER AI does not yet have a verified stable outbound IP, so do not submit your API key yet." }, 503);
     const body = await readBody(request); if (body instanceof Response) return body;
     const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
     const apiSecret = typeof body.apiSecret === "string" ? body.apiSecret.trim() : "";
@@ -138,6 +139,7 @@ export async function handleCoinsphTradingRoutes(request: Request, env: Env, url
   }
 
   if (url.pathname === "/api/coinsph/orders/prepare" && request.method === "POST") {
+    if (env.COINSPH_EGRESS_IP_VERIFIED !== "true") return json({ error: "Coins.ph order access is blocked until a stable outbound IP is verified and whitelisted." }, 503);
     const body = await readBody(request); if (body instanceof Response) return body;
     const connectionId = typeof body.connectionId === "string" ? body.connectionId : "";
     const validated = validateCoinsphLimitOrder(body);
@@ -166,7 +168,7 @@ export async function handleCoinsphTradingRoutes(request: Request, env: Env, url
   if (confirm && request.method === "POST") {
     const body = await readBody(request); if (body instanceof Response) return body;
     if (body.confirm !== CONFIRM_TEXT) return json({ error: "Exact order confirmation phrase is required." }, 400);
-    if (env.COINSPH_LIVE_TRADING_ENABLED !== "true") return json({ error: "Live Coins.ph order submission is deliberately disabled. Development adapter and preflight are available; production execution requires a separate security review and explicit enablement." }, 503);
+    if (env.COINSPH_EGRESS_IP_VERIFIED !== "true" || env.COINSPH_LIVE_TRADING_ENABLED !== "true") return json({ error: "Live Coins.ph order submission is deliberately disabled until stable egress, security review, risk/balance checks, and explicit enablement are complete." }, 503);
     const id = confirm[1], now = new Date().toISOString();
     const intent = await env.MEDIA_DB.prepare("SELECT connection_id,account_id,symbol,side,quantity,price,client_order_id,status,expires_at FROM coinsph_order_intents WHERE intent_id=? AND owner_id=? LIMIT 1").bind(id, ownerId).first<{connection_id:string;account_id:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;client_order_id:string;status:string;expires_at:string}>();
     if (!intent || intent.status !== "pending_approval") return json({ error: "Order intent is missing, expired, or already handled. Never retry an uncertain order automatically." }, 409);
