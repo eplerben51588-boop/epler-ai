@@ -59,6 +59,15 @@ function render(){
    const nameWrap=document.createElement("div");const name=document.createElement("div");name.className="name";name.textContent=service.name;
    const kind=document.createElement("div");kind.className="kind";kind.textContent=labels[group];nameWrap.append(name,kind);head.append(logo,nameWrap);
    const desc=document.createElement("p");desc.className="desc";desc.textContent=service.desc;
+   const readiness=financialProviderStatus.find(item=>item&&item.provider===service.id);
+   if(readiness){
+    const capability=document.createElement("p");capability.className="kind";
+    capability.textContent=typeof readiness.explanation==="string"?readiness.explanation:
+     readiness.status==="read_only_api_available"?"Read-only balance access available.":
+     readiness.status==="official_partner_integration_required"?"Official partner integration required; connection disabled.":
+     "Dedicated provider adapter not available.";
+    card.append(head,desc,capability);
+   }else card.append(head,desc);
    const foot=document.createElement("div");foot.className="foot";
    const count=accountCounts[service.id]||0,limit=accountLimit(service);
    const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
