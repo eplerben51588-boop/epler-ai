@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidOAuthProviderConfig } from "./connections";
+import { getOAuthTokenExpiry, isValidOAuthProviderConfig } from "./connections";
 
 const valid = {
   clientId: "test-client",
@@ -42,5 +42,21 @@ describe("OAuth provider configuration validation", () => {
     expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 0 })).toBe(false);
     expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 101 })).toBe(false);
     expect(isValidOAuthProviderConfig({ ...valid, maxAccounts: 2.5 })).toBe(false);
+  });
+});
+
+describe("OAuth token expiry validation", () => {
+  it("converts a valid lifetime to an ISO timestamp", () => {
+    expect(getOAuthTokenExpiry(3600, 0)).toBe("1970-01-01T01:00:00.000Z");
+  });
+
+  it("preserves providers that omit expiry", () => {
+    expect(getOAuthTokenExpiry(undefined, 0)).toBeNull();
+  });
+
+  it("rejects invalid, non-finite, negative, and excessive lifetimes", () => {
+    for (const value of [0, -1, NaN, Infinity, "3600", 315360001]) {
+      expect(() => getOAuthTokenExpiry(value, 0)).toThrow("Invalid token expiry");
+    }
   });
 });
