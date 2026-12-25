@@ -70,6 +70,8 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Android CI is configured to build and upload a debug APK. The source fix for the Firebase Messaging default-instance accessor was verified by GitHub Actions run #595: both `android-debug-apk` (including APK upload) and `verify` completed successfully on 2026-12-26. Physical-device installation, notification permission behavior, token registration, and end-to-end push delivery remain unverified.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
+- [x] Add an animated male-presenting CSS 3D-style companion portrait in the chat UI, with idle motion, listening/thinking/speaking poses, mouth movement, and shoulder gestures synchronized to browser and native TTS state (visual prototype; not a rigged 3D mesh or full-body avatar).
+- [ ] Replace the CSS portrait with an original rigged 3D male character, expressive face/eyes, real visemes driven by speech timing, full-body gestures, and configurable appearance; benchmark rendering and battery use on the target TECNO device.
 - [ ] Explicitly permissioned accessibility workflows.
 - [ ] Local settings, notifications, and file sharing.
 - [ ] Offline capability discovery and model/resource limits.
