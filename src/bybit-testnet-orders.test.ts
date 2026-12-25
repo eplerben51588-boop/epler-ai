@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { submitBybitTestnetLimitOrder, validateBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder, getBybitTestnetInstrument } from "./bybit-testnet-orders";
+import { submitBybitTestnetLimitOrder, validateBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder, getBybitTestnetInstrument, getBybitTestnetBalances, getBybitTestnetOrderStatus, cancelBybitTestnetOrder } from "./bybit-testnet-orders";
 
 const credentials = { apiKey: "testnet-api-key-123", apiSecret: "testnet-secret-value-123456" };
 const order = { symbol: "BTCUSDT", side: "Buy" as const, quantity: "0.001", limitPrice: "50000", orderLinkId: "epler-test-000001" };
@@ -73,4 +73,37 @@ describe("Bybit testnet exchange rule checks", () => {
     expect(result.qtyStep).toBe("0.001");
     expect(request).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("Bybit testnet account and order lifecycle readers",()=>{
+ it("reads Unified wallet balances only from the fixed testnet API",async()=>{
+  const request=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   expect(String(url)).toMatch(/^https:\/\/api-testnet\.bybit\.com\/v5\/account\/wallet-balance\?accountType=UNIFIED$/);
+   expect(new Headers(init?.headers).get("X-BAPI-API-KEY")).toBe(credentials.apiKey);
+   expect(init?.redirect).toBe("error");
+   return Response.json({retCode:0,result:{list:[{coin:[{coin:"USDT",walletBalance:"120.00",locked:"20.00",availableToWithdraw:"100.00"}]}]}});
+  });
+  const result=await getBybitTestnetBalances(credentials,request);
+  expect(result).toEqual([{coin:"USDT",walletBalance:"120.00",locked:"20.00",availableToWithdraw:"100.00"}]);
+ });
+ it("requests cancellation only on the fixed testnet endpoint and verifies identity",async()=>{
+  const request=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   expect(String(url)).toBe("https://api-testnet.bybit.com/v5/order/cancel");
+   expect(init?.method).toBe("POST");expect(init?.redirect).toBe("error");
+   expect(JSON.parse(String(init?.body))).toEqual({category:"spot",symbol:"BTCUSDT",orderLinkId:order.orderLinkId});
+   return Response.json({retCode:0,result:{orderId:"test-order-id",orderLinkId:order.orderLinkId}});
+  });
+  await expect(cancelBybitTestnetOrder(credentials,order.symbol,order.orderLinkId,request)).resolves.toEqual({orderId:"test-order-id",orderLinkId:order.orderLinkId,status:"cancel_requested"});
+ });
+ it("rejects cancellation when Bybit does not confirm the same order identity",async()=>{
+  await expect(cancelBybitTestnetOrder(credentials,order.symbol,order.orderLinkId,async()=>Response.json({retCode:0,result:{orderId:"different",orderLinkId:"other-link"}}))).rejects.toThrow(/did not confirm/i);
+ });
+ it("checks open orders then historical orders using the same order link ID",async()=>{
+  const request=vi.fn()
+   .mockResolvedValueOnce(Response.json({retCode:0,result:{list:[]}}))
+   .mockResolvedValueOnce(Response.json({retCode:0,result:{list:[{orderId:"test-order-id",orderLinkId:order.orderLinkId,orderStatus:"Filled",cumExecQty:"0.001",avgPrice:"50000"}]}}));
+  const state=await getBybitTestnetOrderStatus(credentials,order.orderLinkId,request);
+  expect(state.orderStatus).toBe("Filled");expect(request).toHaveBeenCalledTimes(2);
+  expect(String(request.mock.calls[1][0])).toContain("/v5/order/history?");
+ });
 });
