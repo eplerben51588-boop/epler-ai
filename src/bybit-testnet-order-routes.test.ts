@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { requireSessionOwner } from "./auth";
 import { decryptBybitTestnetCredentials } from "./bybit-testnet-vault";
-import { getBybitTestnetBalances, getBybitTestnetInstrument, submitBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder } from "./bybit-testnet-orders";
+import { getBybitTestnetBalances, getBybitTestnetInstrument, submitBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder, getBybitTestnetOrderStatus, cancelBybitTestnetOrder } from "./bybit-testnet-orders";
 
 vi.mock("./auth",()=>({requireSessionOwner:vi.fn(async()=>({ownerId:"owner-1"}))}));
 vi.mock("./bybit-testnet-vault",()=>({decryptBybitTestnetCredentials:vi.fn(async()=>({apiKey:"testnet-key-123",apiSecret:"testnet-secret-123456789"}))}));
@@ -12,7 +12,7 @@ vi.mock("./bybit-testnet-orders",()=>({
  validateBybitTestnetInstrumentOrder:vi.fn(),
  submitBybitTestnetLimitOrder:vi.fn(async(_credentials:unknown,order:{orderLinkId:string})=>({orderId:"provider-order-1",orderLinkId:order.orderLinkId,status:"accepted",testnet:true})),
  getBybitTestnetOrderStatus:vi.fn(),
- cancelBybitTestnetOrder:vi.fn()
+ cancelBybitTestnetOrder:vi.fn(async(_credentials:unknown,_symbol:string,link:string)=>({orderId:"provider-order-1",orderLinkId:link,status:"cancel_requested" as const}))
 }));
 
 const intentId="11111111-1111-4111-8111-111111111111";
@@ -21,7 +21,7 @@ const orderLinkId="epler-test-link-123456";
 const intentRow={
  intent_id:intentId,owner_id:"owner-1",credential_id:credentialId,symbol:"BTCUSDT",side:"Buy",
  quantity:"0.001",limit_price:"50000",quote_value:50,order_link_id:orderLinkId,
- status:"pending_confirmation",created_at:new Date().toISOString(),encrypted_credentials:"ciphertext",credential_status:"confirmed"
+ status:"accepted",provider_order_id:"provider-order-1",created_at:new Date().toISOString(),encrypted_credentials:"ciphertext",credential_status:"confirmed"
 };
 function env(balance="1000"){
  const db={prepare:(sql:string)=>({bind:(..._args:unknown[])=>({
@@ -60,5 +60,23 @@ describe("Bybit testnet order routes integration",()=>{
   const response=await handleBybitTestnetOrderRoutes(request(url.pathname,"POST",{}),env("10"),url);
   expect(response.status).toBe(422);await expect(response.json()).resolves.toMatchObject({submitted:false,status:"rejected"});
   expect(submitBybitTestnetLimitOrder).not.toHaveBeenCalled();
+ });
+});
+
+describe("Bybit testnet cancellation route",()=>{
+ it("requires explicit confirmation and requests cancellation for an open testnet order",async()=>{
+  const url=new URL("https://epler.test/api/bybit-testnet/orders/"+intentId+"/cancel-exchange");
+  const response=await handleBybitTestnetOrderRoutes(request(url.pathname,"POST",{confirm:"CANCEL_TESTNET_ORDER"}),env(),url);
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toMatchObject({environment:"Bybit TESTNET",status:"cancel_requested"});
+  expect(getBybitTestnetOrderStatus).toHaveBeenCalled();
+  expect(cancelBybitTestnetOrder).toHaveBeenCalledTimes(1);
+ });
+ it("does not request cancellation for an already-filled order",async()=>{
+  vi.mocked(getBybitTestnetOrderStatus).mockResolvedValueOnce({orderId:"provider-order-1",orderLinkId,cumExecQty:"0.001",avgPrice:"50000",orderStatus:"Filled"});
+  const url=new URL("https://epler.test/api/bybit-testnet/orders/"+intentId+"/cancel-exchange");
+  const response=await handleBybitTestnetOrderRoutes(request(url.pathname,"POST",{confirm:"CANCEL_TESTNET_ORDER"}),env(),url);
+  expect(response.status).toBe(409);
+  expect(cancelBybitTestnetOrder).not.toHaveBeenCalled();
  });
 });
