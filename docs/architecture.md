@@ -190,3 +190,32 @@ The media studio should support a complete product-ad workflow, not only a one-c
 - Estimate provider cost, expected render duration, file size, and upload requirements before a cloud job. Require opt-in for paid provider use and explicit consent before uploading private assets.
 - Support low-bandwidth/mobile workflows, resumable uploads, draft previews, resolution tiers, storage quotas, and deletion/export of source and derived assets.
 - Select generation providers through capability adapters; report when a requested style, language, duration, or output format is unavailable rather than silently substituting a lower-quality result.
+
+
+## Global billboard and spectacular advertising studio (planned)
+
+### Creative styles and placement concepts
+- Include Japan-inspired urban digital billboard concepts, such as dense city-screen compositions, high-energy motion typography, playful character/product reveals, polished minimal product films, and anamorphic-style forced-perspective illusions.
+- Include Dubai/UAE-inspired premium landmark-scale campaigns: luxury product films, architectural-scale LED screen concepts, refined metallic/glass lighting, dramatic night-city visuals, premium mall and airport screen creative, and high-impact launch reveals.
+- Offer additional global OOH formats: roadside digital billboards, transit and station panels, shopping-center screens, storefront displays, building wraps, event/stadium screens, elevator/lobby displays, and airport media.
+- Treat Japan and Dubai as selectable creative directions, not rigid cultural templates. Let the user choose mood, audience, language, placement, and local references; avoid stereotypes and culturally insensitive imagery.
+
+### Billboard-first composition and motion
+- Generate wide-format and ultra-wide layouts from the display owner's exact pixel dimensions and aspect ratio; do not assume all billboards share one standard size.
+- Use short, high-impact copy, strong product silhouette, clear logo hierarchy, high contrast, large typography, and readable calls to action appropriate to viewing distance and dwell time.
+- Create loopable motion sequences with clear opening, product reveal, one or two verified benefits, brand close, and optional QR/URL where the placement allows scanning safely.
+- Provide static fallback frames and silent-first versions because many outdoor displays do not carry audio.
+- Preview the creative inside a simulated display mockup with adjustable screen geometry, perspective, viewing distance, and ambient-light conditions.
+
+### 3D anamorphic and spectacular effects
+- Offer forced-perspective scene planning, virtual camera position, screen-boundary masking, depth layers, shadows, lighting, and motion paths for anamorphic-style content.
+- Clearly label these as perspective-dependent illusions. A standard flat screen does not become physically 3D; the effect depends on the actual screen geometry and a suitable viewer position.
+- Provide a preview from the intended viewing point and a separate flat master export for the display operator.
+
+### Localization and technical delivery
+- Store placement specifications per screen: pixel resolution, aspect ratio, codec/container, frame rate, duration/loop rules, audio policy, maximum file size, color-space requirements, brightness limits, and delivery deadline.
+- Validate each export against the media owner's supplied technical specification; never assume a platform or city has one universal billboard format.
+- Support language and typography checks for Japanese, Arabic, English, Filipino, and other selected locales, including right-to-left layout where required.
+- Validate local claims, prices, currency, dates, disclaimers, permissions, and QR destination before final approval.
+- Generate a coordinated campaign family: landmark billboard master, alternate billboard cuts, mall/airport screens, retail displays, social cutdowns, and mobile vertical versions.
+- Require user approval of the creative and display-owner approval of technical specs. Creating a mockup does not mean the media placement is booked or the advertisement is published.
