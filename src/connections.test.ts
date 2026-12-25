@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson, revokeOAuthTokens } from "./connections";
+import { getOAuthTokenExpiry, isValidOAuthProviderConfig, readBoundedOAuthJson, revokeOAuthTokens, supportsGenericOAuthFlow } from "./connections";
 
 const valid = {
   clientId: "test-client",
@@ -128,5 +128,21 @@ describe("bounded OAuth response parsing", () => {
   it("rejects an oversized declared content length before reading", async () => {
     const response = new Response("{}", { headers: { "content-length": "9999" } });
     await expect(readBoundedOAuthJson(response, 100)).rejects.toThrow("too large");
+  });
+});
+
+
+describe("financial provider authorization isolation", () => {
+  it("keeps financial providers out of the generic OAuth adapter", () => {
+    for (const provider of ["coinsph", "maya", "gcash", "binance", "bybit", "okx", "kraken", "coinbase", "interactive-brokers", "etoro"]) {
+      expect(supportsGenericOAuthFlow(provider)).toBe(false);
+    }
+  });
+  it("continues to allow the generic OAuth adapter for catalog providers", () => {
+    expect(supportsGenericOAuthFlow("gmail")).toBe(true);
+    expect(supportsGenericOAuthFlow("instagram")).toBe(true);
+  });
+  it("rejects unknown provider identifiers", () => {
+    expect(supportsGenericOAuthFlow("unknown-service")).toBe(false);
   });
 });
