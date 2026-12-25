@@ -16,6 +16,8 @@ import { handleConnectionRoutes } from "./connections";
 import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
 import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
+import { runBacktest, validateBacktestInput } from "./trading-lab";
+import { fetchPublicMarketCandles } from "./market-data";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -459,6 +461,36 @@ export default {
     }
 
 
+
+
+    if (url.pathname === "/api/market/live-candles") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const market = url.searchParams.get("market") || "crypto";
+      const symbol = (url.searchParams.get("symbol") || "").toUpperCase();
+      const timeframe = url.searchParams.get("timeframe") || "1h";
+      const limit = Number(url.searchParams.get("limit") || "100");
+      if (!["crypto","stock","memecoin","forex","commodity"].includes(market)) return json({ error: "Unsupported market category." }, 400);
+      try {
+        const feed = await fetchPublicMarketCandles(market as "crypto" | "stock" | "memecoin" | "forex" | "commodity", symbol, timeframe, limit);
+        return json({ feed, accountDataAccessed: false, ordersPlaced: false, limitations: ["Binance public spot candles are available for crypto symbols only.", "This feed does not include order-book depth, fees, funding, derivatives, or social/news signals.", "Do not use this endpoint alone to make a real-money decision."] });
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : "Market feed unavailable." }, 422);
+      }
+    }
+
+    if (url.pathname === "/api/trading/backtest") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const input = await readJsonBody(request, 1024 * 1024);
+      if (input instanceof Response) return input;
+      const validated = validateBacktestInput(input);
+      if (!validated.ok) return json({ error: validated.error }, 400);
+      const result = runBacktest(validated.candles, validated.config);
+      return json({ backtest: result, mode: "historical_simulation_only", liveOrdersEnabled: false, accountDataAccessed: false });
+    }
 
     if (url.pathname === "/api/trading/risk-check") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
