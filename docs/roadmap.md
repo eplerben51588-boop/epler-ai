@@ -78,7 +78,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [x] Campaign planning MVP: responsive product-ad brief form, creative style/format/language/duration selection, scene-by-scene storyboard draft, local image/video previews, provider-readiness indicator, and downloadable JSON project plus Markdown production brief.
 - [x] Media capability API contract: expose honest image/video/audio provider availability without claiming rendering is enabled.
 - [x] Implement the fail-closed private media API boundary: Cloudflare Access JWT verification, owner-scoped D1 metadata, private R2 object operations, MIME/signature checks, and asset list/download/delete routes.
-- [ ] [x] Provision D1 database `epler-ai-db`, apply migrations 0001–0012, and add the `MEDIA_DB` binding to the development Wrangler config (not deployed).\n- [ ] Configure Cloudflare Access and a private R2 bucket; test the private upload lifecycle before exposing upload controls.
+- [x] Provision D1 database `epler-ai-db`, apply migrations 0001–0012, and add the `MEDIA_DB` binding to the development Wrangler config (not deployed).
+- [ ] Configure Cloudflare Access and a private R2 bucket; test the private upload lifecycle before exposing upload controls.
 - [x] Add D1 schema for owner-scoped media render jobs, status lifecycle, and idempotency keys.
 - [ ] Implement the Queue/Workflow consumer, job API, real provider adapter, cost/consent gate, and verified generated output.
 - [ ] Connect authorized image/video/audio generation providers and render actual media assets; the current MVP does not render video.
@@ -140,7 +141,8 @@ Before any production release: pass type checks, automated tests, security revie
 - [x] Bounded worker leases, stale-worker completion rejection, lease recovery, retry limits, and cancellation requests.
 - [x] Stable idempotency-key builder separating generation and per-platform publishing jobs.
 - [x] D1 migration for owner-scoped campaign jobs and redacted job-event metadata.
-- [ ] [x] Provision D1 and apply the campaign job migration.\n- [ ] Implement atomic conditional claims, queue/workflow consumers, dead-letter handling, and monitoring.
+- [x] Provision D1 and apply the campaign job migration.
+- [ ] Implement atomic conditional claims, queue/workflow consumers, dead-letter handling, and monitoring.
 - [ ] Integrate generation, publishing, and temporary-asset cleanup workers only after approvals and official provider setup.
 
 The code defines tested state transitions and a persistence schema; it does not activate a queue, render videos, publish posts, or delete files.
@@ -167,7 +169,8 @@ The code defines tested state transitions and a persistence schema; it does not 
 - [x] Social post lifecycle state machine requiring a verified platform post ID and HTTPS permalink before a post is marked published.
 - [x] Cleanup eligibility gate: failed or ambiguous posts retain media; cleanup is eligible only after verified publication and remains a separate action.
 - [x] D1 schema for owner-scoped social connections, campaign approvals, per-platform scheduled posts, idempotency, and audit events.
-- [ ] [x] Provision D1 and apply migrations 0001–0012.\n- [ ] Configure Cloudflare Access, private R2, and encrypted token-vault secrets; test owner isolation.
+- [x] Provision D1 and apply migrations 0001–0012.
+- [ ] Configure Cloudflare Access, private R2, and encrypted token-vault secrets; test owner isolation.
 - [ ] Implement official OAuth account connections and token refresh/revocation for each platform, subject to platform review and permissions.
 - [ ] Implement queue/workflow scheduling, retry handling, duplicate prevention, and daily execution monitoring.
 - [ ] Select and integrate a video generation provider after reviewing privacy, quality, region, and pricing; require budget approval before paid renders.
@@ -243,5 +246,5 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [x] Add a private API to list, save, and remove saved profile references.
 - [x] Add Connect Accounts UI controls for Facebook, YouTube, Instagram, Threads, TikTok, Gmail, and Outlook profile references.
 - [x] Validate HTTPS profile URLs against the provider's official domain and keep all records marked `saved_unverified` until OAuth succeeds.
-- [ ] [x] Apply migration `0012_account_profile_references.sql` to D1; private profile writes still require Cloudflare Access authentication.
+- [x] Apply migration `0012_account_profile_references.sql` to D1; private profile writes still require Cloudflare Access authentication.
 - [ ] Add the user's initial profile references after private storage and authenticated access are active.
