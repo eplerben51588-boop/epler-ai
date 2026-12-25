@@ -38,7 +38,7 @@ async function loadMarketAlerts(){
    if(!alert.read_at){const mark=marketNode("button","","Mark read");mark.type="button";mark.addEventListener("click",async()=>{try{await api("/api/market-alerts/"+encodeURIComponent(alert.alert_id)+"/read",{method:"POST",body:"{}"});await loadMarketAlerts()}catch(e){marketAlertMessage(e.message)}});card.append(mark)}
    alertsRoot.append(card);
   }
-  marketAlertMessage("Cloud scanner status: "+(data.limits?.scanEveryMinutes||15)+"-minute checks · alert threshold "+(data.limits?.alertThreshold||75)+"/100 · Binance Spot: available"+(data.providers?.twelveData?" · Twelve Data: configured":" · Twelve Data: not configured, so stocks/forex/commodities will not scan yet")+" · alerts are stored in the inbox; phone push notifications are not enabled yet.");
+  marketAlertMessage("Cloud scanner status: "+(data.limits?.scanEveryMinutes||15)+"-minute checks · alert threshold "+(data.limits?.alertThreshold||75)+"/100 · Binance Spot: available"+(data.providers?.twelveData?" · Twelve Data: configured":" · Twelve Data: not configured, so stocks/forex/commodities will not scan yet")+" · FCM sender: "+(data.pushNotificationsEnabled?"configured":"not configured yet")+".");
  }catch(error){watchesRoot.replaceChildren(marketNode("p","muted",error.message));alertsRoot.replaceChildren()}
 }
 $("market-watch-form")?.addEventListener("submit",async event=>{
