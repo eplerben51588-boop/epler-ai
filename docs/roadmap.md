@@ -315,7 +315,8 @@ This phase covers research and analysis across global financial markets. It is a
 
 ### Market and opportunity intelligence
 
-- [ ] Build a multi-market scanner for watchlists, unusual volume/volatility, relative strength, liquidity, spreads, funding, correlations, and event risk.
+- [x] Add an authenticated Binance crypto watchlist scanner (`GET /api/market/scan`) for up to 10 unique spot symbols, with heuristic indicator/volume alerts and research-only ranking; it always returns `no_trade` and explicitly does not present heuristic scores as calibrated probabilities.
+- [ ] Expand the scanner to licensed stock, forex, commodity, memecoin-discovery feeds and include verified order-book depth, spread, funding, correlation, and event risk.
 - [ ] Build an opportunity hunter that ranks research candidates with evidence, uncertainty, catalysts, downside scenarios, and reasons to reject.
 - [ ] Monitor large on-chain transfers, exchange inflows/outflows, and institutional disclosures only where public, lawful, and attributable; do not infer intent from wallet size alone.
 - [ ] Analyze news, earnings, economic calendars, central-bank decisions, geopolitical events, and social sentiment with event timestamps and source quality.
