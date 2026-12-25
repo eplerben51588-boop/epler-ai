@@ -55,7 +55,7 @@ class MainActivity : Activity() {
             publishPushResult(null, "Firebase is not configured for this Android build yet.")
             return
         }
-        FirebaseMessaging.getInstance(app).token
+        FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
                 getSharedPreferences("epler-push", MODE_PRIVATE).edit().putString("fcm_token", token).apply()
                 publishPushResult(token)
