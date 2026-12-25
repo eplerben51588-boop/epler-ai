@@ -6,6 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
+import { verifyAccessIdentity } from "./access";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -50,6 +51,10 @@ export default {
       return json(getMediaReadiness());
     }
 
+    if (url.pathname.startsWith("/api/media/assets")) {
+      return handleMediaAssets(request, env, url);
+    }
+
     if (url.pathname === "/api/chat") {
       if (request.method !== "POST") {
         return json({ error: "Method not allowed" }, 405);
@@ -61,6 +66,109 @@ export default {
     return env.ASSETS.fetch(request);
   }
 } satisfies ExportedHandler<Env>;
+
+
+const MAX_MEDIA_ASSET_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
+
+function safeFilename(value: string): string {
+  const cleaned = value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
+  return cleaned && cleaned !== "." && cleaned !== ".." ? cleaned : "upload";
+}
+
+function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
+  if (type === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
+  if (type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
+  if (type === "video/mp4") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp";
+  if (type === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  return false;
+}
+
+async function requireMediaOwner(request: Request, env: Env): Promise<{ ownerId: string; email?: string } | Response> {
+  const requestUrl = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== requestUrl.origin) return json({ error: "Cross-origin media requests are not allowed." }, 403);
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || !env.MEDIA_DB || !env.MEDIA_BUCKET) {
+    return json({ error: "Private media storage is not configured yet. No file was uploaded." }, 503);
+  }
+  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+  if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
+  return { ownerId: identity.sub, email: identity.email };
+}
+
+async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+  const owner = await requireMediaOwner(request, env);
+  if (owner instanceof Response) return owner;
+  if (!env.MEDIA_DB || !env.MEDIA_BUCKET) return json({ error: "Private media storage is unavailable." }, 503);
+
+  if (url.pathname === "/api/media/assets" && request.method === "GET") {
+    const result = await env.MEDIA_DB.prepare(
+      "SELECT asset_id, filename, content_type, size_bytes, created_at FROM media_assets WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50"
+    ).bind(owner.ownerId).all();
+    return json({ assets: result.results || [] });
+  }
+
+  if (url.pathname === "/api/media/assets" && request.method === "POST") {
+    const declaredLength = Number(request.headers.get("content-length") || "0");
+    if (declaredLength > MAX_MEDIA_ASSET_BYTES) return json({ error: "Media file exceeds the 8 MB limit." }, 413);
+    const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, and WebM." }, 415);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_MEDIA_ASSET_BYTES) return json({ error: "Media file must be between 1 byte and 8 MB." }, 413);
+    if (!mediaSignatureMatches(bytes, contentType)) return json({ error: "File content does not match its declared media type." }, 415);
+
+    const assetId = crypto.randomUUID();
+    const filename = safeFilename(request.headers.get("x-file-name") || "upload");
+    const objectKey = owner.ownerId + "/" + assetId;
+    const now = new Date().toISOString();
+    try {
+      await env.MEDIA_BUCKET.put(objectKey, bytes, {
+        httpMetadata: { contentType },
+        customMetadata: { ownerId: owner.ownerId, assetId }
+      });
+      await env.MEDIA_DB.prepare(
+        "INSERT INTO media_assets (asset_id, owner_id, object_key, filename, content_type, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(assetId, owner.ownerId, objectKey, filename, contentType, bytes.byteLength, now).run();
+      return json({ asset: { assetId, filename, contentType, sizeBytes: bytes.byteLength, createdAt: now } }, 201);
+    } catch (error) {
+      await env.MEDIA_BUCKET.delete(objectKey).catch(() => undefined);
+      console.error("EPLER AI media asset save failed:", error);
+      return json({ error: "The media file could not be saved. Please try again." }, 502);
+    }
+  }
+
+  const contentMatch = url.pathname.match(/^\/api\/media\/assets\/([0-9a-f-]{36})\/content$/i);
+  const deleteMatch = url.pathname.match(/^\/api\/media\/assets\/([0-9a-f-]{36})$/i);
+  const assetId = contentMatch?.[1] || deleteMatch?.[1];
+  if (!assetId) return json({ error: "Media asset route not found." }, 404);
+  const record = await env.MEDIA_DB.prepare(
+    "SELECT object_key, filename, content_type FROM media_assets WHERE asset_id = ? AND owner_id = ? LIMIT 1"
+  ).bind(assetId, owner.ownerId).first<{ object_key: string; filename: string; content_type: string }>();
+  if (!record) return json({ error: "Media asset not found." }, 404);
+
+  if (contentMatch && request.method === "GET") {
+    const object = await env.MEDIA_BUCKET.get(record.object_key);
+    if (!object) return json({ error: "Stored media file is missing." }, 404);
+    return new Response(object.body, {
+      headers: {
+        "content-type": record.content_type,
+        "content-disposition": "attachment; filename=\"" + safeFilename(record.filename) + "\"",
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff"
+      }
+    });
+  }
+
+  if (deleteMatch && request.method === "DELETE") {
+    await env.MEDIA_BUCKET.delete(record.object_key);
+    await env.MEDIA_DB.prepare("DELETE FROM media_assets WHERE asset_id = ? AND owner_id = ?")
+      .bind(assetId, owner.ownerId).run();
+    return json({ deleted: true, assetId });
+  }
+  return json({ error: "Method not allowed" }, 405);
+}
 
 async function handleChatRequest(request: Request, env: Env): Promise<Response> {
   try {
