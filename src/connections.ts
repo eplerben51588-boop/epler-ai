@@ -43,20 +43,33 @@ async function decrypt(env: Env, value: string): Promise<string> {
 }
 function configs(env: Env): ProviderMap {
   if (!env.OAUTH_PROVIDER_CONFIG) return {};
-  const parsed = JSON.parse(env.OAUTH_PROVIDER_CONFIG) as ProviderMap;
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid provider config");
-  return parsed;
+  try {
+    const parsed = JSON.parse(env.OAUTH_PROVIDER_CONFIG) as ProviderMap;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return parsed;
+  } catch {
+    // A malformed operator secret must disable linking, not break account listing or the Worker.
+    return {};
+  }
 }
 function validConfig(c: ProviderConfig): boolean {
   try {
-    if (!c || !c.clientId || !c.clientSecret || !Array.isArray(c.scopes) || !c.scopes.length || c.scopes.length > 30) return false;
-    for (const value of [c.authorizeUrl, c.tokenUrl, c.userInfoUrl]) if (new URL(value).protocol !== "https:") return false;
-    return c.scopes.every(s => typeof s === "string" && s.length <= 150);
+    if (!c || typeof c.clientId !== "string" || !c.clientId || c.clientId.length > 500 ||
+        typeof c.clientSecret !== "string" || !c.clientSecret || c.clientSecret.length > 4000 ||
+        !Array.isArray(c.scopes) || !c.scopes.length || c.scopes.length > 30) return false;
+    for (const value of [c.authorizeUrl, c.tokenUrl, c.userInfoUrl]) {
+      const endpoint = new URL(value);
+      if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) return false;
+    }
+    if (c.maxAccounts !== undefined && (!Number.isInteger(c.maxAccounts) || c.maxAccounts < 1 || c.maxAccounts > 100)) return false;
+    return c.scopes.every(s => typeof s === "string" && s.trim().length > 0 && s.length <= 150);
   } catch { return false; }
 }
 async function requireOwner(request: Request, env: Env): Promise<string | Response> {
   const url = new URL(request.url), origin = request.headers.get("origin");
-  if (request.method !== "GET" && origin !== url.origin) return reply({ error: "Cross-origin request denied." }, 403);
+  // Access uses an ambient session cookie, so every state-changing browser request
+  // must carry the exact same-origin header; missing Origin is not accepted.
+  if (request.method !== "GET" && origin !== url.origin) return reply({ error: "A same-origin request is required." }, 403);
   if (origin && origin !== url.origin) return reply({ error: "Cross-origin request denied." }, 403);
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return reply({ error: "Cloudflare Access is not configured." }, 503);
   const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
