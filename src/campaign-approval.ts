@@ -2,7 +2,7 @@ export type ApprovalStatus = "pending" | "approved" | "revoked" | "expired";
 export type ApprovalPlatform = "facebook" | "tiktok" | "threads" | "instagram";
 export interface CampaignApprovalPlan {
   campaignId: string; revision: string; startDate: string; endDateInclusive: string;
-  timeZone: string; niche: string; videosPerDay: number; totalVideos: number;
+  timeZone: string; niche: string; nicheWasAutoSelected?: boolean; videosPerDay: number; totalVideos: number;
   postingTimes: string[]; platforms: ApprovalPlatform[];
   accounts: Array<{ platform: ApprovalPlatform; accountId: string }>;
   provider: string; modelId: string; catalogRevision: string;
@@ -28,7 +28,7 @@ function stable(value: unknown): string {
 export function canonicalCampaignApprovalSnapshot(plan: CampaignApprovalPlan): string {
   const normalized = {
     campaignId: plan.campaignId, revision: plan.revision, startDate: plan.startDate,
-    endDateInclusive: plan.endDateInclusive, timeZone: plan.timeZone, niche: plan.niche,
+    endDateInclusive: plan.endDateInclusive, timeZone: plan.timeZone, niche: plan.niche, nicheWasAutoSelected: Boolean(plan.nicheWasAutoSelected),
     videosPerDay: plan.videosPerDay, totalVideos: plan.totalVideos,
     postingTimes: [...plan.postingTimes], platforms: [...plan.platforms].sort(),
     accounts: plan.accounts.map(a => ({ platform: a.platform, accountId: a.accountId }))
