@@ -1,6 +1,8 @@
 package ai.epler.mobile
 
 import android.app.Activity
+import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -58,6 +60,27 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 false
             }
+        }
+
+        @JavascriptInterface
+        fun enableFloatingAssistant(): Boolean {
+            if (!isTrustedPage()) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
+                return try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    false
+                } catch (_: Exception) { false }
+            }
+            return try {
+                startService(Intent(this@MainActivity, FloatingAssistantService::class.java))
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun stopFloatingAssistant(): Boolean {
+            if (!isTrustedPage()) return false
+            return stopService(Intent(this@MainActivity, FloatingAssistantService::class.java))
         }
     }
 
