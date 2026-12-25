@@ -54,7 +54,8 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [x] Add installable PWA manifest, app icon, and standalone mobile display mode.
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
-- [ ] Kotlin Android companion app and secure device pairing.
+- [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing.
 - [ ] Voice input and spoken responses.
 - [ ] User-controlled floating overlay.
 - [ ] Explicitly permissioned accessibility workflows.
