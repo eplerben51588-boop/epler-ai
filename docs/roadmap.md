@@ -427,3 +427,7 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Bind each requested permission to a provider-verified connected account ID rather than accepting a user-entered label as proof of account identity.
 - [ ] Add provider integration enforcement that checks the active permission immediately before each account-data request.
 - [ ] Implement separate exact-order confirmation and independent money-movement approval workflows; read grants never authorize trades or transfers.
+
+
+- [x] Explicitly block financial provider IDs from the generic OAuth start, callback, and configured-provider listing paths; require dedicated reviewed provider adapters before enabling them.
+- [ ] Implement separate provider-specific adapters, signature validation, account identity verification, least-privilege scopes, and credential revocation for each financial service.
