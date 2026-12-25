@@ -235,3 +235,12 @@ The current catalog displays a planned capacity of up to three accounts per serv
 - [ ] Test microphone and speech behavior on the target TECNO device and supported browsers; provide typed-input fallback everywhere.
 
 Voice input is not automatic: the user starts it, reviews the transcript, and presses Send. Browser speech recognition may use a browser/vendor speech service; users must review its privacy behavior. Spoken output is on-demand and uses the browser's available voice, not a guaranteed male voice.
+
+
+### Saved account profile references
+- [x] Add owner-scoped D1 storage for profile URLs and email identifiers, separate from OAuth-connected accounts.
+- [x] Add a private API to list, save, and remove saved profile references.
+- [x] Add Connect Accounts UI controls for Facebook, YouTube, Instagram, Threads, TikTok, Gmail, and Outlook profile references.
+- [x] Validate HTTPS profile URLs against the provider's official domain and keep all records marked `saved_unverified` until OAuth succeeds.
+- [ ] Apply migration `0012_account_profile_references.sql` to the private D1 database before profile references can persist.
+- [ ] Add the user's initial profile references after private storage and authenticated access are active.
