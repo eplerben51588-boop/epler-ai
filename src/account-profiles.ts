@@ -1,4 +1,4 @@
-import { verifyAccessIdentity } from "./access";
+import { requireSessionOwner } from "./auth";
 import type { Env } from "./types";
 
 const PROVIDERS = new Set(["facebook","youtube","instagram","threads","tiktok","gmail","outlook"]);
@@ -23,14 +23,7 @@ export function validateAccountProfileInput(input: AccountProfileInput): string 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 }
-async function owner(request: Request, env: Env): Promise<string | Response> {
-  const url = new URL(request.url);
-  if (request.method !== "GET" && request.headers.get("origin") !== url.origin) return json({error:"Same-origin request required."},403);
-  if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) return json({error:"Cross-origin request denied."},403);
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({error:"Private account storage is not configured."},503);
-  const identity = await verifyAccessIdentity(request,env.ACCESS_TEAM_DOMAIN,env.ACCESS_AUD);
-  return identity?.sub || json({error:"Sign in through EPLER AI Access first."},401);
-}
+async function owner(request: Request, env: Env): Promise<string | Response> {\n  const result = await requireSessionOwner(request, env);\n  return result instanceof Response ? json({error:"Sign in to EPLER AI first."},result.status) : result.ownerId;\n}
 export async function handleAccountProfileRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname !== "/api/account-profiles") return json({error:"Not found."},404);
   if (!["GET","POST","DELETE"].includes(request.method)) return json({error:"Method not allowed."},405);
