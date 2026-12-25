@@ -272,15 +272,20 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     if (row.token_ciphertext && config?.revocationUrl && isValidOAuthProviderConfig(config)) {
       try {
         const stored = JSON.parse(await decrypt(env, row.token_ciphertext)) as { accessToken?: unknown; refreshToken?: unknown };
-        const token = typeof stored.refreshToken === "string" ? stored.refreshToken : stored.accessToken;
-        if (typeof token === "string" && token.length > 0 && token.length <= 20000) {
-          const response = await fetch(config.revocationUrl, {
-            method: "POST",
-            headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-            body: new URLSearchParams({ token, client_id: config.clientId, client_secret: config.clientSecret }),
-            signal: AbortSignal.timeout(10000)
-          });
-          providerRevocation = response.ok ? "confirmed" : "failed";
+        const tokens = [stored.refreshToken, stored.accessToken].filter((value): value is string =>
+          typeof value === "string" && value.length > 0 && value.length <= 20000);
+        if (tokens.length) {
+          let allRevoked = true;
+          for (const token of [...new Set(tokens)]) {
+            const response = await fetch(config.revocationUrl, {
+              method: "POST",
+              headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+              body: new URLSearchParams({ token, client_id: config.clientId, client_secret: config.clientSecret }),
+              signal: AbortSignal.timeout(10000)
+            });
+            if (!response.ok) allRevoked = false;
+          }
+          providerRevocation = allRevoked ? "confirmed" : "failed";
         } else providerRevocation = "failed";
       } catch { providerRevocation = "failed"; }
     }
