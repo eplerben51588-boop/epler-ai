@@ -152,7 +152,7 @@ export default {
       const plan: CampaignApprovalPlan = {
         campaignId: crypto.randomUUID(), revision: "1",
         startDate: String(p.startDate || ""), endDateInclusive: String(p.endDateInclusive || ""),
-        timeZone: String(p.timeZone || ""), niche: String(p.niche || ""),
+        timeZone: String(p.timeZone || ""), niche: String(p.niche || ""), nicheWasAutoSelected: p.nicheWasAutoSelected === true,
         videosPerDay: Number(p.videosPerDay), totalVideos: Number(p.totalVideos),
         postingTimes: Array.isArray(p.postingTimes) ? p.postingTimes.filter((x): x is string => typeof x === "string") : [],
         platforms: platforms.filter((x): x is CampaignApprovalPlan["platforms"][number] => typeof x === "string") as CampaignApprovalPlan["platforms"],
@@ -181,8 +181,8 @@ export default {
       const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
       const approvalId = crypto.randomUUID();
       await env.MEDIA_DB.batch([
-        env.MEDIA_DB.prepare("INSERT INTO social_campaigns (campaign_id, owner_id, niche, niche_auto_selected, start_date, end_date_inclusive, time_zone, videos_per_day, total_videos, platform_list_json, approval_status, generation_budget_minor, currency_code, approved_at, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'approved', ?, 'USD', ?, ?, ?)")
-          .bind(plan.campaignId, owner.ownerId, plan.niche, plan.startDate, plan.endDateInclusive, plan.timeZone, plan.videosPerDay, plan.totalVideos, JSON.stringify(plan.platforms), Math.round(plan.maxSpendUsd * 100), nowIso, nowIso, nowIso),
+        env.MEDIA_DB.prepare("INSERT INTO social_campaigns (campaign_id, owner_id, niche, niche_auto_selected, start_date, end_date_inclusive, time_zone, videos_per_day, total_videos, platform_list_json, approval_status, generation_budget_minor, currency_code, approved_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, 'USD', ?, ?, ?)")
+          .bind(plan.campaignId, owner.ownerId, plan.niche, plan.nicheWasAutoSelected ? 1 : 0, plan.startDate, plan.endDateInclusive, plan.timeZone, plan.videosPerDay, plan.totalVideos, JSON.stringify(plan.platforms), Math.round(plan.maxSpendUsd * 100), nowIso, nowIso, nowIso),
         env.MEDIA_DB.prepare("INSERT INTO campaign_approvals (approval_id, owner_id, campaign_id, campaign_revision, plan_snapshot, plan_digest, status, estimated_cost_usd, max_spend_usd, approved_by, approved_at, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?)")
           .bind(approvalId, owner.ownerId, plan.campaignId, plan.revision, precheck.planSnapshot, precheck.planDigest, plan.estimatedCostUsd, plan.maxSpendUsd, owner.ownerId, nowIso, expiresAt, nowIso, nowIso)
       ]);
