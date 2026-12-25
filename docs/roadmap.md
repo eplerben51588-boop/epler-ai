@@ -302,6 +302,7 @@ This phase covers research and analysis across global financial markets. It is a
 ### Chart, price-action, and market-structure analysis
 
 - [ ] Read OHLC candlesticks and bars, bodies, wicks, gaps, sessions, and volume across intraday through monthly timeframes.
+- [x] Add an authenticated, analysis-only OHLCV endpoint (`POST /api/market/analyze`) with strict candle validation, EMA20/EMA50, RSI14, ATR14, 20-bar average volume/relative volume, recent range, and basic wick/body pattern descriptions; all responses are explicitly `no_trade` and execution-disabled. Unit tests added; CI verification pending.
 - [ ] Recognize candle formations and multi-candle patterns, but validate them in market context rather than treating patterns as standalone signals.
 - [ ] Analyze trend, swing structure, support/resistance, channels, breakouts, breakdowns, retests, volatility regimes, and false-breakout risk.
 - [ ] Support indicators including moving averages/EMA/SMA, RSI, MACD, Bollinger Bands, VWAP, ATR, Fibonacci tools, and volume-based indicators with documented calculations.
@@ -382,7 +383,7 @@ No trading provider is connected and no live trading is enabled by this roadmap 
 
 ## Advanced trading intelligence additions (2026-12-25)
 
-The following modules make the owner's requested advanced trading capabilities explicit within Phase 8. They remain planned work until implemented and tested.
+The following modules make the owner's requested advanced trading capabilities explicit within Phase 8. The initial OHLCV analysis slice is now implemented in development code; remaining modules are planned work until implemented and tested.
 
 - [ ] **Multi-market opportunity scanner:** continuously screen supported stock, crypto, memecoin, forex, and commodity markets; rank candidates using liquidity, volatility, relative strength, catalysts, fees, correlation, and event risk.
 - [ ] **Independent AI research panel:** have separate analytical agents/models produce forecasts and challenge assumptions; preserve disagreement, cite evidence, expose uncertainty, and never treat model consensus as proof.
