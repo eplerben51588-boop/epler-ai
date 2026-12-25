@@ -9,7 +9,22 @@ const typingIndicator = document.getElementById("typing-indicator");
 const statusIndicator = document.getElementById("connection-status");
 const clearButton = document.getElementById("clear-button");
 const voiceButton = document.getElementById("voice-button");
-const speakButton = document.getElementById("speak-button");
+const speakButton = document.getElementById("speak-button");const companion = document.getElementById("epler-companion");
+const companionCaption = document.getElementById("companion-caption");
+const companionStateLabel = document.getElementById("companion-state-label");
+
+function setCompanionState(state, caption) {
+  if (!companion) return;
+  const allowed = ["idle", "listening", "thinking", "speaking"];
+  const next = allowed.includes(state) ? state : "idle";
+  companion.dataset.state = next;
+  if (companionStateLabel) companionStateLabel.textContent = next.toUpperCase();
+  if (caption && companionCaption) companionCaption.textContent = caption;
+}
+window.eplerNativeSpeechState = (state) => {
+  if (state === "speaking") setCompanionState("speaking", "I\u0027m speaking with you.");
+  else if (state === "idle") setCompanionState("idle", "I\u0027m here. What shall we do next?");
+};
 const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 let speechRecognition = null;
 let lastAssistantReply = "";
@@ -53,7 +68,7 @@ window.eplerNativeVoiceResult = (transcript) => {
 if (!SpeechRecognitionAPI) {
   if (voiceButton && window.EplerNative && typeof window.EplerNative.startVoiceInput === "function") {
     voiceButton.addEventListener("click", () => {
-      if (!window.EplerNative.startVoiceInput()) renderMessage("assistant", "Android voice recognition could not be started.");
+      if (!window.EplerNative.startVoiceInput()) renderMessage("assistant", "Android voice recognition could not be started."); else setCompanionState("listening", "I\u0027m listening. Take your time.");
     });
   } else if (voiceButton) {
     voiceButton.disabled = true;
@@ -64,9 +79,9 @@ if (!SpeechRecognitionAPI) {
   speechRecognition.lang = navigator.language || "en-US";
   speechRecognition.interimResults = true;
   speechRecognition.continuous = false;
-  speechRecognition.onstart = () => { voiceButton.textContent = "Stop"; voiceButton.setAttribute("aria-label", "Stop voice input"); };
-  speechRecognition.onend = () => { voiceButton.textContent = "Mic"; voiceButton.setAttribute("aria-label", "Start voice input"); };
-  speechRecognition.onerror = (event) => { renderMessage("assistant", "Voice input stopped: " + (event.error || "microphone unavailable") + ". You can type instead."); };
+  speechRecognition.onstart = () => { voiceButton.textContent = "Stop"; voiceButton.setAttribute("aria-label", "Stop voice input"); setCompanionState("listening", "I\u0027m listening. Take your time."); };
+  speechRecognition.onend = () => { voiceButton.textContent = "Mic"; voiceButton.setAttribute("aria-label", "Start voice input"); setCompanionState("idle", "I\u0027m here. What shall we do next?"); };
+  speechRecognition.onerror = (event) => { setCompanionState("idle", "I couldn\u0027t hear that clearly. Try again or type."); renderMessage("assistant", "Voice input stopped: " + (event.error || "microphone unavailable") + ". You can type instead."); };
   speechRecognition.onresult = (event) => {
     let transcript = "";
     for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
@@ -89,11 +104,14 @@ speakButton?.addEventListener("click", () => {
   }
   // Use Android's configured device voice in the native app; browser speech is the fallback.
   if (window.EplerNative && typeof window.EplerNative.speak === "function") {
-    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready.");
+    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready."); else setCompanionState("speaking", "I\u0027m speaking with you.");
   } else if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
     utterance.lang = navigator.language || "en-US";
+    utterance.onstart = () => setCompanionState("speaking", "I\u0027m speaking with you.");
+    utterance.onend = () => setCompanionState("idle", "I\u0027m here. What shall we do next?");
+    utterance.onerror = () => setCompanionState("idle", "I\u0027m here. What shall we do next?");
     window.speechSynthesis.speak(utterance);
   } else {
     renderMessage("assistant", "Spoken replies are not available in this browser yet.");
@@ -149,6 +167,8 @@ function renderMessage(role, content) {
 
 function clearConversation() {
   if (speechRecognition) { try { speechRecognition.stop(); } catch {} }
+  if (window.EplerNative && typeof window.EplerNative.stopSpeech === "function") window.EplerNative.stopSpeech();
+  setCompanionState("idle", "A fresh conversation. I\u0027m ready.");
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   lastAssistantReply = "";
   if (isProcessing) return;
@@ -198,6 +218,7 @@ async function sendMessage() {
   }
 
   isProcessing = true;
+  setCompanionState("thinking", "I\u0027m thinking through that with you.");
   userInput.disabled = true;
   sendButton.disabled = true;
   renderMessage("user", message);
@@ -284,6 +305,7 @@ async function sendMessage() {
     chatHistory.pop();
   } finally {
     typingIndicator?.classList.remove("visible");
+    setCompanionState("idle", responseText ? "I\u0027ve got a response ready. Tap Speak to hear me." : "I\u0027m here. You can try again.");
     isProcessing = false;
     userInput.disabled = false;
     sendButton.disabled = false;
