@@ -52,6 +52,36 @@ function configs(env: Env): ProviderMap {
     return {};
   }
 }
+export async function readBoundedOAuthJson(response: Response, maxBytes = 32 * 1024): Promise<Record<string, unknown>> {
+  const declared = Number(response.headers.get("content-length") || "0");
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("OAuth response is too large");
+  if (!response.body) throw new Error("OAuth response body is missing");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("OAuth response is too large");
+      }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("OAuth response must be a JSON object");
+    return parsed as Record<string, unknown>;
+  } catch (error) {
+    try { await reader.cancel(); } catch {}
+    throw error;
+  }
+}
+
 export function getOAuthTokenExpiry(expiresIn: unknown, now = Date.now()): string | null {
   if (expiresIn === undefined || expiresIn === null) return null;
   if (typeof expiresIn !== "number" || !Number.isFinite(expiresIn) || expiresIn <= 0 || expiresIn > 315360000) {
@@ -105,12 +135,12 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
         signal: AbortSignal.timeout(10000)
       });
       if (!tokenRes.ok) throw new Error("Token exchange failed");
-      const token = await tokenRes.json() as Record<string, unknown>;
+      const token = await readBoundedOAuthJson(tokenRes);
       if (typeof token.access_token !== "string" || !token.access_token || token.access_token.length > 20000) throw new Error("Invalid access token");
       if (token.refresh_token !== undefined && (typeof token.refresh_token !== "string" || token.refresh_token.length > 20000)) throw new Error("Invalid refresh token");
       const profileRes = await fetch(config.userInfoUrl, { headers: { authorization: "Bearer " + token.access_token, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
       if (!profileRes.ok) throw new Error("Identity verification failed");
-      const profile = await profileRes.json() as Record<string, unknown>;
+      const profile = await readBoundedOAuthJson(profileRes);
       const accountId = String(profile.id ?? profile.sub ?? profile.user_id ?? "").trim();
       if (!accountId || accountId.length > 200) throw new Error("Stable account ID missing");
       const existing = await env.MEDIA_DB.prepare("SELECT connection_id FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?")
@@ -182,7 +212,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       });
       if (!tokenRes.ok) {
         let oauthError = "";
-        try { const body=await tokenRes.json() as Record<string,unknown>; oauthError=typeof body.error==="string"?body.error:""; } catch {}
+        try { const body=await readBoundedOAuthJson(tokenRes); oauthError=typeof body.error==="string"?body.error:""; } catch {}
         if (oauthError==="invalid_grant" || oauthError==="invalid_token") {
           await env.MEDIA_DB.prepare("UPDATE connected_accounts SET status='needs_reauthorization',updated_at=? WHERE connection_id=? AND owner_id=?")
             .bind(new Date().toISOString(),refresh[1],owner).run();
@@ -190,7 +220,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
         }
         return reply({error:"The provider could not refresh the account token. Try again later."},502);
       }
-      const token=await tokenRes.json() as Record<string,unknown>;
+      const token=await readBoundedOAuthJson(tokenRes);
       if (typeof token.access_token!=="string" || !token.access_token || token.access_token.length>20000 ||
           (token.refresh_token!==undefined && (typeof token.refresh_token!=="string" || !token.refresh_token || token.refresh_token.length>20000))) {
         return reply({error:"The provider returned an invalid refreshed token."},502);
