@@ -46,7 +46,7 @@ function openPhoneApp(appId) {
 }
 
 function handleExplicitAppCommand(message) {
-  const match = message.trim().match(/^(?:please\\s+)?(?:open|go\\s+to|launch)\\s+(?:my\\s+)?(email|gmail|facebook|instagram|tiktok|threads|whatsapp|telegram)(?:\\s+app)?[.!]?$/i);
+  const match = message.trim().match(/^(?:please\s+)?(?:open|go\s+to|launch)\s+(?:my\s+)?(email|gmail|facebook|instagram|tiktok|threads|whatsapp|telegram)(?:\s+app)?[.!]?$/i);
   if (!match) return false;
   const appId = match[1].toLowerCase() === "email" ? "gmail" : match[1].toLowerCase();
   openPhoneApp(appId);
