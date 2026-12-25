@@ -63,7 +63,8 @@ describe("Bybit testnet order routes integration",()=>{
  });
 });
 
-describe("Bybit testnet cancellation route",()=>{\n beforeEach(()=>{vi.clearAllMocks()});
+describe("Bybit testnet cancellation route",()=>{
+ beforeEach(()=>{vi.clearAllMocks()});
  it("requires explicit confirmation and requests cancellation for an open testnet order",async()=>{
   const url=new URL("https://epler.test/api/bybit-testnet/orders/"+intentId+"/cancel-exchange");
   const response=await handleBybitTestnetOrderRoutes(request(url.pathname,"POST",{confirm:"CANCEL_TESTNET_ORDER"}),env(),url);
