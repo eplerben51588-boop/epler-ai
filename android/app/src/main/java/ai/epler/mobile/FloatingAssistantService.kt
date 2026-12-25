@@ -7,14 +7,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.pm.ServiceInfo
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -22,6 +23,20 @@ class FloatingAssistantService : Service() {
     private lateinit var windowManager: WindowManager
     private var bubble: View? = null
     private lateinit var params: WindowManager.LayoutParams
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun roundedBackground(
+        colors: IntArray,
+        radius: Float,
+        strokeColor: Int? = null
+    ): GradientDrawable = GradientDrawable(
+        if (colors.size > 1) GradientDrawable.Orientation.TL_BR else null,
+        colors
+    ).apply {
+        cornerRadius = dp(radius.toInt()).toFloat()
+        if (strokeColor != null) setStroke(dp(1), strokeColor)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -41,38 +56,86 @@ class FloatingAssistantService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = 18
-            y = 180
+            x = dp(14)
+            y = dp(180)
         }
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(10, 7, 7, 7)
-            setBackgroundColor(0xff14243b.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(8), dp(8), dp(8))
+            background = roundedBackground(
+                intArrayOf(0xf21a2b43.toInt(), 0xf20b1426.toInt()),
+                28f,
+                0x8069dce8.toInt()
+            )
+            elevation = dp(12).toFloat()
+            contentDescription = "EPLER AI floating assistant"
         }
-        val open = TextView(this).apply {
-            text = "EPLER"
-            textSize = 14f
-            setTextColor(0xff8cecf4.toInt())
-            setPadding(8, 10, 12, 10)
+
+        val avatar = TextView(this).apply {
+            text = "E"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = roundedBackground(
+                intArrayOf(0xff20b8c8.toInt(), 0xff536fe8.toInt()),
+                24f
+            )
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
             contentDescription = "Open EPLER AI"
         }
-        val close = Button(this).apply {
-            text = "×"
-            textSize = 16f
-            setOnClickListener { stopSelf() }
-            contentDescription = "Close floating assistant"
+
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
-        container.addView(open)
+        val title = TextView(this).apply {
+            text = "EPLER AI"
+            textSize = 13f
+            setTextColor(0xfff4fbff.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val subtitle = TextView(this).apply {
+            text = "Tap to open assistant"
+            textSize = 10f
+            setTextColor(0xffa9c3d8.toInt())
+        }
+        labels.addView(title)
+        labels.addView(subtitle)
+
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(0xffc5d5e5.toInt())
+            background = roundedBackground(intArrayOf(0x332d4965), 18f)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            contentDescription = "Close floating assistant"
+            isFocusable = true
+            setOnClickListener { stopSelf() }
+        }
+
+        container.addView(avatar)
+        container.addView(labels)
         container.addView(close)
-        open.setOnClickListener {
+
+        val openAssistant = View.OnClickListener {
             val launch = packageManager.getLaunchIntentForPackage(packageName)
             if (launch != null) {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 startActivity(launch)
             }
         }
-        attachDrag(open)
+        avatar.setOnClickListener(openAssistant)
+        labels.setOnClickListener(openAssistant)
+        attachDrag(container)
         bubble = container
         try {
             windowManager.addView(container, params)
@@ -129,7 +192,7 @@ class FloatingAssistantService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (touchX - event.rawX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (kotlin.math.abs(dx) > 5 || kotlin.math.abs(dy) > 5) moved = true
+                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) moved = true
                     params.x = (startX + dx).coerceAtLeast(0)
                     params.y = (startY + dy).coerceAtLeast(0)
                     bubble?.let { view ->
