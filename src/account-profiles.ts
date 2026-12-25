@@ -23,7 +23,10 @@ export function validateAccountProfileInput(input: AccountProfileInput): string 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 }
-async function owner(request: Request, env: Env): Promise<string | Response> {\n  const result = await requireSessionOwner(request, env);\n  return result instanceof Response ? json({error:"Sign in to EPLER AI first."},result.status) : result.ownerId;\n}
+async function owner(request: Request, env: Env): Promise<string | Response> {
+  const result = await requireSessionOwner(request, env);
+  return result instanceof Response ? json({error:"Sign in to EPLER AI first."},result.status) : result.ownerId;
+}
 export async function handleAccountProfileRoutes(request: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname !== "/api/account-profiles") return json({error:"Not found."},404);
   if (!["GET","POST","DELETE"].includes(request.method)) return json({error:"Method not allowed."},405);
