@@ -4,6 +4,7 @@ import { requireSessionOwner } from "./auth";
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 type DeliveryRow={alert_id:string;device_token:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
 type GoogleToken={access_token:string;expires_in:number;token_type:string};
+export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=100&&value.length<=4096&&/^[A-Za-z0-9:_.-]+$/.test(value)}
 function b64url(bytes:Uint8Array):string{return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");}
 function utf8(value:string):Uint8Array{return new TextEncoder().encode(value);}
 function pemBytes(pem:string):Uint8Array{
@@ -40,7 +41,7 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
   const raw=await request.text();if(raw.length>8192)return json({error:"Request too large."},413);
   let body:Record<string,unknown>;try{body=JSON.parse(raw) as Record<string,unknown>}catch{return json({error:"Invalid JSON."},400)}
   const token=typeof body.token==="string"?body.token.trim():"";
-  if(token.length<100||token.length>4096||!/^[A-Za-z0-9:_.-]+$/.test(token))return json({error:"Invalid Firebase device token."},400);
+  if(!isValidFirebaseRegistrationToken(token))return json({error:"Invalid Firebase device token."},400);
   const now=new Date().toISOString();
   await env.MEDIA_DB.prepare("INSERT INTO market_alert_push_devices(device_token,owner_id,platform,created_at,updated_at) VALUES(?,?,'android',?,?) ON CONFLICT(device_token) DO UPDATE SET owner_id=excluded.owner_id,platform='android',updated_at=excluded.updated_at")
    .bind(token,session.ownerId,now,now).run();
