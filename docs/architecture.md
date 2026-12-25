@@ -13,13 +13,13 @@
 
 The development branch now contains a broader but still incomplete foundation:
 
-- Browser/PWA chat UI, service-worker shell, Connect Accounts catalog, Media Studio, and permission-management screens.
+- Browser/PWA chat UI with opt-in browser voice, service-worker shell, Connect Accounts catalog, Media Studio, Permission Center, user-managed Memory Vault, and Mission Commander plan screen.
 - Cloudflare Worker chat, media, campaign planning, approval, and permission API routes.
-- Android Kotlin WebView shell with an allowlisted app launcher, document picker, and share sheet.
-- D1 migration files for media, campaign jobs, approvals, app permissions, and a generalized connected-account/OAuth-state registry.
+- Android Kotlin WebView shell with an allowlisted app launcher, document picker, share sheet, native speech-recognition/text-to-speech bridge, and user-enabled floating overlay foreground service.
+- D1 migration files for media, campaign jobs, approvals, app permissions, connected-account/OAuth-state metadata, user-managed memory, and Mission Commander plan records.
 - Unit-tested campaign, media-routing, social-post lifecycle, and fail-closed permission helpers.
 
-External services are not yet live: Cloudflare Access/D1/R2/Queues are not provisioned or activated, provider OAuth/token vaults are not configured, no social/email accounts are connected, media generation is not dispatched, and the Android app has not been physically installed and tested. The development branch must not be described as production-ready.
+External services are not yet live: Cloudflare Access/D1/R2/Queues are not provisioned or activated, provider OAuth/token vaults are not configured, no social/email accounts are connected, media generation is not dispatched, and the Android app has not been physically installed and tested. Memory and Mission Commander APIs require the D1 migrations plus Cloudflare Access configuration; the native overlay and voice paths still need device testing. The development branch must not be described as production-ready.
 
 ## Target service boundaries
 
