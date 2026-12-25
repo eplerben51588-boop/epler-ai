@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { requireSessionOwner } from "./auth";
-import { decryptBybitTestnetCredentials } from "./bybit-testnet-vault";
 import { getBybitTestnetBalances, getBybitTestnetInstrument, submitBybitTestnetLimitOrder, validateBybitTestnetInstrumentOrder, getBybitTestnetOrderStatus, cancelBybitTestnetOrder } from "./bybit-testnet-orders";
 
 vi.mock("./auth",()=>({requireSessionOwner:vi.fn(async()=>({ownerId:"owner-1"}))}));
