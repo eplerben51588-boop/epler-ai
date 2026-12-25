@@ -33,7 +33,7 @@
       <div class="notice">Use verified product facts. EPLER AI keeps creative suggestions separate from claims you confirm, and does not publish or spend money.</div>
       <form id="campaign-form">
         <label for="product">Product or brand name *</label><input id="product" name="product" required maxlength="100" placeholder="e.g. Aurora skincare serum">
-        <label for="facts">Confirmed product facts and benefits *</label><textarea id="facts" name="facts" required maxlength="1800" placeholder="List only details you can substantiate: ingredients, features, size, warranty…"></textarea>
+        <label for="facts">Confirmed product facts and benefits *</label><textarea id="facts" name="facts" required maxlength="1800" placeholder="List only details you can substantiate: ingredients, features, size, warranty…"></textarea>\n        <label for="assets">Product photos and reference videos (optional)</label><input id="assets" name="assets" type="file" accept="image/*,video/*" multiple><p class="muted">Files are previewed locally in this browser. They are not uploaded or sent to a provider.</p><div id="asset-preview" class="two" aria-live="polite"></div>
         <div class="two">
           <div><label for="audience">Target audience</label><input id="audience" name="audience" maxlength="120" placeholder="e.g. skincare enthusiasts"></div>
           <div><label for="goal">Campaign objective</label><select id="goal" name="goal"><option>Brand awareness</option><option>Product education</option><option>Product launch</option><option>Website traffic</option><option>Lead generation</option><option>Sales promotion</option></select></div>
@@ -59,7 +59,7 @@
         <button id="export-json" disabled>Download project JSON</button>
         <button id="export-brief" class="secondary" disabled>Download production brief</button>
       </div>
-      <p class="muted" id="export-status" role="status">No campaign generated yet.</p>
+      <p class="muted" id="export-status" role="status">No campaign generated yet.</p><div class="notice" id="provider-status" role="status">Checking media generation readiness…</div>
     </section>
   </div>
   <p class="footer">EPLER AI · Campaign planning MVP · Projects are kept in this page until exported. No automatic upload or publishing.</p>
