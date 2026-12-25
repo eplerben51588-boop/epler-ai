@@ -123,6 +123,25 @@
     #send-button:disabled { opacity: .45; cursor: not-allowed; }
     footer { color: #7185a3; text-align: center; font-size: .7rem; padding: 14px 8px 4px; }
     .trust-note { color: #9eb2cd; }
+    /* Lightweight CSS 3D companion: no remote model or extra runtime dependency. */
+    .companion-stage{display:flex;align-items:center;gap:15px;min-height:168px;padding:13px 18px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 24% 50%,rgba(64,160,210,.16),transparent 48%),linear-gradient(110deg,rgba(11,24,44,.8),rgba(25,20,52,.48));overflow:hidden}
+    .companion-portrait{width:132px;height:142px;flex:0 0 132px;position:relative;perspective:650px}
+    .companion-body{position:absolute;inset:0;transform-style:preserve-3d;animation:companion-float 4.5s ease-in-out infinite}
+    .companion-shoulders{position:absolute;width:112px;height:57px;left:10px;bottom:-4px;border-radius:58px 58px 13px 13px;background:linear-gradient(110deg,#172a48,#315c83 48%,#14233e);border:1px solid rgba(133,218,239,.48);box-shadow:inset 0 8px 15px rgba(130,211,245,.18),0 10px 22px rgba(0,0,0,.35);transform:rotateX(-8deg) translateZ(4px)}
+    .companion-neck{position:absolute;width:31px;height:35px;left:50px;top:88px;border-radius:8px 8px 12px 12px;background:linear-gradient(90deg,#8d5b43,#d39a75 48%,#754733);z-index:2}
+    .companion-collar{position:absolute;left:37px;bottom:0;width:58px;height:29px;z-index:3;background:linear-gradient(135deg,#b6edfa,#4f8db9 55%,#1e3659);clip-path:polygon(0 0,50% 100%,100% 0,75% 0,50% 47%,25% 0)}
+    .companion-head{position:absolute;width:75px;height:91px;left:29px;top:10px;z-index:4;border-radius:43% 43% 46% 46%/38% 38% 54% 54%;background:radial-gradient(ellipse at 34% 24%,#f0c5a0,#dba17d 38%,#a96f55 78%,#754734);box-shadow:inset -9px -5px 13px rgba(65,31,24,.28),inset 5px 4px 10px rgba(255,230,203,.32),0 8px 17px rgba(0,0,0,.34);transform:rotateY(-7deg) rotateX(2deg);transform-style:preserve-3d}
+    .companion-ear{position:absolute;width:13px;height:24px;top:48px;z-index:3;border-radius:50%;background:linear-gradient(90deg,#996047,#dba17d)}.companion-ear.left{left:23px}.companion-ear.right{right:22px}
+    .companion-hair{position:absolute;left:-2px;top:-7px;width:79px;height:37px;border-radius:52% 52% 28% 22%;background:linear-gradient(145deg,#263448,#101a2b 68%,#40506a);clip-path:polygon(0 38%,10% 15%,29% 5%,47% 13%,62% 0,83% 13%,100% 31%,94% 80%,81% 62%,70% 49%,58% 57%,45% 43%,29% 58%,17% 75%,7% 87%);box-shadow:0 4px 8px rgba(0,0,0,.35)}
+    .companion-brow{position:absolute;top:37px;width:18px;height:4px;border-radius:50%;background:#50362e}.companion-brow.left{left:14px;transform:rotate(-7deg)}.companion-brow.right{right:13px;transform:rotate(7deg)}
+    .companion-eye{position:absolute;top:44px;width:13px;height:7px;border-radius:50%;background:#fff1dc;box-shadow:inset 0 -2px 0 rgba(70,40,30,.2);overflow:hidden}.companion-eye:after{content:"";position:absolute;width:5px;height:6px;left:4px;top:0;border-radius:50%;background:#26384a}.companion-eye.left{left:15px}.companion-eye.right{right:14px}
+    .companion-nose{position:absolute;left:34px;top:47px;width:9px;height:19px;border-radius:50%;border-right:2px solid rgba(111,62,47,.48);border-bottom:2px solid rgba(111,62,47,.35);transform:rotate(8deg)}
+    .companion-mouth{position:absolute;left:28px;top:70px;width:20px;height:5px;border-radius:0 0 12px 12px;background:#874c4b;box-shadow:inset 0 2px 0 rgba(255,207,188,.65)}
+    .companion-status{min-width:0}.companion-name{color:#f0f8ff;font-size:.88rem;font-weight:750;letter-spacing:.12em}.companion-caption{margin-top:5px;color:#a5bdd6;font-size:.76rem;line-height:1.45}
+    .companion-state{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 9px;border:1px solid rgba(99,229,244,.25);border-radius:999px;color:var(--cyan);font-size:.65rem;letter-spacing:.09em;background:rgba(99,229,244,.06)}.companion-state:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+    #epler-companion[data-state="listening"] .companion-head{animation:companion-listen 1.4s ease-in-out infinite}#epler-companion[data-state="thinking"] .companion-head{animation:companion-think 2.4s ease-in-out infinite}#epler-companion[data-state="speaking"] .companion-head{animation:companion-talk 1.2s ease-in-out infinite}#epler-companion[data-state="speaking"] .companion-mouth{animation:companion-mouth .22s ease-in-out infinite alternate}#epler-companion[data-state="speaking"] .companion-shoulders{animation:companion-gesture 1.8s ease-in-out infinite}
+    @keyframes companion-float{0%,100%{transform:translateY(1px) rotateY(-2deg)}50%{transform:translateY(-4px) rotateY(2deg)}}@keyframes companion-listen{0%,100%{transform:rotateY(-7deg) rotateX(2deg)}50%{transform:rotateY(9deg) rotateX(4deg)}}@keyframes companion-think{0%,100%{transform:rotateY(-7deg) rotateX(2deg)}50%{transform:rotateY(-13deg) rotateX(8deg) translateY(-2px)}}@keyframes companion-talk{0%,100%{transform:rotateY(-7deg) rotateX(2deg)}35%{transform:rotateY(5deg) rotateX(-2deg)}70%{transform:rotateY(-2deg) rotateX(3deg)}}@keyframes companion-mouth{from{height:3px;width:15px;left:30px}to{height:12px;width:13px;left:31px;border-radius:50%}}@keyframes companion-gesture{0%,100%{transform:rotateX(-8deg) translateZ(4px)}50%{transform:rotateX(-3deg) translateZ(8px) translateY(-2px)}}
+    @media(max-width:420px){.companion-stage{min-height:145px;padding:8px 12px;gap:8px}.companion-portrait{transform:scale(.88);transform-origin:left center;width:116px;flex-basis:116px;margin-right:-8px}.companion-caption{font-size:.7rem}}
     @keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes dots { 0%,20% { content: "."; } 40% { content: ".."; } 60%,100% { content: "..."; } }
     @media (min-width: 700px) {
@@ -164,6 +183,16 @@
         <button type="button" data-open-app="whatsapp">WhatsApp</button>
         <button type="button" id="floating-assistant-button">Floating assistant</button>
       </nav>
+      <section class="companion-stage" id="epler-companion" data-state="idle" aria-label="EPLER AI virtual companion">
+        <div class="companion-portrait" aria-hidden="true"><div class="companion-body">
+          <div class="companion-shoulders"></div><div class="companion-neck"></div><div class="companion-collar"></div>
+          <div class="companion-ear left"></div><div class="companion-ear right"></div>
+          <div class="companion-head"><div class="companion-hair"></div><div class="companion-brow left"></div><div class="companion-brow right"></div><div class="companion-eye left"></div><div class="companion-eye right"></div><div class="companion-nose"></div><div class="companion-mouth"></div></div>
+        </div></div>
+        <div class="companion-status"><div class="companion-name">EPLER</div>
+          <div class="companion-caption" id="companion-caption">Your AI companion is here. Say hello or send a message.</div>
+          <div class="companion-state" id="companion-state-label" aria-live="polite">READY</div></div>
+      </section>
       <div id="chat-messages" class="chat-messages" aria-live="polite" aria-relevant="additions text"></div>
       <div class="typing-indicator" id="typing-indicator">EPLER AI is thinking</div>
 
