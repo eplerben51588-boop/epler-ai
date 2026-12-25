@@ -136,7 +136,11 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     const providerAccountLimits = Object.fromEntries(Object.entries(providerConfig)
       .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config))
       .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
-    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: Object.keys(providerConfig).filter(isConnectedProvider), providerAccountLimits, defaultAccountLimit: 3 });
+    const readyProviders = Object.entries(providerConfig)
+      .filter(([provider, config]) => isConnectedProvider(provider) && isValidOAuthProviderConfig(config));
+    const providerAccountLimits = Object.fromEntries(readyProviders
+      .map(([provider, config]) => [provider, config.maxAccounts ?? 3]));
+    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: readyProviders.map(([provider]) => provider), providerAccountLimits, defaultAccountLimit: 3 });
   }
   const start = url.pathname.match(/^\/api\/connections\/([a-z0-9-]+)\/start$/);
   if (start && request.method === "POST") {
