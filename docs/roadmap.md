@@ -134,7 +134,6 @@ Before any production release: pass type checks, automated tests, security revie
 - [ ] Accept any user-selected campaign duration: a number of days, weeks, calendar months, or years (for example, 3 days, 1 week, 6 months, or 1 year), with an optional explicit start/end date.
 - [ ] Default to three distinct AI videos per calendar day for the entire requested duration. Calculate the exact total from the selected dates, including month lengths and leap years; e.g. 3 days = 9 videos, 7 days = 21 videos, and 30 days = 90 videos.
 - [ ] If no niche is specified, propose a broad general niche, audience, and content pillars for owner review; if a niche is supplied (e.g. food), build the whole campaign around it.
-- [ ] If no niche is specified, propose a broad general niche, audience, and content pillars for owner review rather than silently assuming preferences.
 - [ ] Generate a day-by-day content calendar with hooks, scripts, storyboards, captions, hashtags, CTAs, platform variants, and posting times in the owner's timezone.
 - [ ] Batch-generate and quality-check videos with resumable, cancellable, idempotent jobs and transparent per-video status.
 - [ ] Connect owner-authorized Facebook, TikTok, Threads, and Instagram accounts through official OAuth/API integrations; verify each platform's current publishing eligibility and format constraints.
