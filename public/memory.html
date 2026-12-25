@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1425"><title>EPLER AI — Memory Vault</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#08111f;color:#eaf2ff}
+*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:760px;margin:auto}
+header,.panel,.memory{border:1px solid #263b58;border-radius:16px;background:#101d31;padding:16px;margin-bottom:13px}
+h1{font-size:1.2rem;margin:0 0 5px}p,.muted{color:#9db0ca;font-size:.88rem;line-height:1.5}
+a{color:#83e8f4}label{display:block;margin:10px 0 5px;font-size:.83rem;color:#c4d3e7}
+input,textarea,select{width:100%;border:1px solid #344c6b;border-radius:10px;background:#091526;color:#fff;padding:11px;font:inherit}
+textarea{min-height:110px;resize:vertical}button{border:0;border-radius:10px;padding:10px 13px;background:#75e4ef;color:#071321;font-weight:700}
+button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b3a;color:#ffd9e1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.memory h3{margin:0 0 5px;font-size:1rem}.memory p{white-space:pre-wrap}
+.status{padding:10px;border-radius:10px;background:#172a42;color:#c6d8ed;margin:12px 0}
+</style></head>
+<body><main class="wrap">
+<header><h1>EPLER AI Memory Vault</h1><p>Save only information you choose. Review, export, or delete individual items. Memory is private to your signed-in account.</p><a href="/">← Back to chat</a></header>
+<section class="panel"><h2>Add a memory</h2>
+<form id="memory-form">
+<label for="category">Category</label><select id="category"><option value="preference">Preference</option><option value="profile">Profile detail</option><option value="project">Project</option><option value="note">Note</option></select>
+<label for="title">Title</label><input id="title" maxlength="120" required placeholder="e.g. Current project goals">
+<label for="content">What should EPLER AI remember?</label><textarea id="content" maxlength="4000" required placeholder="Write only what you want saved."></textarea>
+<div class="actions"><button type="submit">Save memory</button><button class="secondary" type="button" id="refresh">Refresh</button><button class="secondary" type="button" id="export">Export JSON</button></div>
+</form><div class="status" id="status" role="status">Sign in through the configured access gateway to use private memory.</div>
+</section><section id="items" aria-live="polite"></section>
+</main><script src="memory.js" defer></script></body></html>
