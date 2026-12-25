@@ -25,6 +25,8 @@ export interface Env {
   TWELVEDATA_API_KEY?: string;
   /** Base64url-encoded 32-byte AES-256-GCM key; configure as a Worker secret. */
   OAUTH_TOKEN_ENCRYPTION_KEY?: string;
+  /** Verified stable outbound IP is configured and whitelisted at Coins.ph. Defaults off. */
+  COINSPH_EGRESS_IP_VERIFIED?: string;
   /** Explicit second-stage gate for exact-confirmation Coins.ph live Spot orders. Defaults off. */
   COINSPH_LIVE_TRADING_ENABLED?: string;
 }
