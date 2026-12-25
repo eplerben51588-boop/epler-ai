@@ -71,9 +71,10 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
  const age=Date.now()-Date.parse(String(row.created_at));if(!Number.isFinite(age)||age<0||age>10*60*1000)return out({error:"Order confirmation expired. Create a new review."},409);
  const claim=await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='submitting',updated_at=? WHERE intent_id=? AND owner_id=? AND status='pending_confirmation'").bind(now,id,owner).run();
  if(!claim.meta.changes)return out({error:"This order was already confirmed or changed. Duplicate submission blocked."},409);
+ let credentials;
+ const order={symbol:String(row.symbol),side:row.side as "Buy"|"Sell",quantity:String(row.quantity),limitPrice:String(row.limit_price),orderLinkId:String(row.order_link_id)};
  try{
-  const credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));
-  const order={symbol:String(row.symbol),side:row.side as "Buy"|"Sell",quantity:String(row.quantity),limitPrice:String(row.limit_price),orderLinkId:String(row.order_link_id)};
+  credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));
   const instrument=await getBybitTestnetInstrument(order.symbol);
   validateBybitTestnetInstrumentOrder(order,instrument);
   const balances=await getBybitTestnetBalances(credentials);
@@ -81,6 +82,11 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
   const needed=order.side==="Buy"?Number(row.quote_value):Number(order.quantity);
   const balance=balances.find(b=>b.coin===neededCoin),available=balance?Number(balance.walletBalance)-Number(balance.locked):0;
   if(!Number.isFinite(available)||available+1e-12<needed)throw new Error("Insufficient available "+neededCoin+" balance on Bybit testnet. Order was not submitted.");
+ }catch(e){
+  await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='rejected',updated_at=? WHERE intent_id=? AND owner_id=? AND status='submitting'").bind(new Date().toISOString(),id,owner).run();
+  return out({submitted:false,intentId:id,status:"rejected",error:e instanceof Error?e.message:"Testnet preflight failed. Order was not submitted.",note:"No order-create request was sent to Bybit."},422);
+ }
+ try{
   const result=await submitBybitTestnetLimitOrder(credentials,order);
   await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='accepted',provider_order_id=?,provider_status=?,updated_at=? WHERE intent_id=? AND owner_id=? AND status='submitting'").bind(result.orderId,result.status,new Date().toISOString(),id,owner).run();
   return out({submitted:true,environment:"Bybit TESTNET",intentId:id,orderId:result.orderId,orderLinkId:result.orderLinkId,status:result.status,liveTrading:false});
