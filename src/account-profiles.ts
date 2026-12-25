@@ -12,12 +12,12 @@ const HOSTS: Record<string, string[]> = {
 export interface AccountProfileInput { provider: string; label: string; profileUrl?: string; email?: string; }
 export function validateAccountProfileInput(input: AccountProfileInput): string | null {
   const provider=input.provider, label=input.label.trim(), profileUrl=(input.profileUrl||"").trim(), email=(input.email||"").trim().toLowerCase();
-  if (!PROVIDERS.has(provider) || !label || label.length>100 || /[\\u0000-\\u001f\\u007f]/.test(label) || (!profileUrl && !email) || (profileUrl && email)) return "Provide a supported provider, printable label, and exactly one profile URL or email address.";
+  if (!PROVIDERS.has(provider) || !label || label.length>100 || /[\u0000-\u001f\u007f]/.test(label) || (!profileUrl && !email) || (profileUrl && email)) return "Provide a supported provider, printable label, and exactly one profile URL or email address.";
   if (profileUrl) {
     try { const parsed=new URL(profileUrl); if (parsed.protocol!=="https:" || parsed.username || parsed.password || parsed.hash || !(HOSTS[provider]||[]).includes(parsed.hostname)) return "Profile URL must use the official HTTPS domain for that provider."; }
     catch { return "Profile URL must use the official HTTPS domain for that provider."; }
   }
-  if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) return "Provide a valid email address for Gmail or Outlook.";
+  if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))) return "Provide a valid email address for Gmail or Outlook.";
   return null;
 }
 function json(data: unknown, status = 200): Response {
