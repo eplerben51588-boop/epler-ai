@@ -11,6 +11,8 @@ Verified official requirements:
 - Coins.ph API documentation supports Spot trading endpoints and distinguishes TRADE from USER_DATA permissions.
 - A separate Coins.ph Business / institutional API route is available for companies. Corporate trading/crypto services have a business-development route and may require KYB onboarding.
 
+Business development contact for corporate crypto / exchange services: `crypto-business@coins.ph` (published on Coins.ph Corporate Crypto Services). For general business payment partnership enquiries, Coins.ph also publishes `partners@coins.ph`.
+
 Sources:
 - https://support.coins.ph/hc/en-us/articles/11620395767193-How-to-set-up-API-for-Spot-Trade
 - https://docs.coins.ph/rest-api/
@@ -38,7 +40,7 @@ Decision:
 ## Maya official partner onboarding
 
 Verified official route:
-- Maya's Partner Journey says to contact the onboarding address linked on that page to gain access to Maya's platform and products. Existing partners should contact their assigned Relationship Manager.
+- Maya's Partner Journey says to contact the onboarding email linked on that page to gain access to Maya's platform and products. The site masks that email address behind a protected link, so use the contact link on the official page rather than guessing an address. Existing partners should contact their assigned Relationship Manager.
 - Maya states onboarding begins with scoping, merchant-account creation and sandbox access, then build, sandbox test/sign-off, acceptance approval and production transition. Its published estimates range from weeks to months.
 - Maya Payment V2 has a user-consent OAuth 2.0 authorization-code flow for its documented payment use case.
 - The reviewed public docs do not establish a third-party API for trading a consumer's Maya Crypto holdings. Payment and remittance APIs are not a crypto trading API.
@@ -60,6 +62,7 @@ Decision: keep Maya consumer-crypto trading disabled until Maya provides written
 
 Verified official route:
 - GCash API Portal says it is currently available only to selected partner organizations; prospective access is routed through a GCash account manager.
+- The official FAQ lists `api-portal-support@gcash.com` for API Portal support issues; it directs prospective partners to their GCash account manager for onboarding.
 - The FAQ lists `api-portal-support@gcash.com` for portal/subscription support issues, with the assigned account manager copied.
 - GCash for Business has a self-service merchant onboarding portal at https://business.gcash.com/; merchant registration alone does not imply access to the restricted API Portal.
 - GCrypto is a consumer crypto service, but reviewed public information does not establish a generally available third-party API for trading a user's GCrypto portfolio.
