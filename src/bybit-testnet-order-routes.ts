@@ -51,8 +51,8 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
  if(statusMatch&&req.method==="GET"){
   const row=await env.MEDIA_DB.prepare("SELECT i.order_link_id,i.provider_order_id,i.status,c.encrypted_credentials,c.status AS credential_status FROM bybit_testnet_order_intents i JOIN bybit_testnet_credentials c ON c.credential_id=i.credential_id AND c.owner_id=i.owner_id WHERE i.intent_id=? AND i.owner_id=?").bind(statusMatch[1],owner).first<Row>();
   if(!row)return out({error:"Testnet order not found."},404);
-  if(row.credential_status!=="confirmed"||!row.provider_order_id)return out({status:row.status,providerStatus:null,note:"No verified provider order is available."});
-  try{const credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));const state=await getBybitTestnetOrderStatus(credentials,String(row.order_link_id));await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET provider_status=?,status=CASE WHEN status='outcome_unknown' THEN 'accepted' ELSE status END,updated_at=? WHERE intent_id=? AND owner_id=?").bind(state.orderStatus,new Date().toISOString(),statusMatch[1],owner).run();return out({environment:"Bybit TESTNET",intentId:statusMatch[1],...state})}
+  if(row.credential_status!=="confirmed")return out({status:row.status,providerStatus:null,note:"Testnet credential is not active."});
+  try{const credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));const state=await getBybitTestnetOrderStatus(credentials,String(row.order_link_id));await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET provider_order_id=?,provider_status=?,status=CASE WHEN status='outcome_unknown' THEN 'accepted' ELSE status END,updated_at=? WHERE intent_id=? AND owner_id=?").bind(state.orderId,state.orderStatus,new Date().toISOString(),statusMatch[1],owner).run();return out({environment:"Bybit TESTNET",intentId:statusMatch[1],...state})}
   catch(e){return out({error:e instanceof Error?e.message:"Order status unavailable."},502)}
  }
  const match=url.pathname.match(/^\/api\/bybit-testnet\/orders\/([0-9a-f-]{36})\/(confirm|cancel)$/i);
