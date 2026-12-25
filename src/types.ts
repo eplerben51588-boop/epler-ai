@@ -29,5 +29,9 @@ export interface Env {
   COINSPH_EGRESS_IP_VERIFIED?: string;
   /** Explicit second-stage gate for exact-confirmation Coins.ph live Spot orders. Defaults off. */
   COINSPH_LIVE_TRADING_ENABLED?: string;
+  /** Separate approval that provider, operational, and security review is complete. Defaults off. */
+  COINSPH_LIVE_TRADING_REVIEWED?: string;
+  /** Separate gate proving execution-time risk and balance checks are implemented and tested. Defaults off. */
+  COINSPH_EXECUTION_RISK_CHECKS_VERIFIED?: string;
 }
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; }
