@@ -10,5 +10,12 @@ export interface Env {
   FAL_API_KEY?: string;
   /** Reviewed fal.ai model ID; configure as a non-secret Worker variable. */
   FAL_VIDEO_MODEL?: string;
+  /** Runway API key; configure as a Worker secret. */
+  RUNWAY_API_KEY?: string;
+  /** Replicate API token; configure as a Worker secret. */
+  REPLICATE_API_TOKEN?: string;
+  /** Reviewed Replicate model owner/name or immutable version hash. */
+  REPLICATE_VIDEO_MODEL?: string;
+  REPLICATE_VIDEO_VERSION?: string;
 }
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; }
