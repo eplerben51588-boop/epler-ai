@@ -57,7 +57,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
 - [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing.
 - [ ] Voice input and spoken responses.
-- [ ] User-controlled floating overlay.
+- [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
 - [ ] Local settings, notifications, and file sharing.
 - [ ] Offline capability discovery and model/resource limits.
