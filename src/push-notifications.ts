@@ -40,7 +40,7 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
   const raw=await request.text();if(raw.length>8192)return json({error:"Request too large."},413);
   let body:Record<string,unknown>;try{body=JSON.parse(raw) as Record<string,unknown>}catch{return json({error:"Invalid JSON."},400)}
   const token=typeof body.token==="string"?body.token.trim():"";
-  if(token.length<100||token.length>4096||!/^[A-Za-z0-9:_-]+$/.test(token))return json({error:"Invalid Firebase device token."},400);
+  if(token.length<100||token.length>4096||!/^[A-Za-z0-9:_.-]+$/.test(token))return json({error:"Invalid Firebase device token."},400);
   const now=new Date().toISOString();
   await env.MEDIA_DB.prepare("INSERT INTO market_alert_push_devices(device_token,owner_id,platform,created_at,updated_at) VALUES(?,?,'android',?,?) ON CONFLICT(device_token) DO UPDATE SET owner_id=excluded.owner_id,platform='android',updated_at=excluded.updated_at")
    .bind(token,session.ownerId,now,now).run();
