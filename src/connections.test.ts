@@ -148,12 +148,12 @@ describe("financial provider authorization isolation", () => {
 });
 
 describe("financial provider readiness declarations", () => {
-  it("declares only Coins.ph as an implemented read-only balance adapter", () => {
+  it("declares Coins.ph read-only balances and Spot order preflight, with live execution gated", () => {
     const providers = getFinancialProviderReadiness();
     expect(providers.find(provider => provider.provider === "coinsph")).toMatchObject({
-      status: "read_only_api_available",
-      connectionMode: "read_only_api_key",
-      supportedScopes: ["balances"]
+      status: "spot_trading_preflight_available",
+      connectionMode: "spot_api_key",
+      supportedScopes: ["balances", "trade_prepare"]
     });
   });
 
@@ -168,9 +168,9 @@ describe("financial provider readiness declarations", () => {
     }
   });
 
-  it("does not advertise trading, transfers, or withdrawals for Coins.ph", () => {
+  it("does not enable live trading, transfers, or withdrawals for Coins.ph", () => {
     const coins = getFinancialProviderReadiness().find(provider => provider.provider === "coinsph");
-    expect(coins?.supportedScopes).toEqual(["balances"]);
-    expect(coins?.explanation).toMatch(/trading, transfers, and withdrawals are not supported/i);
+    expect(coins?.supportedScopes).toEqual(["balances", "trade_prepare"]);
+    expect(coins?.explanation).toMatch(/live submission remains feature-flagged off/i);
   });
 });
