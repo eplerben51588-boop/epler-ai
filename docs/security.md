@@ -41,3 +41,22 @@ The initial private media asset API verifies Cloudflare Access JWT signatures an
 ## Social publishing and temporary media cleanup
 
 Social accounts must be connected through official OAuth flows with least-privilege scopes; never collect social-media passwords or store raw access tokens in client code. Publishing requires a clear approval showing the exact campaign, accounts, video count, dates, and schedule. A platform response or permalink must verify each post before the job is marked published. Failed or ambiguous posts must not trigger deletion of the only recoverable media copy. Optional post-publication cleanup may delete only EPLER AI-created temporary working files, never original user media. Keep minimal audit metadata, respect platform policies and quotas, and allow disconnect/revocation.
+
+
+## User-controlled app and account permissions
+
+Every connected app integration and native app-access feature must use an explicit, revocable permission grant. Before accessing private content, EPLER AI must show a just-in-time approval prompt that identifies:
+
+- The exact service and account.
+- The data requested (for example, Gmail message headers, message bodies, attachments, or a selected social inbox).
+- The purpose and task being performed.
+- Whether content will be transmitted to an AI/provider service or stored, and for how long.
+- The requested duration and how to revoke access.
+
+A grant is limited to the named service, account, data categories, purpose, and duration. It is not blanket permission for other apps or future tasks. Denial must leave the private content inaccessible. Revocation must stop future reads and actions and invalidate stored credentials where supported.
+
+Opening another app is not permission to inspect its screen, read its private data, or control it. Prefer official OAuth/API integrations with least-privilege scopes. Android Accessibility access, if ever offered, must be a separate opt-in with a clear explanation, visible active state, narrow task scope, and immediate stop control.
+
+Sending messages, emails, attachments, or public posts requires a separate confirmation that previews the recipient/destination, exact content, and attachments. A read-access grant never authorizes sending or publishing. A send approval applies only to that exact action; bulk or scheduled publishing requires a separate campaign approval.
+
+Keep a permission ledger with grant scope, timestamp, expiry, revocation, and audit outcome, without logging message bodies or secrets unnecessarily. Never infer consent from silence, prior approval, app installation, or an existing login session.
