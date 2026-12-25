@@ -107,8 +107,12 @@ export async function getBybitTestnetBalances(credentials:BybitTestnetCredential
 export async function getBybitTestnetOrderStatus(credentials:BybitTestnetCredentials,orderLinkId:string,request:FetchLike=fetch):Promise<{orderId:string;orderLinkId:string;orderStatus:string;cumExecQty:string;avgPrice:string}>{
   if(!/^[A-Za-z0-9_-]{8,36}$/.test(orderLinkId))throw new Error("Invalid order link ID.");
   const query="category=spot&orderLinkId="+encodeURIComponent(orderLinkId);
-  const payload=await signedGet(credentials,"/v5/order/realtime",query,request);
-  const result=payload.result as Record<string,unknown>|undefined,list=result?.list;
+  let payload=await signedGet(credentials,"/v5/order/realtime",query,request);
+  let result=payload.result as Record<string,unknown>|undefined,list=result?.list;
+  if(!Array.isArray(list)||!list.length){
+    payload=await signedGet(credentials,"/v5/order/history",query+"&limit=1",request);
+    result=payload.result as Record<string,unknown>|undefined;list=result?.list;
+  }
   if(!Array.isArray(list)||!list.length)throw new Error("Order status is not available yet.");
   const o=list[0] as Record<string,unknown>;
   if(o.orderLinkId!==orderLinkId||typeof o.orderId!=="string"||typeof o.orderStatus!=="string"||typeof o.cumExecQty!=="string"||typeof o.avgPrice!=="string")throw new Error("Bybit returned an unverifiable order status.");
