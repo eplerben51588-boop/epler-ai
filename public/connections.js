@@ -142,7 +142,9 @@ function render(){
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Disconnect failed.");await loadAccounts()}
      catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
     });
-    actions.append(rename,refresh,remove);line.append(label,actions);card.append(line);
+    actions.append(rename,remove);
+    if(!["binance","bybit"].includes(account.provider))actions.append(refresh);
+    line.append(label,actions);card.append(line);
     if(balanceSnapshots[account.connection_id]){
      const output=document.createElement("pre");output.className="balance-output";output.textContent=JSON.stringify(balanceSnapshots[account.connection_id],null,2);card.append(output);
     }
