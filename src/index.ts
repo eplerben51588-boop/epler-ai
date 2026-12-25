@@ -12,6 +12,7 @@ import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
 import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
 import { isConnectedProvider } from "./connected-providers";
+import { isValidAppPermissionCategorySet } from "./app-permissions";
 import { handleConnectionRoutes } from "./connections";
 import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
@@ -238,7 +239,7 @@ export default {
           !purpose || purpose.length > 500 || !Number.isInteger(duration) || duration < 1 || duration > 10080 ||
           categories.length < 1 || categories.length > 12 ||
           categories.some((category) => typeof category !== "string" || !allowedCategories.has(category)) ||
-          new Set(categories).size !== categories.length) {
+          !isValidAppPermissionCategorySet(provider, categories as string[])) {
         return json({ error: "Provide a supported service, exact account, purpose, one or more read-only data categories, and a duration from 1 minute to 7 days." }, 400);
       }
       const permissionId = crypto.randomUUID();
