@@ -180,3 +180,11 @@ function consumeSseEvents(input, flush = false) {
 
 renderMessage("assistant", welcomeMessage);
 checkConnection();
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
+      console.warn("EPLER AI offline shell could not be enabled:", error);
+    });
+  }, { once: true });
+}
