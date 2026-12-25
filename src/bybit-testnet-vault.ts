@@ -2,7 +2,7 @@ import type { Env } from "./types";
 import { requireSessionOwner } from "./auth";
 
 type Obj = Record<string, unknown>;
-const ORIGIN = "https://api-testnet.bybit.com";
+export const BYBIT_TESTNET_API_ORIGIN = "https://api-testnet.bybit.com";
 function reply(data: unknown, status=200): Response {
   return new Response(JSON.stringify(data), {status, headers: {"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 }
@@ -29,7 +29,7 @@ async function parseBody(request:Request):Promise<Obj|null> {
 }
 async function verifyTestnetKey(apiKey:string,apiSecret:string):Promise<string> {
   const ts=String(Date.now()), window="5000", signature=await hmac(apiSecret,ts+apiKey+window);
-  const response=await fetch(ORIGIN+"/v5/user/query-api",{method:"GET",headers:{"X-BAPI-API-KEY":apiKey,"X-BAPI-TIMESTAMP":ts,"X-BAPI-RECV-WINDOW":window,"X-BAPI-SIGN":signature,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
+  const response=await fetch(BYBIT_TESTNET_API_ORIGIN+"/v5/user/query-api",{method:"GET",headers:{"X-BAPI-API-KEY":apiKey,"X-BAPI-TIMESTAMP":ts,"X-BAPI-RECV-WINDOW":window,"X-BAPI-SIGN":signature,accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
   const text=await response.text();if(text.length>32768||!response.ok)throw new Error("Bybit testnet key verification failed.");
   const data=JSON.parse(text) as Obj;const result=data.result as Obj|undefined;
   if(data.retCode!==0||!result||result.apiKey!==apiKey||result.readOnly!==0||
