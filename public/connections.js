@@ -138,6 +138,32 @@ function render(){
      });
      actions.append(readBalance);
     }
+    if(account.provider==="coinsph"&&account.status==="connected"){
+     const prepareOrder=document.createElement("button");prepareOrder.type="button";prepareOrder.className="btn";prepareOrder.textContent="Prepare Spot limit order";
+     prepareOrder.addEventListener("click",async()=>{
+      const symbol=prompt("Coins.ph trading pair (example: BTCPHP):","BTCPHP");if(!symbol)return;
+      const side=(prompt("Side: BUY or SELL","BUY")||"").trim().toUpperCase();if(side!=="BUY"&&side!=="SELL"){alert("Choose BUY or SELL.");return}
+      const quantity=prompt("Exact base-asset quantity (example: 0.001):","0.001");if(!quantity)return;
+      const price=prompt("Exact limit price in quote currency:");if(!price)return;
+      prepareOrder.disabled=true;prepareOrder.textContent="Checking order…";
+      try{
+       const res=await fetch("/api/coinsph/orders/prepare",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({connectionId:account.connection_id,symbol,side,quantity,price})});
+       const data=await res.json();if(!res.ok)throw new Error(data.error||"Order preflight failed.");
+       const order=data.intent;
+       const details="Coins.ph Spot LIMIT order\\n"+order.side+" "+order.quantity+" "+order.symbol+" at "+order.price+"\\nEstimated quote notional: "+order.estimatedQuoteNotional+"\\nExpires: "+order.expiresAt+"\\n\\nProvider test-order preflight passed. Live order sent: NO.";
+       if(data.liveExecutionEnabled===true){
+        if(!confirm(details+"\\n\\nPlace this exact order now?"))return;
+        const confirmed=await fetch("/api/coinsph/orders/"+encodeURIComponent(order.intentId)+"/confirm",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({confirm:"PLACE_THIS_COINS_PH_ORDER"})});
+        const result=await confirmed.json();if(!confirmed.ok)throw new Error(result.note||result.error||"Order confirmation failed.");
+        alert(result.note||"Coins.ph accepted the order.");
+       }else{
+        alert(details+"\\n\\nLive submission is disabled in this build. No order has been placed.");
+       }
+      }catch(error){alert(error.message||"Could not prepare the Coins.ph order.");}
+      finally{prepareOrder.disabled=false;prepareOrder.textContent="Prepare Spot limit order";}
+     });
+     actions.append(prepareOrder);
+    }
     const refresh=document.createElement("button");refresh.type="button";refresh.className="btn";refresh.textContent="Refresh token";
     refresh.disabled=account.status==="disconnected";
     refresh.addEventListener("click",async()=>{
