@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import type { CampaignApprovalPlan } from "./campaign-approval";
+import { buildCampaignSchedule, zonedTimeToUtc } from "./campaign-scheduler";
+
+const plan: CampaignApprovalPlan = {
+  campaignId:"campaign-1",revision:"1",startDate:"2027-01-01",endDateInclusive:"2027-01-02",
+  timeZone:"Asia/Manila",niche:"general",videosPerDay:3,totalVideos:6,
+  postingTimes:["09:00","14:00","19:00"],platforms:["facebook","tiktok"],
+  accounts:[{platform:"facebook",accountId:"page-1"},{platform:"tiktok",accountId:"user-1"}],
+  provider:"fal.ai",modelId:"model",catalogRevision:"rev1",estimatedCostUsd:2,maxSpendUsd:3
+};
+describe("campaign scheduler",()=>{
+ it("creates three generation jobs per day and platform-specific scheduled posts",()=>{
+  const result=buildCampaignSchedule(plan,[
+   {platform:"facebook",accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok",accountId:"user-1",connectionId:"conn-tt"}
+  ]);
+  expect(result.generationJobs).toHaveLength(6);
+  expect(result.posts).toHaveLength(12);
+  expect(result.generationJobs[0].postKeys).toHaveLength(2);
+  expect(result.posts[0].scheduledAt).toBe("2027-01-01T01:00:00.000Z");
+  expect(new Set(result.posts.map(x=>x.idempotencyKey)).size).toBe(12);
+ });
+ it("uses the campaign timezone rather than server timezone",()=>{
+  expect(zonedTimeToUtc("2027-01-01","09:00","Asia/Manila")).toBe("2027-01-01T01:00:00.000Z");
+  expect(zonedTimeToUtc("2027-01-01","09:00","UTC")).toBe("2027-01-01T09:00:00.000Z");
+ });
+ it("rejects mismatched totals and missing platform accounts",()=>{
+  expect(()=>buildCampaignSchedule({...plan,totalVideos:9},[])).toThrow();
+  expect(()=>buildCampaignSchedule(plan,[{platform:"facebook",accountId:"page-1",connectionId:"conn-fb"}])).toThrow();
+ });
+});
