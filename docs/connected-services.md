@@ -136,6 +136,8 @@ The repository now includes a dedicated Coins.ph Spot limit-order adapter and a 
 - Real order submission is protected by the optional Worker variable `COINSPH_LIVE_TRADING_ENABLED=true`. It is not configured in the current environment and defaults to disabled. Do not enable it until security review, order reconciliation, risk/balance checks, and explicit deployment approval are complete.
 - New migration `0018_coinsph_order_intents.sql` must be applied to the intended D1 environment before these routes can operate. It has not been applied to the live database.
 - Coins.ph requires at least one IP address on the API-key whitelist. Cloudflare egress IP pinning must be assessed before asking the user to enable this key; do not ask the user to weaken the provider's IP restrictions.
+
+- **Static egress blocker:** Coins.ph requires at least one API-key IP whitelist entry. The current EPLER Worker has no verified static outbound IP. Cloudflare documents dedicated egress IPs for Gateway-proxied Workers VPC traffic as a Zero Trust Enterprise add-on; this is not configured in the user's account. The Coins.ph connect and order-preparation routes therefore fail closed unless `COINSPH_EGRESS_IP_VERIFIED=true` is set after a stable IP has actually been provisioned and whitelisted. Do not ask the user to disable Coins.ph IP restrictions or buy an upgrade as a prerequisite; an approved fixed-egress host is an alternative architecture if needed.
 - The adapter has not been tested against a real Coins.ph account or real API key. Unit tests cover permission-scope and order-input validation only.
 
 Official provider references:
