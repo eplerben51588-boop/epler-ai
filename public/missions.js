@@ -8,6 +8,6 @@ document.getElementById("generate-plan").addEventListener("click",async()=>{
 const goal=document.getElementById("goal").value.trim();
 if(!goal){status("Enter a mission goal first.");return}
 const button=document.getElementById("generate-plan");button.disabled=true;status("EPLER AI is drafting a plan…");
-try{const data=await api("/api/missions/draft",{method:"POST",body:JSON.stringify({goal})});document.getElementById("steps").value=(data.steps||[]).join("\\n");status(data.note||"Plan draft ready. Review it before saving.")}catch(e){status(e.message)}finally{button.disabled=false}
+try{const data=await api("/api/missions/draft",{method:"POST",body:JSON.stringify({goal})});document.getElementById("steps").value=(data.steps||[]).join("\n");status(data.note||"Plan draft ready. Review it before saving.")}catch(e){status(e.message)}finally{button.disabled=false}
 });
 document.getElementById("refresh").addEventListener("click",load);load();
