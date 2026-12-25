@@ -49,3 +49,8 @@ The API uses the verified Access `sub` claim as the owner key. It stores a priva
 - No antivirus, advanced media parser, transcoding, thumbnail generation, or provider submission is enabled.
 - Render jobs remain disabled until a real generation provider, durable job queue, quotas, pricing, and explicit cost approval are implemented.
 - No deployment or account-level configuration was performed.
+
+
+## Durable render job schema
+
+`migrations/0002_media_jobs.sql` defines the owner-scoped render job state table and indexes. It includes an owner-scoped idempotency key so retries cannot accidentally create duplicate paid requests. The schema alone does not execute jobs: a Queue/Workflow consumer, provider adapter, job API, cost estimate/approval record, retry policy, and status transitions must be implemented and tested before any render can be accepted.
