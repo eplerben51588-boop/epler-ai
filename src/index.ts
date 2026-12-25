@@ -8,7 +8,7 @@ import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
 import { verifyAccessIdentity } from "./access";
 
-const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
+const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 12_000;
