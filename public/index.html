@@ -164,6 +164,15 @@
       <br>Built with Cloudflare Workers AI
     </footer>
   </main>
+  <script>
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+          // The online app remains usable if offline installation is unavailable.
+        });
+      }, { once: true });
+    }
+  </script>
   <script src="chat.js" defer></script>
 </body>
 </html>
