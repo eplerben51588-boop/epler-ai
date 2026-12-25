@@ -204,3 +204,15 @@ Still required before private account access can be enabled: configure and test 
 - [ ] Add account-specific permission scopes so account connection never silently enables inbox reading, message sending, purchases, or publishing.
 
 The current screen is a catalog and navigation foundation only. Connect actions are deliberately disabled until real official OAuth flows exist. The listed services are not connected by this change.
+
+
+### Multi-account support per connected service
+
+- [x] Show an independent account count and a default target capacity of up to three accounts for every listed service in the Connect Accounts catalog; keep Add account disabled until a real provider connector is configured.
+- [ ] Implement provider-aware account limits from verified API capabilities and eligibility; three is the default target, not a promise that every provider permits three accounts.
+- [ ] Store each authorized account as a separate connection with a stable provider account identity and a user-editable label; never fabricate connected accounts or infer account identity from a display name.
+- [ ] Scope every permission grant, task, token, audit event, and action to the exact provider plus exact account; selecting one account must never silently authorize another account.
+- [ ] Support adding, relabeling, refreshing, and disconnecting accounts independently; disconnecting one account must not revoke or alter sibling accounts.
+- [ ] Enforce per-account OAuth state/PKCE, encrypted token storage, least-privilege scopes, token refresh/revocation, and reauthorization after revocation.
+
+The current catalog displays a planned capacity of up to three accounts per service and zero connected accounts. Add-account controls remain disabled: no provider OAuth connection, account listing, or token vault is active yet.
