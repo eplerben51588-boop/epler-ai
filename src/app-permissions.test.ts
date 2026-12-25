@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkActiveAppPermission, recheckAppPermission } from "./app-permissions";
+import { checkActiveAppPermission, recheckAppPermission, isValidAppPermissionCategorySet } from "./app-permissions";
 
 function fakeDb(row: Record<string, unknown> | null): D1Database {
   return {
@@ -48,5 +48,27 @@ describe("scoped app permission checks", () => {
   });
   it("accepts a fresh recheck only when the captured version still matches", async () => {
     await expect(recheckAppPermission(fakeDb(activeRow), scope, 3)).resolves.toBe(true);
+  });
+});
+
+
+describe("financial permission category separation", () => {
+  it("allows read-only balance and transaction scopes for Coins.ph", () => {
+    expect(isValidAppPermissionCategorySet("coinsph", ["balances", "transactions"])).toBe(true);
+  });
+  it("allows holdings and past-order history for an exchange", () => {
+    expect(isValidAppPermissionCategorySet("binance", ["positions", "order_history", "market_data"])).toBe(true);
+  });
+  it("rejects financial scopes for a non-financial provider", () => {
+    expect(isValidAppPermissionCategorySet("gmail", ["balances"])).toBe(false);
+  });
+  it("rejects messaging scopes for a financial provider", () => {
+    expect(isValidAppPermissionCategorySet("gcash", ["inbox", "balances"])).toBe(false);
+  });
+  it("allows normal messaging read scopes for Gmail", () => {
+    expect(isValidAppPermissionCategorySet("gmail", ["inbox", "profile"])).toBe(true);
+  });
+  it("rejects duplicate categories", () => {
+    expect(isValidAppPermissionCategorySet("maya", ["balances", "balances"])).toBe(false);
   });
 });
