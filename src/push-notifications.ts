@@ -59,8 +59,11 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
 }
 export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):Promise<{sent:number;failed:number;pending:number}>{
  if(!env.MEDIA_DB||!env.FCM_PROJECT_ID||!env.FCM_CLIENT_EMAIL||!env.FCM_PRIVATE_KEY)return{sent:0,failed:0,pending:0};
- const due=await env.MEDIA_DB.prepare("SELECT d.alert_id,d.device_token,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id WHERE d.status='pending' AND d.next_attempt_at<=? ORDER BY d.next_attempt_at LIMIT 30")
-  .bind(now.toISOString()).all<DeliveryRow>();
+ const expiredBefore=new Date(now.getTime()-24*60*60_000).toISOString();
+ await env.MEDIA_DB.prepare("UPDATE market_alert_push_deliveries SET status='failed',last_error='Alert expired before push delivery' WHERE status='pending' AND alert_id IN (SELECT alert_id FROM market_alert_events WHERE created_at<?)")
+  .bind(expiredBefore).run();
+ const due=await env.MEDIA_DB.prepare("SELECT d.alert_id,d.device_token,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30")
+  .bind(now.toISOString(),expiredBefore).all<DeliveryRow>();
  let sent=0,failed=0,pending=0,accessToken:string;
  try{accessToken=await googleAccessToken(env)}catch{return{sent:0,failed:0,pending:(due.results||[]).length}}
  for(const row of due.results||[]){
@@ -76,7 +79,7 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
      .bind(now.toISOString(),row.alert_id,row.device_token).run();sent++;continue;
    }
    const failure=await response.text();
-   const invalid=response.status===404||failure.includes("UNREGISTERED")||failure.includes("INVALID_ARGUMENT");
+   const invalid=response.status===404||failure.includes("UNREGISTERED");
    if(invalid){
     await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=?").bind(row.device_token).run();failed++;continue;
    }
