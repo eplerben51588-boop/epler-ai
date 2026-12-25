@@ -39,8 +39,11 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
  if(!match||req.method!=="POST")return out({error:"Testnet order route not found."},404);
  const [,id,action]=match,now=new Date().toISOString();
  if(action==="cancel"){
-  const r=await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='cancelled',updated_at=? WHERE intent_id=? AND owner_id=? AND status='pending_confirmation' AND created_at>datetime('now','-10 minutes')").bind(now,id,owner).run();
-  return r.meta.changes?out({cancelled:true,intentId:id}):out({error:"Order is not pending, has expired, or was not found."},409);
+  const pending=await env.MEDIA_DB.prepare("SELECT created_at FROM bybit_testnet_order_intents WHERE intent_id=? AND owner_id=? AND status='pending_confirmation'").bind(id,owner).first<{created_at:string}>();
+  if(!pending)return out({error:"Order is not pending or was not found."},409);
+  const age=Date.now()-Date.parse(pending.created_at);if(!Number.isFinite(age)||age<0||age>10*60*1000)return out({error:"Order preview expired. It cannot be confirmed or cancelled."},409);
+  const r=await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='cancelled',updated_at=? WHERE intent_id=? AND owner_id=? AND status='pending_confirmation'").bind(now,id,owner).run();
+  return r.meta.changes?out({cancelled:true,intentId:id}):out({error:"Order changed before cancellation."},409);
  }
  const row=await env.MEDIA_DB.prepare("SELECT i.*,c.encrypted_credentials,c.status AS credential_status FROM bybit_testnet_order_intents i JOIN bybit_testnet_credentials c ON c.credential_id=i.credential_id AND c.owner_id=i.owner_id WHERE i.intent_id=? AND i.owner_id=?").bind(id,owner).first<Row>();
  if(!row)return out({error:"Testnet order intent not found."},404);
