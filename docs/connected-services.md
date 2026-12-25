@@ -157,3 +157,18 @@ Provider-specific capability contracts and tests now distinguish public partner 
 Official references:
 - [Maya Developers](https://developers.maya.ph/) and [Maya API authentication/onboarding](https://developers.maya.ph/reference/basic-authentication).
 - [GCash API Portal FAQ](https://gcash.com/business/api-portal-faqs).
+
+
+## Market opportunity alert center (development branch)
+
+The Trading safety center now has a cloud-backed watchlist and persistent market-alert inbox.
+
+- Owners can watch up to five assets in the first version across crypto, Binance-listed memecoin symbols, stocks, forex, and supported commodities.
+- Cloud cron runs every minute and processes at most five due watchlist entries; each entry is scanned no more than once per 15 minutes.
+- A candidate must align across the selected timeframe and a higher confirmation timeframe (15m/1h/4h/1d paired with 4h or 1w) and reach a rule-based setup score of at least 75/100 before an inbox alert is stored.
+- Alerts are labelled BUY WATCH or SELL WATCH. The score measures rule alignment, not a win probability, certainty, expected return, or guaranteed outcome.
+- The current technical screen checks EMA trend, RSI zone, relative volume, recent range breakout, and ATR context. It does not yet verify news/social catalysts, order-book liquidity, spreads, fees, funding, portfolio exposure, or a strategy's out-of-sample profitability. It must not be used as a standalone real-money signal.
+- Crypto and memecoin symbols are sourced from Binance Spot; memecoin discovery is not automatic and only Binance-listed pairs can be watched. Stocks, forex, and commodities use Twelve Data and require `TWELVEDATA_API_KEY`. Unsupported symbols and unavailable feeds do not produce alerts.
+- The persistent inbox is available when the user returns, including alerts created while the phone is offline. The first implementation does not yet send Android push notifications, SMS, or email. Foreground dashboard refresh checks the inbox once per minute.
+- Alerts never submit orders. Any real order continues to require a separate exact-order authorization and confirmation; no alert can bypass risk checks or trading permissions.
+- Migration `0019_market_alerts.sql` must be applied to the intended D1 environment before watchlists and alert storage work. It has not been applied to the live database, and no production deployment has been made.
