@@ -468,7 +468,7 @@ These additions do not authorize automatic trading. The system remains analysis-
 ## Repository, CI, and push-delivery audit (2026-12-25)
 
 - [x] Keep all current work isolated on `epler-ai-foundation`; no merge to `main` or production deployment was performed.
-- [x] Record the current GitHub comparison: The initial comparison was 622 commits ahead and 4 behind, with merge base `f1aa8b5b0c474d65cb58426420033fd39d6c8275`. Seven audit commits were then added to the development branch; the expected comparison after this documentation commit is 629 ahead and 4 behind. Re-check before any future synchronization. Do not perform a blind merge, rebase, or force-push; first inspect the four main-only commits and resolve any overlap deliberately.
+- [x] Record the current GitHub comparison: The initial comparison was 622 commits ahead and 4 behind, with merge base `f1aa8b5b0c474d65cb58426420033fd39d6c8275`. Eight audit commits were then added to the development branch; the expected comparison after this documentation commit is 630 ahead and 4 behind. Re-check before any future synchronization. Do not perform a blind merge, rebase, or force-push; The four main-only commits were reviewed: their net file changes are limited to the CI workflow and roadmap; the development CI is stricter and includes retry handling, and the missing multi-account roadmap requirement is carried forward below. No blind merge, rebase, or force-push was performed.
 - [x] Extend CI browser-JavaScript syntax checks to include `public/trading.js`.
 - [x] Tighten FCM invalid-token handling: only delete a device registration when the Firebase response explicitly identifies the token as `UNREGISTERED`; generic HTTP 404 responses no longer cause token deletion.
 - [x] Add tests for explicit `UNREGISTERED` responses and for generic `NOT_FOUND`, `INVALID_ARGUMENT`, and server-error responses.
@@ -483,3 +483,14 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Keep migrations 0019 and 0020 unapplied in production until the owner explicitly approves a release and the D1 binding/schema plan has been reviewed.
 
 This audit is a development-branch record, not evidence of a passing CI run, live Firebase delivery, physical-device validation, or production activation.
+
+
+## Multi-account connection hub — reconciled roadmap item
+
+- [x] Carry forward the multi-account requirement documented in the main-branch-only roadmap update: the account hub should support multiple accounts per provider, targeting up to three by default where the provider permits it.
+- [ ] Keep each account independently labeled and managed, with its own connection state, OAuth scopes, permission grants, expiry, and disconnect/revoke controls. Never inherit permissions from another account.
+- [ ] Make account capacity provider-specific and configurable to respect official API/account limits rather than hard-coding three.
+- [ ] Complete official OAuth/API setup, encrypted token storage, account persistence, account identity verification, and provider-specific authorization before enabling Add account.
+- [ ] Test adding, switching, permission-isolating, and disconnecting multiple accounts for the same provider.
+
+This requirement is a product/UI roadmap item, not evidence that any third-party account is connected. The current account hub remains a scaffold until official provider flows are configured and tested.
