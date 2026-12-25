@@ -17,7 +17,7 @@ export function validateAccountProfileInput(input: AccountProfileInput): string 
     try { const parsed=new URL(profileUrl); if (parsed.protocol!=="https:" || parsed.username || parsed.password || parsed.hash || !(HOSTS[provider]||[]).includes(parsed.hostname)) return "Profile URL must use the official HTTPS domain for that provider."; }
     catch { return "Profile URL must use the official HTTPS domain for that provider."; }
   }
-  if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))) return "Provide a valid email address for Gmail or Outlook.";
+  if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return "Provide a valid email address for Gmail or Outlook.";
   return null;
 }
 function json(data: unknown, status = 200): Response {
