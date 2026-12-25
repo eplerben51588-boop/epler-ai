@@ -36,8 +36,22 @@ document.getElementById("chat-form").addEventListener("submit", (event) => {
 });
 clearButton?.addEventListener("click", clearConversation);
 
+window.eplerNativeVoiceResult = (transcript) => {
+  if (typeof transcript !== "string") return;
+  userInput.value = transcript;
+  userInput.dispatchEvent(new Event("input"));
+  userInput.focus();
+};
+
 if (!SpeechRecognitionAPI) {
-  if (voiceButton) { voiceButton.disabled = true; voiceButton.title = "Voice input is not supported by this browser."; }
+  if (voiceButton && window.EplerNative && typeof window.EplerNative.startVoiceInput === "function") {
+    voiceButton.addEventListener("click", () => {
+      if (!window.EplerNative.startVoiceInput()) renderMessage("assistant", "Android voice recognition could not be started.");
+    });
+  } else if (voiceButton) {
+    voiceButton.disabled = true;
+    voiceButton.title = "Voice input is not supported by this browser.";
+  }
 } else {
   speechRecognition = new SpeechRecognitionAPI();
   speechRecognition.lang = navigator.language || "en-US";
@@ -62,14 +76,20 @@ if (!SpeechRecognitionAPI) {
 }
 
 speakButton?.addEventListener("click", () => {
-  if (!lastAssistantReply || !("speechSynthesis" in window)) {
-    renderMessage("assistant", "Spoken replies are not available in this browser yet.");
+  if (!lastAssistantReply) {
+    renderMessage("assistant", "There is no reply to speak yet.");
     return;
   }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
-  utterance.lang = navigator.language || "en-US";
-  window.speechSynthesis.speak(utterance);
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
+    utterance.lang = navigator.language || "en-US";
+    window.speechSynthesis.speak(utterance);
+  } else if (window.EplerNative && typeof window.EplerNative.speak === "function") {
+    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready.");
+  } else {
+    renderMessage("assistant", "Spoken replies are not available in this browser yet.");
+  }
 });
 
 document.querySelectorAll("[data-open-app]").forEach((button) => {
