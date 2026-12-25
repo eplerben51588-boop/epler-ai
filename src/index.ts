@@ -48,6 +48,93 @@ export default {
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
     }
 
+    if (url.pathname === "/api/app-permissions") {
+      if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Permission storage is not configured. Access remains denied." }, 503);
+      if (request.method === "GET") {
+        const records = await env.MEDIA_DB.prepare(
+          "SELECT permission_id, provider, account_id, data_categories_json, purpose, requested_duration_minutes, status, created_at, approved_at, expires_at, revoked_at FROM app_permissions WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(owner.ownerId).all();
+        return json({ permissions: (records.results || []).map((row: Record<string, unknown>) => ({
+          permissionId: row.permission_id, provider: row.provider, accountId: row.account_id,
+          dataCategories: parseScopes(row.data_categories_json), purpose: row.purpose,
+          requestedDurationMinutes: row.requested_duration_minutes, status: row.status,
+          createdAt: row.created_at, approvedAt: row.approved_at, expiresAt: row.expires_at, revokedAt: row.revoked_at
+        })) });
+      }
+      const input = await readJsonBody(request, 8 * 1024);
+      if (input instanceof Response) return input;
+      const body = input as Record<string, unknown>;
+      const provider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "";
+      const accountId = typeof body.accountId === "string" ? body.accountId.trim() : "";
+      const purpose = typeof body.purpose === "string" ? body.purpose.trim() : "";
+      const categories = Array.isArray(body.dataCategories) ? body.dataCategories : [];
+      const duration = Number(body.durationMinutes);
+      const allowedProviders = new Set(["gmail", "facebook", "instagram", "threads", "tiktok", "whatsapp", "telegram"]);
+      const allowedCategories = new Set(["profile", "inbox", "messages", "media", "analytics", "contacts", "files"]);
+      if (!allowedProviders.has(provider) || !accountId || accountId.length > 200 ||
+          !purpose || purpose.length > 500 || !Number.isInteger(duration) || duration < 1 || duration > 10080 ||
+          categories.length < 1 || categories.length > 7 ||
+          categories.some((category) => typeof category !== "string" || !allowedCategories.has(category)) ||
+          new Set(categories).size !== categories.length) {
+        return json({ error: "Provide a supported service, exact account, purpose, one or more read-only data categories, and a duration from 1 minute to 7 days." }, 400);
+      }
+      const permissionId = crypto.randomUUID();
+      const now = new Date().toISOString();
+      await env.MEDIA_DB.batch([
+        env.MEDIA_DB.prepare("INSERT INTO app_permissions (permission_id, owner_id, provider, account_id, data_categories_json, purpose, requested_duration_minutes, status, permission_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?)")
+          .bind(permissionId, owner.ownerId, provider, accountId, JSON.stringify(categories), purpose, duration, now, now),
+        env.MEDIA_DB.prepare("INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) VALUES (?, ?, ?, 'requested', ?)")
+          .bind(crypto.randomUUID(), permissionId, owner.ownerId, now)
+      ]);
+      return json({ permissionId, status: "pending", requiresExplicitApproval: true, readOnly: true,
+        note: "No account data has been accessed. Approval to read never grants permission to send or publish." }, 201);
+    }
+
+    const appPermissionAction = url.pathname.match(/^\\/api\\/app-permissions\\/([0-9a-f-]{36})\\/(approve|deny|revoke)$/i);
+    if (appPermissionAction) {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Permission storage is not configured. Access remains denied." }, 503);
+      const [, permissionId, action] = appPermissionAction;
+      const current = await env.MEDIA_DB.prepare(
+        "SELECT permission_id, requested_duration_minutes, status FROM app_permissions WHERE permission_id = ? AND owner_id = ? LIMIT 1"
+      ).bind(permissionId, owner.ownerId).first<{ permission_id: string; requested_duration_minutes: number; status: string }>();
+      if (!current) return json({ error: "Permission request not found." }, 404);
+      const now = new Date().toISOString();
+      if (action === "approve") {
+        if (current.status !== "pending") return json({ error: "Only a pending permission request can be approved. Request a fresh grant instead." }, 409);
+        const expiresAt = new Date(Date.now() + current.requested_duration_minutes * 60_000).toISOString();
+        const result = await env.MEDIA_DB.prepare(
+          "UPDATE app_permissions SET status = 'approved', approved_at = ?, expires_at = ?, permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'pending'"
+        ).bind(now, expiresAt, now, permissionId, owner.ownerId).run();
+        if (!result.meta.changes) return json({ error: "Permission changed before approval. Refresh and review it again." }, 409);
+        await env.MEDIA_DB.prepare("INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) VALUES (?, ?, ?, 'approved', ?)")
+          .bind(crypto.randomUUID(), permissionId, owner.ownerId, now).run();
+        return json({ approved: true, permissionId, status: "approved", expiresAt,
+          note: "This grant is read-only. Sending and publishing always require separate exact-action confirmation." });
+      }
+      if (action === "deny") {
+        if (current.status !== "pending") return json({ error: "Only a pending request can be denied." }, 409);
+        await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare("UPDATE app_permissions SET status = 'denied', permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'pending'").bind(now, permissionId, owner.ownerId),
+          env.MEDIA_DB.prepare("INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) VALUES (?, ?, ?, 'denied', ?)").bind(crypto.randomUUID(), permissionId, owner.ownerId, now)
+        ]);
+        return json({ denied: true, permissionId, status: "denied" });
+      }
+      if (current.status !== "approved" && current.status !== "pending") return json({ error: "This permission is already inactive." }, 409);
+      await env.MEDIA_DB.batch([
+        env.MEDIA_DB.prepare("UPDATE app_permissions SET status = 'revoked', revoked_at = ?, permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status IN ('approved','pending')").bind(now, now, permissionId, owner.ownerId),
+        env.MEDIA_DB.prepare("UPDATE app_permission_tasks SET status = 'cancelled', updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'running'").bind(now, permissionId, owner.ownerId),
+        env.MEDIA_DB.prepare("INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) VALUES (?, ?, ?, 'revoked', ?)").bind(crypto.randomUUID(), permissionId, owner.ownerId, now)
+      ]);
+      return json({ revoked: true, permissionId, status: "revoked", cancelledRegisteredTasks: true,
+        note: "Future permission checks fail immediately. A provider request already accepted externally cannot be recalled by this service." });
+    }
+
     if (url.pathname === "/api/media/capabilities") {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
