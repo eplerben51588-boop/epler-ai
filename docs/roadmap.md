@@ -431,3 +431,17 @@ These additions do not authorize automatic trading. The system remains analysis-
 
 - [x] Explicitly block financial provider IDs from the generic OAuth start, callback, and configured-provider listing paths; require dedicated reviewed provider adapters before enabling them.
 - [ ] Implement separate provider-specific adapters, signature validation, account identity verification, least-privilege scopes, and credential revocation for each financial service.
+
+
+## Read-only exchange connection implementation
+
+- [x] Add server-side Binance HMAC-SHA256 signed API requests and verify account API restrictions before storing a key.
+- [x] Add Bybit V5 HMAC-SHA256 signed requests and verify the API key reports read-only access before storing it.
+- [x] Encrypt exchange API credentials with AES-256-GCM before storing ciphertext in D1.
+- [x] Add in-app credential entry modal that submits directly to the same-origin HTTPS Worker and clears fields after submission.
+- [x] Add explicit one-time balance read action with a five-minute exact-account permission and permission rechecks around the provider request.
+- [ ] Add automated tests for signature vectors, provider permission rejection, credential encryption, and route ownership.
+- [ ] Configure the Worker encryption secret and D1 binding in a future approved deployment; test with user-owned read-only API keys.
+- [ ] Verify official Coins.ph partner/API account scope; implement only after confirming read-only wallet balance access.
+- [ ] Evaluate Maya wallet-link eligibility separately from Maya merchant funding-account balance; do not conflate these products.
+- [ ] Keep GCash unavailable until a supported official consumer account integration is documented and approved.
