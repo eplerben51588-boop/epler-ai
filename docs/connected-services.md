@@ -105,3 +105,20 @@ The first provider-specific API-key connectors are Binance Spot account read and
 ### Coins.ph read-only adapter
 
 Coins.ph's official REST API documents HMAC-SHA256 signed USER_DATA endpoints, `GET /openapi/v1/api-keys`, and `GET /openapi/account/v3/crypto-accounts`. EPLER verifies that the submitted key is enabled and its API type is exactly `Read only` (not Spot, Convert, Crypto Wallet, Fiat, or Account). It then verifies the account identity using `GET /openapi/v1/account`. Balance reads re-check the key role and return only balance identifiers, currency, balance, and pending balance. See the [Coins.ph REST API documentation](https://docs.coins.ph/rest-api/).
+
+
+## Philippines financial provider readiness (development branch)
+
+The Connect Accounts API now returns an explicit `financialProviderStatus` capability list so the UI and future clients do not infer support from a catalog entry.
+
+| Provider | Current implementation status | Enabled data |
+|---|---|---|
+| Coins.ph | Read-only API-key adapter implemented; requires the user's own eligible read-only key and server-side secret configuration | Balance read only |
+| Maya | Not connectable yet; official partner API and product-specific approval required | None |
+| GCash | Not connectable yet; official partner API and product-specific approval required | None |
+
+Maya and GCash must not be connected through consumer password entry, OTP capture, screen scraping, or unofficial wallet automation. The adapter must be based on a verified official partner product, documented scopes, merchant/account eligibility, and provider-approved credentials. Payment, cash-in/cash-out, transfers, and bill-pay must remain separate exact-action workflows with explicit user confirmation and provider-side safeguards.
+
+Coins.ph's current adapter is limited to verifying that an API key is enabled with the exact `Read only` role and reading crypto-account balances. It is not a Coins.ph trading integration and does not support withdrawals or transfers. The user must configure the required encrypted-storage secret and D1 schema before this code can operate in a deployed environment.
+
+This readiness metadata is descriptive and fail-closed. It does not imply that a provider account is connected, that credentials exist, or that production has been deployed.
