@@ -230,10 +230,13 @@ export default {
       const categories = Array.isArray(body.dataCategories) ? body.dataCategories : [];
       const duration = Number(body.durationMinutes);
       
-      const allowedCategories = new Set(["profile", "inbox", "messages", "media", "analytics", "contacts", "files"]);
+      const allowedCategories = new Set([
+        "profile", "inbox", "messages", "media", "analytics", "contacts", "files",
+        "balances", "transactions", "positions", "order_history", "market_data"
+      ]);
       if (!isConnectedProvider(provider) || !accountId || accountId.length > 200 ||
           !purpose || purpose.length > 500 || !Number.isInteger(duration) || duration < 1 || duration > 10080 ||
-          categories.length < 1 || categories.length > 7 ||
+          categories.length < 1 || categories.length > 12 ||
           categories.some((category) => typeof category !== "string" || !allowedCategories.has(category)) ||
           new Set(categories).size !== categories.length) {
         return json({ error: "Provide a supported service, exact account, purpose, one or more read-only data categories, and a duration from 1 minute to 7 days." }, 400);
