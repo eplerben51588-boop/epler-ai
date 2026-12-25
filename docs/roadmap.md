@@ -295,6 +295,8 @@ This phase covers research and analysis across global financial markets. It is a
 - [ ] Cover memecoins and newly launched tokens, including holder concentration, deployer history where verifiable, liquidity locks, contract permissions, honeypot indicators, wash trading, coordinated promotion, and rug-pull risks.
 - [ ] Cover forex, currency rates, interest rates, inflation, central-bank policy, macroeconomic releases, and cross-currency relationships.
 - [ ] Cover commodities including precious and industrial metals, energy, and agricultural products; distinguish spot, futures, CFDs, and other instruments and their specific risks.
+- [x] Add an authenticated Binance public spot-candle adapter (`GET /api/market/live-candles`) for crypto pairs, with bounded intervals/limits, response validation, timeout, provider provenance, and explicit unsupported-market errors; other asset classes still need licensed/provider-specific adapters.
+- [x] Add an authenticated historical moving-average crossover backtest (`POST /api/trading/backtest`) with configurable capital, position fraction, fees, slippage, trade log, equity curve, drawdown, win rate, profit factor, and seeded Monte Carlo resampling; simulation assumptions and limitations are returned with results.
 - [ ] Build a continuously updated financial knowledge base from licensed/authorized market feeds, exchange data, official filings, central-bank/statistical releases, reputable news, research, and public social-media signals.
 - [ ] Track source provenance, timestamps, freshness, conflicts, reliability, and potential manipulation; never treat social-media claims as verified facts.
 - [ ] Respect data-provider licenses, exchange terms, privacy, rate limits, and platform policies.
@@ -373,9 +375,9 @@ This phase covers research and analysis across global financial markets. It is a
 
 ### Delivery order and release gates
 
-1. [ ] Reliable market-data adapters, source-quality/freshness checks, and historical data.
+1. [ ] Reliable market-data adapters, source-quality/freshness checks, and historical data. (Initial Binance spot crypto candles are implemented; broader asset coverage and feed-quality aggregation remain.)
 2. [ ] Chart/technical analysis and multi-market research dashboards.
-3. [ ] Prediction evaluation, backtesting, paper trading, and strategy validation.
+3. [ ] Prediction evaluation, backtesting, paper trading, and strategy validation. (A first historical crossover backtest and Monte Carlo resampling endpoint are implemented; robust multi-strategy and persistent paper trading remain.)
 4. [ ] Risk engine, no-trade gate, portfolio controls, audit trail, and kill switch.
 5. [ ] Official read-only account connections and balance/position reconciliation.
 6. [ ] Optional live order execution only after sandbox verification, security review, owner enablement, and exact per-order confirmation.
