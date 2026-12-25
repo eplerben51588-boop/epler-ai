@@ -85,7 +85,8 @@ class MainActivity : Activity() {
         fun speak(text: String): Boolean {
             if (!isTrustedPage() || text.isBlank() || text.length > 4000) return false
             return try {
-                textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "epler-ai-reply") != TextToSpeech.ERROR
+                val engine = textToSpeech ?: return false
+                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "epler-ai-reply") != TextToSpeech.ERROR
             } catch (_: Exception) { false }
         }
 
