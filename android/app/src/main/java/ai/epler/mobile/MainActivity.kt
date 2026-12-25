@@ -22,7 +22,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingFileChooser: android.webkit.ValueCallback<Array<Uri>>? = null
     private var textToSpeech: TextToSpeech? = null
-    private val trustedHost = Uri.parse(BuildConfig.EPLER_AI_URL).host
+    private val trustedOrigin = Uri.parse(BuildConfig.EPLER_AI_URL)
     private val appPackages = mapOf(
         "gmail" to "com.google.android.gm",
         "facebook" to "com.facebook.katana",
@@ -35,7 +35,7 @@ class MainActivity : Activity() {
 
     private fun isTrustedPage(): Boolean {
         val uri = Uri.parse(webView.url ?: return false)
-        return uri.scheme == "https" && uri.host == trustedHost
+        return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
     }
 
     inner class EplerBridge {
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
-                    if (uri.scheme == "https" && uri.host == trustedHost) return false
+                    if (uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port) return false
                     if (uri.scheme == "https" || uri.scheme == "mailto" || uri.scheme == "tel") {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
                     }
