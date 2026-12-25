@@ -60,14 +60,14 @@ function render(){
    const kind=document.createElement("div");kind.className="kind";kind.textContent=labels[group];nameWrap.append(name,kind);head.append(logo,nameWrap);
    const desc=document.createElement("p");desc.className="desc";desc.textContent=service.desc;
    const readiness=financialProviderStatus.find(item=>item&&item.provider===service.id);
+   let capability=null;
    if(readiness){
-    const capability=document.createElement("p");capability.className="kind";
+    capability=document.createElement("p");capability.className="kind";
     capability.textContent=typeof readiness.explanation==="string"?readiness.explanation:
      readiness.status==="read_only_api_available"?"Read-only balance access available.":
      readiness.status==="official_partner_integration_required"?"Official partner integration required; connection disabled.":
      "Dedicated provider adapter not available.";
-    card.append(head,desc,capability);
-   }else card.append(head,desc);
+   }
    const foot=document.createElement("div");foot.className="foot";
    const count=accountCounts[service.id]||0,limit=accountLimit(service);
    const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
@@ -89,7 +89,7 @@ function render(){
     }catch(error){alert(error.message||"Could not start authorization.");connect.disabled=false;connect.textContent=configured?"Add account":"Not available yet";}
    });
    const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
-   foot.append(state,connect);card.append(head,desc,accountHint,foot);
+   foot.append(state,connect);card.append(head,desc);if(capability)card.append(capability);card.append(accountHint,foot);
    const canSaveProfile=["facebook","youtube","instagram","threads","tiktok","gmail","outlook"].includes(service.id);
    if(canSaveProfile){
     const addProfile=document.createElement("button");addProfile.type="button";addProfile.className="btn";addProfile.textContent="Save profile / email";
