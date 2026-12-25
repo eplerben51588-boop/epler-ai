@@ -17,5 +17,7 @@ export interface Env {
   /** Reviewed Replicate model owner/name or immutable version hash. */
   REPLICATE_VIDEO_MODEL?: string;
   REPLICATE_VIDEO_VERSION?: string;
+  /** Reviewed, non-secret model catalog JSON; do not store API keys here. */
+  MEDIA_MODEL_CATALOG_JSON?: string;
 }
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; }
