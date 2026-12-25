@@ -24,7 +24,7 @@ export function validateMarketWatch(value:Record<string,unknown>):{ok:true;marke
  const market=value.market, symbol=typeof value.symbol==="string"?value.symbol.trim().toUpperCase():"", timeframe=value.timeframe??"1h";
  if(!["crypto","memecoin","stock","forex","commodity"].includes(String(market)))return{ok:false,error:"Choose crypto, memecoin, stock, forex, or commodity."};
  if(typeof timeframe!=="string"||!["15m","1h","4h","1d"].includes(timeframe))return{ok:false,error:"Choose a supported scan timeframe: 15m, 1h, 4h, or 1d."};
- const validSymbol=market==="forex"?/^[A-Z]{3}\/[A-Z]{3}$/.test(symbol):/^[A-Z0-9._-]{1,24}$/.test(symbol);
+ const validSymbol=market==="forex"?/^[A-Z]{3}\/[A-Z]{3}$/.test(symbol):market==="commodity"?/^[A-Z0-9._/-]{1,24}$/.test(symbol):/^[A-Z0-9._-]{1,24}$/.test(symbol);
  if(!validSymbol)return{ok:false,error:market==="forex"?"Use a forex pair like EUR/USD.":"Use a supported provider symbol, such as BTCUSDT or AAPL."};
  if((market==="crypto"||market==="memecoin")&&!/^[A-Z0-9]{5,24}$/.test(symbol))return{ok:false,error:"Crypto and memecoin watchlists currently require a Binance Spot symbol such as BTCUSDT or PEPEUSDT."};
  return{ok:true,market:market as MarketAlertMarket,symbol,timeframe};
