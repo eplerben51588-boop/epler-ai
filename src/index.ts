@@ -53,6 +53,36 @@ export default {
       if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
       if (owner instanceof Response) return owner;
+      if (url.pathname === "/api/missions/draft" && request.method === "POST") {
+        const input = await readJsonBody(request, 4 * 1024);
+        if (input instanceof Response) return input;
+        const goal = input && typeof input === "object" && !Array.isArray(input) && typeof (input as Record<string, unknown>).goal === "string"
+          ? String((input as Record<string, unknown>).goal).trim() : "";
+        if (!goal || goal.length > 1000) return json({ error: "Provide a mission goal from 1 to 1,000 characters." }, 400);
+        try {
+          const generated = await env.AI.run(MODEL_ID, {
+            messages: [
+              { role: "system", content: "Create a practical, safe plan for the user's goal. Return only valid JSON in this exact shape: {\\"steps\\":[\\"step 1\\",\\"step 2\\"]}. Produce 3 to 8 concise steps, each under 250 characters. This is planning only: do not claim to perform actions, do not request credentials, and do not include instructions to bypass permissions or safety controls." },
+              { role: "user", content: goal }
+            ],
+            max_tokens: 700,
+            temperature: 0.2
+          }) as { response?: unknown };
+          const raw = typeof generated.response === "string" ? generated.response : "";
+          const jsonMatch = raw.match(/\\{[\\s\\S]*\\}/);
+          if (!jsonMatch) return json({ error: "The planner did not return a valid plan. Please try again or enter steps manually." }, 502);
+          const parsed = JSON.parse(jsonMatch[0]) as { steps?: unknown };
+          if (!Array.isArray(parsed.steps) || parsed.steps.length < 3 || parsed.steps.length > 8 ||
+              parsed.steps.some((step) => typeof step !== "string" || !step.trim() || step.trim().length > 300)) {
+            return json({ error: "The generated plan did not pass validation. Please try again." }, 502);
+          }
+          return json({ goal, steps: parsed.steps.map((step: string) => step.trim()), saved: false,
+            note: "Review and edit these steps, then choose Save mission plan. No external action has been executed." });
+        } catch (error) {
+          console.error("EPLER AI mission planning failed:", error);
+          return json({ error: "The mission planner is temporarily unavailable. You can enter steps manually." }, 502);
+        }
+      }
       if (!env.MEDIA_DB) return json({ error: "Mission storage is not configured. No task was created." }, 503);
       if (url.pathname === "/api/missions" && request.method === "GET") {
         const rows = await env.MEDIA_DB.prepare(
