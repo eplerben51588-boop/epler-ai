@@ -71,3 +71,26 @@ function isSafePermalink(value: string): boolean {
     return false;
   }
 }
+
+
+export type AffiliateLinkPlacement =
+  | "native_product_link_field"
+  | "caption"
+  | "native_product_link_field_and_caption";
+
+/**
+ * Prefer a platform's dedicated field only when it accepts the affiliate URL.
+ * A catalog-only product tag is not an arbitrary URL field; its adapter must
+ * resolve and validate the matching catalog item separately.
+ */
+export function selectAffiliateLinkPlacement(
+  nativeAffiliateUrlFieldAvailable: boolean,
+  alsoIncludeInCaption = false
+): AffiliateLinkPlacement {
+  if (nativeAffiliateUrlFieldAvailable) {
+    return alsoIncludeInCaption
+      ? "native_product_link_field_and_caption"
+      : "native_product_link_field";
+  }
+  return "caption";
+}
