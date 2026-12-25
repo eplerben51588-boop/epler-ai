@@ -193,3 +193,14 @@ The first permission-management foundation is present on the development branch:
 - A permission screen linked from the main workspace.
 
 Still required before private account access can be enabled: configure and test Cloudflare Access authentication and D1; apply migration 0007; implement official provider OAuth flows and encrypted server-side token storage; wire every provider read to a fresh permission/task-version check; add race-condition and provider-specific integration tests. Revocation cancels registered tasks in the database, but cannot recall a request already accepted by an external provider. Sending and publishing remain separate capabilities and are not included in read grants. No account integration is active yet.
+
+
+## In-app account connection hub
+
+- [x] Add a searchable Connect Accounts screen for social networks, messaging, email, shopping/seller platforms, and other channels.
+- [x] Add the hub to the main chat navigation.
+- [ ] Implement provider-specific official OAuth authorization, callback validation, encrypted token vault storage, account listing, disconnect, and token revocation.
+- [ ] Enable each Connect button only after the provider's developer app, redirect URI, secrets, permissions, and API eligibility have been configured and tested.
+- [ ] Add account-specific permission scopes so account connection never silently enables inbox reading, message sending, purchases, or publishing.
+
+The current screen is a catalog and navigation foundation only. Connect actions are deliberately disabled until real official OAuth flows exist. The listed services are not connected by this change.
