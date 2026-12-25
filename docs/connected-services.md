@@ -128,7 +128,7 @@ This readiness metadata is descriptive and fail-closed. It does not imply that a
 
 The repository now includes a dedicated Coins.ph Spot limit-order adapter and a D1 exact-order intent ledger.
 
-- A separate connection mode accepts an enabled API key with exactly `Enable Spot` and `Enable Account` permissions. It rejects any additional Convert, Crypto Wallet, Fiat, transfer, or withdrawal scope.
+- A separate connection mode accepts an enabled API key with exactly `Enable Spot` and `Enable Account` permissions. Coins.ph currently allows one API key per account, so switching from a Read only key may require deleting/replacing that key in Coins.ph first. It rejects any additional Convert, Crypto Wallet, Fiat, transfer, or withdrawal scope.
 - Coins.ph credentials are encrypted server-side with the existing AES-256-GCM key. The key is never placed in browser storage, source control, chat, or logs.
 - Only Spot `LIMIT` orders with `GTC` time-in-force are supported in this first adapter. Market orders are deliberately excluded to avoid unbounded execution price.
 - The prepare route verifies the currently enabled API-key scopes, confirms the trading pair exists, and calls the provider's `POST /openapi/v1/order/test` preflight endpoint. It creates a five-minute pending order intent but sends no live order.
