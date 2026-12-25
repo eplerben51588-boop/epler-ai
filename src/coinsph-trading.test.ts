@@ -13,7 +13,7 @@ describe("Coins.ph Spot trading key scope", () => {
       { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Crypto Wallet"] },
       { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Fiat"] },
       { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Convert"] }
-    ]) expect(() => assertCoinsSpotTradingKey(row, "spot-key")).toThrow(/Spot only/i);
+    ]) expect(() => assertCoinsSpotTradingKey(row, "spot-key")).toThrow(/Spot and Account/i);
   });
   it("rejects a different key record", () => {
     expect(() => assertCoinsSpotTradingKey({ apiKey: "other", status: "ENABLE", apiType: ["Enable Spot"] }, "spot-key")).toThrow();
