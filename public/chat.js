@@ -16,7 +16,14 @@ let lastAssistantReply = "";
 
 const welcomeMessage = "Hello. I'm EPLER AI. What would you like to work on?";
 let chatHistory = [];
+const MAX_CHAT_HISTORY_MESSAGES = 20;
 let isProcessing = false;
+
+function trimChatHistory() {
+  while (chatHistory.length > MAX_CHAT_HISTORY_MESSAGES) chatHistory.shift();
+  // Keep the retained context aligned to a complete user turn.
+  if (chatHistory[0]?.role === "assistant") chatHistory.shift();
+}
 
 userInput.addEventListener("input", () => {
   userInput.style.height = "auto";
@@ -197,6 +204,7 @@ async function sendMessage() {
   userInput.style.height = "auto";
   typingIndicator?.classList.add("visible");
   chatHistory.push({ role: "user", content: message });
+  trimChatHistory();
 
   let assistantParagraph;
   let responseText = "";
@@ -261,8 +269,10 @@ async function sendMessage() {
 
     if (!responseText) {
       assistantParagraph.textContent = "I didn't receive a response. Please try again.";
+      chatHistory.pop();
     } else {
       chatHistory.push({ role: "assistant", content: responseText });
+      trimChatHistory();
       lastAssistantReply = responseText;
     }
   } catch (error) {
