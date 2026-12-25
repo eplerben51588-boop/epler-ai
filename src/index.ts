@@ -7,6 +7,7 @@
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
 import { verifyAccessIdentity } from "./access";
+import { buildCampaignPlan } from "./campaign";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -53,6 +54,22 @@ export default {
 
     if (url.pathname.startsWith("/api/media/assets")) {
       return handleMediaAssets(request, env, url);
+    }
+
+    if (url.pathname === "/api/campaigns/plan") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const declaredLength = Number(request.headers.get("content-length") || "0");
+      if (declaredLength > 16 * 1024) return json({ error: "Campaign plan request is too large." }, 413);
+      let input: unknown;
+      try {
+        const raw = await request.text();
+        if (new TextEncoder().encode(raw).byteLength > 16 * 1024) return json({ error: "Campaign plan request is too large." }, 413);
+        input = JSON.parse(raw);
+      } catch {
+        return json({ error: "Request body must be valid JSON." }, 400);
+      }
+      const result = buildCampaignPlan(input);
+      return result.ok ? json(result.plan) : json({ error: result.error }, 400);
     }
 
     if (url.pathname === "/api/chat") {
