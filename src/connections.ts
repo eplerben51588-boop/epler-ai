@@ -171,6 +171,48 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     auth.searchParams.set("state", state); auth.searchParams.set("code_challenge", challenge); auth.searchParams.set("code_challenge_method", "S256");
     return reply({ authorizationUrl: auth.toString(), expiresAt: expires, provider, note: "Continue on the provider's official sign-in page. EPLER AI never asks for your password." });
   }
+  const refresh = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})\\/refresh$/i);
+  if (refresh && request.method === "POST") {
+    const account = await env.MEDIA_DB.prepare("SELECT provider,account_id,token_ciphertext,status FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status IN ('connected','needs_reauthorization')")
+      .bind(refresh[1], owner).first<{ provider:string; account_id:string; token_ciphertext:string|null; status:string }>();
+    if (!account || !account.token_ciphertext) return reply({ error: "Connected account credentials are unavailable. Reconnect this account." }, 404);
+    const config = configs(env)[account.provider];
+    if (!config || !isValidOAuthProviderConfig(config)) return reply({ error: "Provider OAuth configuration is unavailable." }, 503);
+    try {
+      const stored = JSON.parse(await decrypt(env, account.token_ciphertext)) as { accessToken?:unknown; refreshToken?:unknown };
+      if (typeof stored.refreshToken !== "string" || !stored.refreshToken) return reply({ error: "This provider did not issue a refresh token. Reconnect the account." }, 409);
+      const tokenRes = await fetch(config.tokenUrl, {
+        method:"POST", headers:{"content-type":"application/x-www-form-urlencoded",accept:"application/json"},
+        body:new URLSearchParams({grant_type:"refresh_token",refresh_token:stored.refreshToken,client_id:config.clientId,client_secret:config.clientSecret}),
+        signal:AbortSignal.timeout(10000)
+      });
+      if (!tokenRes.ok) {
+        let oauthError = "";
+        try { const body=await tokenRes.json() as Record<string,unknown>; oauthError=typeof body.error==="string"?body.error:""; } catch {}
+        if (oauthError==="invalid_grant" || oauthError==="invalid_token") {
+          await env.MEDIA_DB.prepare("UPDATE connected_accounts SET status='needs_reauthorization',updated_at=? WHERE connection_id=? AND owner_id=?")
+            .bind(new Date().toISOString(),refresh[1],owner).run();
+          return reply({error:"Provider rejected the refresh token. Reconnect this account."},409);
+        }
+        return reply({error:"The provider could not refresh the account token. Try again later."},502);
+      }
+      const token=await tokenRes.json() as Record<string,unknown>;
+      if (typeof token.access_token!=="string" || !token.access_token || token.access_token.length>20000 ||
+          (token.refresh_token!==undefined && (typeof token.refresh_token!=="string" || !token.refresh_token || token.refresh_token.length>20000))) {
+        return reply({error:"The provider returned an invalid refreshed token."},502);
+      }
+      const refreshToken=typeof token.refresh_token==="string"?token.refresh_token:stored.refreshToken;
+      const encrypted=await encrypt(env,JSON.stringify({accessToken:token.access_token,refreshToken}));
+      const now=new Date().toISOString(), expires=getOAuthTokenExpiry(token.expires_in);
+      await env.MEDIA_DB.prepare("UPDATE connected_accounts SET token_ciphertext=?,token_vault_reference=?,token_expires_at=?,status='connected',updated_at=? WHERE connection_id=? AND owner_id=?")
+        .bind(encrypted,"encrypted-d1:"+refresh[1],expires,now,refresh[1],owner).run();
+      return reply({refreshed:true,connectionId:refresh[1],expiresAt:expires});
+    } catch (error) {
+      console.error("OAuth refresh failed:",error instanceof Error?error.message:"unknown");
+      return reply({error:"Token refresh failed. No new credentials were confirmed."},502);
+    }
+  }
+
   const rename = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})$/i);
   if (rename && request.method === "PATCH") {
     let body: unknown;
