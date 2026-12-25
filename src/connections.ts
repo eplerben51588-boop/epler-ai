@@ -167,19 +167,20 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       const profile = await readBoundedOAuthJson(profileRes);
       const accountId = String(profile.id ?? profile.sub ?? profile.user_id ?? "").trim();
       if (!accountId || accountId.length > 200) throw new Error("Stable account ID missing");
-      const existing = await env.MEDIA_DB.prepare("SELECT connection_id FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?")
-        .bind(tx.owner_id, tx.provider, accountId).first<{ connection_id: string }>();
-      const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM connected_accounts WHERE owner_id=? AND provider=? AND status IN ('connected','needs_reauthorization')")
-        .bind(tx.owner_id, tx.provider).first<{ total: number }>();
       const maximum = Number.isInteger(config.maxAccounts) && config.maxAccounts! > 0 ? config.maxAccounts! : 3;
-      if (!existing && (count?.total || 0) >= maximum) throw new Error("Provider account limit reached");
-      const connectionId = existing?.connection_id || crypto.randomUUID();
+      const connectionId = crypto.randomUUID();
       const vault = await encrypt(env, JSON.stringify({ accessToken: token.access_token, refreshToken: typeof token.refresh_token === "string" ? token.refresh_token : null }));
       const label = String(profile.name ?? profile.email ?? profile.username ?? accountId).slice(0, 120);
       const expires = getOAuthTokenExpiry(token.expires_in);
-      await env.MEDIA_DB.prepare("INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) VALUES (?,?,?,?,?,?,?,'connected',?,?,?,?) ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference=excluded.token_vault_reference,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=excluded.token_expires_at")
-        .bind(connectionId, tx.owner_id, tx.provider, accountId, label, "encrypted-d1:" + connectionId, JSON.stringify(config.scopes), now, now, vault, expires).run();
-      return reply({ connected: true, provider: tx.provider, account: { connectionId, accountId, label, status: "connected" }, note: "Linking does not grant permission to read private data, send messages, or publish." });
+      // Enforce the provider limit in the same SQLite statement as the insert/upsert.
+      // This avoids two concurrent OAuth callbacks both passing a stale COUNT check.
+      const saved = await env.MEDIA_DB.prepare("INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) SELECT ?,?,?,?,?,?,?, 'connected',?,?,?,? WHERE EXISTS (SELECT 1 FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?) OR (SELECT COUNT(*) FROM connected_accounts WHERE owner_id=? AND provider=? AND status IN ('connected','needs_reauthorization')) < ? ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference=excluded.token_vault_reference,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=excluded.token_expires_at")
+        .bind(connectionId, tx.owner_id, tx.provider, accountId, label, "encrypted-d1:" + connectionId, JSON.stringify(config.scopes), now, now, vault, expires, tx.owner_id, tx.provider, accountId, tx.owner_id, tx.provider, maximum).run();
+      if (!saved.meta.changes) throw new Error("Provider account limit reached");
+      const stored = await env.MEDIA_DB.prepare("SELECT connection_id FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?")
+        .bind(tx.owner_id, tx.provider, accountId).first<{ connection_id: string }>();
+      if (!stored) throw new Error("Connected account could not be verified");
+      return reply({ connected: true, provider: tx.provider, account: { connectionId: stored.connection_id, accountId, label, status: "connected" }, note: "Linking does not grant permission to read private data, send messages, or publish." });
     } catch (error) {
       console.error("OAuth callback failed:", error instanceof Error ? error.message : "unknown");
       return reply({ error: "Authorization could not be completed. No connected account was confirmed." }, 502);
