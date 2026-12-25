@@ -57,7 +57,7 @@ async function providerKeyInfo(credentials: Credentials): Promise<Obj> {
   } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(size); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
   if (!response.ok || !data || typeof data !== "object" || Array.isArray(data)) throw new Error("Bybit API key verification failed.");
   const result = data as Obj;
   if (result.retCode !== 0 || !result.result || typeof result.result !== "object" || Array.isArray(result.result)) {
@@ -122,7 +122,7 @@ async function body(request: Request): Promise<Obj | Response> {
   const bytes = new Uint8Array(size); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   try {
-    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "A JSON object is required." }, 400);
     return parsed as Obj;
   } catch { return json({ error: "A valid JSON object is required." }, 400); }
