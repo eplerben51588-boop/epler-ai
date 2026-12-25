@@ -22,7 +22,7 @@ import { runBacktest, validateBacktestInput } from "./trading-lab";
 import { fetchPublicMarketCandles, fetchTwelveDataCandles } from "./market-data";
 import { rankMarketCandidate, validateScanSymbols } from "./market-scanner";
 import { listPaperPortfolios, createPaperPortfolio, getPaperPortfolio, executePaperOrder } from "./paper-trading";
-import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./scheduled-trades";
+import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./scheduled-trades";\nimport { handleTradingAuthorizationRoutes } from "./trading-authorizations";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -56,7 +56,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/scheduled-trades" || url.pathname.startsWith("/api/scheduled-trades/")) {
+    if (url.pathname === "/api/trading-authorizations" || url.pathname.startsWith("/api/trading-authorizations/")) {\n      return handleTradingAuthorizationRoutes(request, env, url);\n    }\n\n    if (url.pathname === "/api/scheduled-trades" || url.pathname.startsWith("/api/scheduled-trades/")) {
       return handleScheduledTradeRoutes(request, env, url);
     }
 
