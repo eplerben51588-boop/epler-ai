@@ -66,10 +66,7 @@ async function verifySpotKey(credentials: Credentials): Promise<void> {
   const response = await signedRequest(credentials, "GET", "/openapi/v1/api-keys");
   if (response.status < 200 || response.status >= 300 || !Array.isArray(response.data)) throw new Error("Coins.ph could not verify the API key permissions.");
   const keyRow = response.data.find(item => item && typeof item === "object" && (item as Obj).apiKey === credentials.apiKey) as Obj | undefined;
-  const types = keyRow?.apiType;
-  const allowed = Array.isArray(types) && types.length === 2 && types.includes("Enable Spot") &&
-    types.includes("Enable Account") && keyRow?.status === "ENABLE";
-  if (!allowed) throw new Error("Use an enabled Coins.ph API key with exactly Spot and Account permissions. Convert, Crypto Wallet, Fiat, transfer, and withdrawal permissions are not accepted.");
+  assertCoinsSpotTradingKey(keyRow, credentials.apiKey);
 }
 export function assertCoinsSpotTradingKey(row: Obj | undefined, apiKey: string): void {
   const types = row?.apiType;
