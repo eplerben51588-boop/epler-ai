@@ -128,8 +128,6 @@ export default {
         const records = await env.MEDIA_DB.prepare("SELECT approval_id, campaign_id, status, estimated_cost_usd, max_spend_usd, approved_at, expires_at, revoked_at FROM campaign_approvals WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50").bind(owner.ownerId).all();
         return json({ approvals: records.results || [] });
       }
-      if (owner instanceof Response) return owner;
-      if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured. Approval was not saved." }, 503);
       const raw = await readJsonBody(request, 16 * 1024);
       if (raw instanceof Response) return raw;
       const input = raw as Record<string, unknown>;
