@@ -409,3 +409,12 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [x] Add authenticated paper portfolio APIs: `GET/POST /api/paper-portfolios`, `GET /api/paper-portfolios/:id`, and `POST /api/paper-portfolios/:id/orders`; virtual-only balances are separate from real balances.
 - [ ] Add licensed, production-approved stock, forex, and commodity data providers. Do not use unlicensed scraping or label indicative/reference rates as executable prices.
 - [x] Add Twelve Data OHLCV adapter wiring for stocks, forex, and supported commodity symbols behind a server-side API-key secret; no credential is bundled, and no request is made until the owner configures the secret.
+
+## Financial & trading app connection hub
+
+- [x] Add Coins.ph, Maya, GCash, and additional exchange/broker entries to the in-app provider directory and shared provider allowlist.
+- [x] Add a dedicated Financial & trading apps filter/category and fail-closed UI state: providers remain unavailable until their official integration is configured.
+- [ ] Implement and security-review official provider-specific authorization for each eligible wallet, exchange, and broker; no scraping, password capture, or OTP collection.
+- [ ] Add financial account read scopes and a clear account-specific permission summary; trading permission must be separate from read-only access.
+- [ ] Keep withdrawal/transfer-out permissions disabled; separate approval is required for payments and all money movement.
+- [ ] Add exact-order preview and confirmation, audit records, and exchange-specific risk checks before any real trade can be submitted.
