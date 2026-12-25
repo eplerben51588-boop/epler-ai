@@ -56,7 +56,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
 - [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing.
-- [ ] Voice input and spoken responses.
+- [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
 - [ ] Local settings, notifications, and file sharing.
