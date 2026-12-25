@@ -153,8 +153,24 @@ function clearConversation() {
 async function checkConnection() {
   if (!statusIndicator) return;
   try {
-    const response = await fetch("/api/health", { cache: "no-store" });
-    if (!response.ok) throw new Error("API unavailable");
+    const health = await fetch("/api/health", { cache: "no-store" });
+    if (!health.ok) throw new Error("API unavailable");
+
+    // The chat API is owner-only. Check the session before enabling the composer
+    // so signed-out users get a clear sign-in path instead of a failed chat turn.
+    const sessionResponse = await fetch("/api/auth/session", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    if (!sessionResponse.ok) throw new Error("Session check unavailable");
+    const session = await sessionResponse.json();
+    if (session.authenticated !== true) {
+      statusIndicator.textContent = "SIGN IN REQUIRED";
+      statusIndicator.dataset.state = "error";
+      window.location.replace("/auth.html");
+      return;
+    }
+
     statusIndicator.textContent = "SYSTEM READY";
     statusIndicator.dataset.state = "ready";
   } catch {
