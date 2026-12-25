@@ -10,6 +10,7 @@ import { verifyAccessIdentity } from "./access";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
+import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -93,6 +94,98 @@ export default {
       return handleMediaAssets(request, env, url);
     }
 
+    if (url.pathname === "/api/campaigns/approvals/accounts") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured. No accounts were accessed." }, 503);
+      const result = await env.MEDIA_DB.prepare("SELECT connection_id, platform, platform_account_id, account_label, scopes_json, status FROM social_connections WHERE owner_id = ? ORDER BY platform, account_label").bind(owner.ownerId).all();
+      const accounts = (result.results || []).map((row: Record<string, unknown>) => ({
+        connectionId: String(row.connection_id), platform: String(row.platform), accountId: String(row.platform_account_id),
+        label: String(row.account_label), status: String(row.status), scopes: parseScopes(row.scopes_json)
+      }));
+      return json({ accounts });
+    }
+
+    if (url.pathname === "/api/campaigns/approvals") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured. Approval was not saved." }, 503);
+      const raw = await readJsonBody(request, 16 * 1024);
+      if (raw instanceof Response) return raw;
+      const input = raw as Record<string, unknown>;
+      if (!Array.isArray(input.connectionIds) || input.connectionIds.length < 1 || input.connectionIds.length > 8 ||
+          input.connectionIds.some((id) => typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) ||
+          !input.plan || typeof input.plan !== "object" || Array.isArray(input.plan)) {
+        return json({ error: "Select authorized accounts and provide a complete campaign plan." }, 400);
+      }
+      const selectedIds = [...new Set(input.connectionIds as string[])];
+      if (selectedIds.length !== input.connectionIds.length) return json({ error: "Duplicate social account selections are not allowed." }, 400);
+      const placeholders = selectedIds.map(() => "?").join(",");
+      const accountRows = await env.MEDIA_DB.prepare(
+        "SELECT connection_id, platform, platform_account_id, scopes_json, status FROM social_connections WHERE owner_id = ? AND connection_id IN (" + placeholders + ")"
+      ).bind(owner.ownerId, ...selectedIds).all();
+      if ((accountRows.results || []).length !== selectedIds.length) return json({ error: "One or more selected accounts are not owned by this user or no longer exist." }, 403);
+      const connected: AuthorizedSocialAccount[] = (accountRows.results || []).map((row: Record<string, unknown>) => ({
+        platform: row.platform as AuthorizedSocialAccount["platform"], accountId: String(row.platform_account_id),
+        ownerId: owner.ownerId, active: row.status === "connected", grantedScopes: parseScopes(row.scopes_json)
+      }));
+      const p = input.plan as Record<string, unknown>;
+      const platforms = Array.isArray(p.platforms) ? p.platforms : [];
+      const plan: CampaignApprovalPlan = {
+        campaignId: crypto.randomUUID(), revision: "1",
+        startDate: String(p.startDate || ""), endDateInclusive: String(p.endDateInclusive || ""),
+        timeZone: String(p.timeZone || ""), niche: String(p.niche || ""),
+        videosPerDay: Number(p.videosPerDay), totalVideos: Number(p.totalVideos),
+        postingTimes: Array.isArray(p.postingTimes) ? p.postingTimes.filter((x): x is string => typeof x === "string") : [],
+        platforms: platforms.filter((x): x is CampaignApprovalPlan["platforms"][number] => typeof x === "string") as CampaignApprovalPlan["platforms"],
+        accounts: (accountRows.results || []).map((row: Record<string, unknown>) => ({
+          platform: row.platform as CampaignApprovalPlan["platforms"][number], accountId: String(row.platform_account_id)
+        })),
+        provider: String(p.provider || ""), modelId: String(p.modelId || ""), catalogRevision: String(p.catalogRevision || ""),
+        estimatedCostUsd: Number(p.estimatedCostUsd), maxSpendUsd: Number(p.maxSpendUsd)
+      };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(plan.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(plan.endDateInclusive) ||
+          !plan.timeZone || !plan.niche || !["fal.ai","Runway","Replicate"].includes(plan.provider) ||
+          !plan.modelId || plan.modelId.length > 200 || !plan.catalogRevision || plan.catalogRevision.length > 100 ||
+          plan.postingTimes.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) {
+        return json({ error: "Campaign dates, timezone, niche, schedule, and reviewed provider/model catalog details are required." }, 400);
+      }
+      const precheck = await validateCampaignApproval({ ownerId: owner.ownerId, actorId: owner.ownerId, plan, accounts: connected });
+      if (precheck.reason !== "Campaign has not been approved." || !precheck.planSnapshot || !precheck.planDigest) {
+        return json({ error: precheck.reason || "Campaign plan did not pass approval checks." }, 400);
+      }
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const approvalId = crypto.randomUUID();
+      const batch = await env.MEDIA_DB.batch([
+        env.MEDIA_DB.prepare("INSERT INTO social_campaigns (campaign_id, owner_id, niche, niche_auto_selected, start_date, end_date_inclusive, time_zone, videos_per_day, total_videos, platform_list_json, approval_status, generation_budget_minor, currency_code, approved_at, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'approved', ?, 'USD', ?, ?, ?)")
+          .bind(plan.campaignId, owner.ownerId, plan.niche, plan.startDate, plan.endDateInclusive, plan.timeZone, plan.videosPerDay, plan.totalVideos, JSON.stringify(plan.platforms), Math.round(plan.maxSpendUsd * 100), nowIso, nowIso, nowIso),
+        env.MEDIA_DB.prepare("INSERT INTO campaign_approvals (approval_id, owner_id, campaign_id, campaign_revision, plan_snapshot, plan_digest, status, estimated_cost_usd, max_spend_usd, approved_by, approved_at, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?)")
+          .bind(approvalId, owner.ownerId, plan.campaignId, plan.revision, precheck.planSnapshot, precheck.planDigest, plan.estimatedCostUsd, plan.maxSpendUsd, owner.ownerId, nowIso, expiresAt, nowIso, nowIso)
+      ]);
+      if (batch.some((item) => item.success === false)) return json({ error: "Approval could not be saved. No campaign execution was started." }, 502);
+      return json({ approvalId, campaignId: plan.campaignId, status: "approved", expiresAt, planDigest: precheck.planDigest, dispatchEnabled: false,
+        note: "Approval is recorded, but generation and publishing remain disabled until the execution system is separately activated." }, 201);
+    }
+
+    const revokeMatch = url.pathname.match(/^\/api\/campaigns\/approvals\/([0-9a-f-]{36})\/revoke$/i);
+    if (revokeMatch) {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured." }, 503);
+      const now = new Date().toISOString();
+      const result = await env.MEDIA_DB.prepare("UPDATE campaign_approvals SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE approval_id = ? AND owner_id = ? AND status = 'approved'")
+        .bind(now, now, revokeMatch[1], owner.ownerId).run();
+      if (!result.meta.changes) return json({ error: "Active approval not found for this account." }, 404);
+      await env.MEDIA_DB.prepare("UPDATE social_campaigns SET approval_status = 'rejected', updated_at = ? WHERE owner_id = ? AND campaign_id = (SELECT campaign_id FROM campaign_approvals WHERE approval_id = ? AND owner_id = ?)")
+        .bind(now, owner.ownerId, revokeMatch[1], owner.ownerId).run();
+      return json({ revoked: true, approvalId: revokeMatch[1], dispatchEnabled: false });
+    }
+
     if (url.pathname === "/api/campaigns/plan") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
       const declaredLength = Number(request.headers.get("content-length") || "0");
@@ -121,6 +214,32 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
+
+
+async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin) return json({ error: "Cross-origin campaign requests are not allowed." }, 403);
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return json({ error: "Private campaign access is not configured." }, 503);
+  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+  if (!identity?.sub) return json({ error: "Sign in through the configured EPLER AI access gateway first." }, 401);
+  return { ownerId: identity.sub };
+}
+function parseScopes(value: unknown): string[] {
+  try { const parsed = JSON.parse(String(value || "[]")); return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []; }
+  catch { return []; }
+}
+async function readJsonBody(request: Request, maximumBytes: number): Promise<unknown | Response> {
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (declared > maximumBytes) return json({ error: "Request body is too large." }, 413);
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > maximumBytes) return json({ error: "Request body is too large." }, 413);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Request body must be a JSON object." }, 400);
+    return parsed;
+  } catch { return json({ error: "Request body must be valid JSON." }, 400); }
+}
 
 const MAX_MEDIA_ASSET_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
