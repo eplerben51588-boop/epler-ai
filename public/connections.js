@@ -144,4 +144,6 @@ async function loadAccounts(){
 }
 document.getElementById("search").addEventListener("input",render);
 document.getElementById("filter").addEventListener("change",render);
+const requestedCategory=new URLSearchParams(window.location.search).get("category");
+if(Object.prototype.hasOwnProperty.call(labels,requestedCategory))document.getElementById("filter").value=requestedCategory;
 loadAccounts();
