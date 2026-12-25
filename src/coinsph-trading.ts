@@ -67,15 +67,15 @@ async function verifySpotKey(credentials: Credentials): Promise<void> {
   if (response.status < 200 || response.status >= 300 || !Array.isArray(response.data)) throw new Error("Coins.ph could not verify the API key permissions.");
   const keyRow = response.data.find(item => item && typeof item === "object" && (item as Obj).apiKey === credentials.apiKey) as Obj | undefined;
   const types = keyRow?.apiType;
-  const allowed = Array.isArray(types) && types.every(x => x === "Enable Spot" || x === "Enable Account") &&
-    types.includes("Enable Spot") && keyRow?.status === "ENABLE";
-  if (!allowed) throw new Error("Use an enabled Coins.ph API key with Spot permission only (and optional Account permission). Convert, Crypto Wallet, Fiat, transfer, and withdrawal permissions are not accepted.");
+  const allowed = Array.isArray(types) && types.length === 2 && types.includes("Enable Spot") &&
+    types.includes("Enable Account") && keyRow?.status === "ENABLE";
+  if (!allowed) throw new Error("Use an enabled Coins.ph API key with exactly Spot and Account permissions. Convert, Crypto Wallet, Fiat, transfer, and withdrawal permissions are not accepted.");
 }
 export function assertCoinsSpotTradingKey(row: Obj | undefined, apiKey: string): void {
   const types = row?.apiType;
   if (!row || row.apiKey !== apiKey || row.status !== "ENABLE" || !Array.isArray(types) ||
-      !types.includes("Enable Spot") || !types.every(x => x === "Enable Spot" || x === "Enable Account")) {
-    throw new Error("Coins.ph key must be enabled for Spot only, optionally with Account permission. Wallet, Fiat, Convert, transfer, and withdrawal scopes are rejected.");
+      types.length !== 2 || !types.includes("Enable Spot") || !types.includes("Enable Account")) {
+    throw new Error("Coins.ph key must be enabled with exactly Spot and Account permissions. Wallet, Fiat, Convert, transfer, and withdrawal scopes are rejected.");
   }
 }
 export type CoinsphLimitOrder = { symbol: string; side: "BUY" | "SELL"; quantity: string; price: string };
