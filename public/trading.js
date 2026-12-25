@@ -12,3 +12,42 @@ card.append(actions);root.append(card)}
 }catch(error){const p=document.createElement("p");p.className="muted";p.textContent=error.message;root.append(p)}}
 $("trade-form").addEventListener("submit",async event=>{event.preventDefault();const button=$("verify");button.disabled=true;message("Verifying key permissions directly with Bybit…");const expiresAt=new Date($("expiry").value+"T23:59:59.000Z").toISOString();const payload={apiKey:$("api-key").value,apiSecret:$("api-secret").value,maxOrderQuote:Number($("order-cap").value),maxDailyQuote:Number($("daily-cap").value),maxSlippageBps:Number($("slippage").value),expiresAt};try{const data=await api("/api/trading-authorizations/bybit",{method:"POST",body:JSON.stringify(payload)});$("api-key").value="";$("api-secret").value="";message(data.note||"Verified. Review the saved limits below.");await load()}catch(error){message(error.message)}finally{button.disabled=false;$("api-secret").value=""}});
 $("refresh").addEventListener("click",load);load();
+const marketAlertMessage=(text)=>{$("market-alert-message").textContent=text};
+function marketNode(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=String(text);return node}
+async function loadMarketAlerts(){
+ const watchesRoot=$("market-watchlist"),alertsRoot=$("market-alert-events");
+ if(!watchesRoot||!alertsRoot)return;
+ try{
+  const data=await api("/api/market-alerts",{method:"GET"});
+  watchesRoot.replaceChildren();alertsRoot.replaceChildren();
+  if(!data.watchlist?.length)watchesRoot.append(marketNode("p","muted","No watched assets yet. Add up to five symbols above."));
+  for(const watch of data.watchlist||[]){
+   const card=marketNode("article","item"),title=marketNode("strong","",watch.market.toUpperCase()+" · "+watch.symbol);
+   const details=marketNode("p","small","Timeframe: "+watch.timeframe+" · cloud scan every 15 minutes · last checked: "+(watch.last_scanned_at||"waiting for first scan"));
+   const remove=marketNode("button","","Remove");remove.type="button";remove.addEventListener("click",async()=>{if(!confirm("Remove "+watch.symbol+" from your market watchlist?"))return;try{await api("/api/market-alerts/watchlist/"+encodeURIComponent(watch.watch_id),{method:"DELETE"});await loadMarketAlerts()}catch(e){marketAlertMessage(e.message)}});
+   const actions=marketNode("div","actions");actions.append(remove);card.append(title,details,actions);watchesRoot.append(card);
+  }
+  if(!data.alerts?.length)alertsRoot.append(marketNode("p","muted","No strong opportunity alerts yet. EPLER will add one only when both monitored timeframes align and the setup score reaches 75/100."));
+  for(const alert of data.alerts||[]){
+   const card=marketNode("article","item"),direction=alert.direction==="buy_watch"?"BUY WATCH":"SELL WATCH";
+   const title=marketNode("strong","",direction+" · "+alert.symbol+" · "+alert.score+"/100");
+   const summary=alert.summary||{};
+   const details=marketNode("p","small",(summary.label||"Strong technical setup")+". Reference price: "+alert.reference_price+". "+(summary.confirmation||""));
+   const time=marketNode("p","small",new Date(alert.created_at).toLocaleString());
+   card.append(title,details,time);
+   if(!alert.read_at){const mark=marketNode("button","","Mark read");mark.type="button";mark.addEventListener("click",async()=>{try{await api("/api/market-alerts/"+encodeURIComponent(alert.alert_id)+"/read",{method:"POST",body:"{}"});await loadMarketAlerts()}catch(e){marketAlertMessage(e.message)}});card.append(mark)}
+   alertsRoot.append(card);
+  }
+  marketAlertMessage("Cloud scanner status: "+(data.limits?.scanEveryMinutes||15)+"-minute checks · alert threshold "+(data.limits?.alertThreshold||75)+"/100 · inbox is stored on the server.");
+ }catch(error){watchesRoot.replaceChildren(marketNode("p","muted",error.message));alertsRoot.replaceChildren()}
+}
+$("market-watch-form")?.addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("market-watch-add");button.disabled=true;marketAlertMessage("Adding market to your cloud watchlist…");
+ try{
+  const data=await api("/api/market-alerts",{method:"POST",body:JSON.stringify({market:$("market-kind").value,symbol:$("market-symbol").value,timeframe:$("market-timeframe").value})});
+  $("market-symbol").value="";marketAlertMessage(data.note||"Added to watchlist.");await loadMarketAlerts();
+ }catch(error){marketAlertMessage(error.message)}finally{button.disabled=false}
+});
+$("market-alert-refresh")?.addEventListener("click",loadMarketAlerts);
+loadMarketAlerts();
+if(typeof window!=="undefined")window.setInterval(()=>{if(document.visibilityState==="visible")loadMarketAlerts()},60_000);
