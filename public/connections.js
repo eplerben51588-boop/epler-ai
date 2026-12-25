@@ -24,8 +24,9 @@ const DEFAULT_ACCOUNT_LIMIT=3;
 const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
 let connectedAccounts=[];
 let configuredProviders=[];
+let providerAccountLimits={};
 // Provider-specific limits will be supplied by verified integration metadata.
-const accountLimit=service=>service.maxAccounts||DEFAULT_ACCOUNT_LIMIT;
+const accountLimit=service=>service.maxAccounts||providerAccountLimits[service.id]||DEFAULT_ACCOUNT_LIMIT;
 const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
 const catalog=document.getElementById("catalog");
 function render(){
@@ -85,9 +86,9 @@ function render(){
 async function loadAccounts(){
  try{
   const res=await fetch("/api/connections",{credentials:"same-origin"});
-  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];}
+  if(res.ok){const data=await res.json();connectedAccounts=Array.isArray(data.accounts)?data.accounts:[];configuredProviders=Array.isArray(data.configuredProviders)?data.configuredProviders:[];providerAccountLimits=data.providerAccountLimits&&typeof data.providerAccountLimits==="object"?data.providerAccountLimits:{};}
  }catch{}
- for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&a.status==="connected").length;
+ for(const service of services)accountCounts[service.id]=connectedAccounts.filter(a=>a.provider===service.id&&(a.status==="connected"||a.status==="needs_reauthorization")).length;
  render();
 }
 document.getElementById("search").addEventListener("input",render);
