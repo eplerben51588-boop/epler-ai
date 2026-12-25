@@ -2,7 +2,8 @@
 export const CONNECTED_PROVIDERS = [
   "facebook", "instagram", "threads", "tiktok", "messenger", "whatsapp", "telegram",
   "gmail", "outlook", "shopee", "tiktok-shop", "lazada", "shopify", "amazon-seller",
-  "ebay", "etsy", "youtube", "pinterest", "x", "linkedin"
+  "ebay", "etsy", "youtube", "pinterest", "x", "linkedin",
+  "coinsph", "maya", "gcash", "binance", "bybit", "okx", "kraken", "coinbase", "interactive-brokers", "etoro"
 ] as const;
 
 export type ConnectedProvider = typeof CONNECTED_PROVIDERS[number];
