@@ -67,3 +67,10 @@ Keep a permission ledger with grant scope, timestamp, expiry, revocation, and au
 The repository now includes a D1 schema and owner-scoped API for pending, approved, denied, and revoked app permission requests. Grants are tied to one provider, account identifier, read-only data-category set, stated purpose, and a maximum seven-day duration. Approval is an explicit separate action; revocation increments the permission version and marks registered in-progress tasks cancelled. Provider work must call the fail-closed permission checker immediately before each private-data operation and compare the captured permission version. A provider request already accepted externally cannot be recalled.
 
 This is permission-management groundwork, not a live app integration. The feature remains unavailable until Cloudflare Access authentication and the D1 binding/migration are configured, and no Gmail/social OAuth provider currently uses these grants. Sending and publishing are deliberately excluded from read grants and require separate exact-action approvals.
+
+
+## Multiple accounts per provider
+
+The Connect Accounts catalog uses a default design target of up to three separately managed accounts per service. This is a target, not a guarantee: the effective limit must come from verified provider API terms, app review, account type, and region eligibility. Until an official connector and secure token storage are configured, the UI must show zero connected accounts and keep Add account disabled; it must never display placeholder accounts as real connections.
+
+Every account must have its own provider-issued identity, user-visible label, token record, connection status, permission grants, task scope, and audit trail. A grant for one account must not authorize another account on the same service. Disconnecting or revoking one account must stop its future work and revoke its credentials where supported without changing other accounts. Account connection remains distinct from permission to read private content, send messages, purchase, or publish.
