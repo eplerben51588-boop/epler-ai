@@ -41,3 +41,9 @@ No social OAuth provider is connected. No social token is stored. No queue is ru
 - Use both native field and caption only when the owner explicitly asks for both.
 - A product-tag/catalog selector that requires a catalog item ID is not equivalent to a field accepting arbitrary affiliate URLs. The adapter must verify the catalog item and eligibility before tagging.
 - The platform adapter must report the actual placement used, preserve the exact affiliate URL and tracking parameters, and disclose when a URL is not clickable in the selected surface.
+
+## Campaign schedule validation hardening
+
+The schedule planner now rejects impossible calendar dates, malformed posting times, duplicate selected platforms, duplicate platform-to-account mappings, and account entries without both a non-empty account ID and connection ID. Each selected platform must map to exactly one unambiguous account connection. The planner still emits at most 30 days per page; longer campaigns must be paged by the caller using `startDay` and must preserve the same approved plan snapshot and idempotency keys across pages.
+
+Unit tests cover these invalid inputs. This is deterministic planning logic only: it does not prove a durable worker is running, that approvals are enforced by a live publisher, or that any social provider is connected.
