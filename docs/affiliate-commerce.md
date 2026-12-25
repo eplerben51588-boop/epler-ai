@@ -7,7 +7,10 @@ The owner can provide a product name, confirmed product facts, optional product 
 - Preserve the exact HTTPS URL supplied by the owner, including query parameters and tracking identifiers.
 - Do not convert an ordinary product URL into an affiliate link or claim it earns commission unless an authorized marketplace integration or the owner confirms it.
 - Do not strip tracking parameters or silently replace short links. Any trusted resolution must show the destination and request confirmation.
-- Put links only in platform-supported placements; clickable caption links, product tags, and catalog integrations differ by platform.
+- Prefer the platform's dedicated product-link / affiliate URL field when the official publishing integration confirms that the field accepts the supplied affiliate URL.
+- If no suitable dedicated field exists, put the affiliate URL in the caption. Put it in both places only when the owner explicitly requests both.
+- A catalog-only product tag is not automatically an affiliate-URL field. If a platform requires a catalog product ID, resolve and verify the matching catalog item through an authorized integration; never pretend a plain URL was attached as a product tag.
+- Respect platform-specific link restrictions: some captions may not make URLs clickable, and some product-tag features require seller/catalog eligibility. Explain the actual placement to the owner before approval.
 - Include an appropriate affiliate disclosure. The studio's sample wording is a draft and must be checked against current marketplace rules and applicable advertising law.
 
 ## Product facts and monetization
