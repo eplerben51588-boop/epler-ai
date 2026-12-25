@@ -67,7 +67,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
-- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Latest Android CI build was blocked by Maven Central HTTP 429 throttling; CI now retries transient dependency-resolution failures.
+- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Latest Android CI build succeeded after adding retries for transient Maven Central HTTP 429 throttling; debug APK artifact `epler-ai-android-debug` was uploaded by GitHub Actions run 310. Physical-device installation and testing remain pending.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] User-initiated native Android floating bubble with OS overlay permission, drag, launch, and close controls (physical-device verification pending).
 - [ ] Explicitly permissioned accessibility workflows.
