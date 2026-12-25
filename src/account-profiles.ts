@@ -9,6 +9,17 @@ const HOSTS: Record<string, string[]> = {
   threads: ["threads.com","www.threads.com"],
   tiktok: ["tiktok.com","www.tiktok.com"]
 };
+export interface AccountProfileInput { provider: string; label: string; profileUrl?: string; email?: string; }
+export function validateAccountProfileInput(input: AccountProfileInput): string | null {
+  const provider=input.provider, label=input.label.trim(), profileUrl=(input.profileUrl||"").trim(), email=(input.email||"").trim().toLowerCase();
+  if (!PROVIDERS.has(provider) || !label || label.length>100 || /[\\u0000-\\u001f\\u007f]/.test(label) || (!profileUrl && !email) || (profileUrl && email)) return "Provide a supported provider, printable label, and exactly one profile URL or email address.";
+  if (profileUrl) {
+    try { const parsed=new URL(profileUrl); if (parsed.protocol!=="https:" || parsed.username || parsed.password || parsed.hash || !(HOSTS[provider]||[]).includes(parsed.hostname)) return "Profile URL must use the official HTTPS domain for that provider."; }
+    catch { return "Profile URL must use the official HTTPS domain for that provider."; }
+  }
+  if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) return "Provide a valid email address for Gmail or Outlook.";
+  return null;
+}
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 }
@@ -43,14 +54,8 @@ export async function handleAccountProfileRoutes(request: Request, env: Env, url
     const label=typeof body.label==="string"?body.label.trim():"";
     const profileUrl=typeof body.profileUrl==="string"?body.profileUrl.trim():"";
     const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
-    if (!PROVIDERS.has(provider) || !label || label.length>100 || (!profileUrl && !email) || (profileUrl && email)) return json({error:"Provide a supported provider, label, and exactly one profile URL or email address."},400);
-    if (profileUrl) {
-      try {
-        const parsed=new URL(profileUrl);
-        if (parsed.protocol!=="https:" || parsed.username || parsed.password || parsed.hash || !(HOSTS[provider]||[]).includes(parsed.hostname)) throw new Error();
-      } catch { return json({error:"Profile URL must use the official HTTPS domain for that provider."},400); }
-    }
-    if (email && (!["gmail","outlook"].includes(provider) || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return json({error:"Provide a valid email address for Gmail or Outlook."},400);
+    const validationError=validateAccountProfileInput({provider,label,profileUrl,email});
+    if (validationError) return json({error:validationError},400);
     const profileId=crypto.randomUUID(), now=new Date().toISOString();
     await env.MEDIA_DB.prepare("INSERT INTO account_profile_references (profile_id,owner_id,provider,account_label,profile_url,email_address,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'saved_unverified',?,?)")
       .bind(profileId,user,provider,label,profileUrl||null,email||null,now,now).run();
