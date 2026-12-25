@@ -1,5 +1,6 @@
 import { verifyAccessIdentity } from "./access";
 import type { Env } from "./types";
+import { isConnectedProvider } from "./connected-providers";
 
 type ProviderConfig = {
   clientId: string; clientSecret: string; authorizeUrl: string; tokenUrl: string;
@@ -79,7 +80,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     if (!used.meta.changes) return reply({ error: "This sign-in request was already used." }, 409);
     try {
       const config = configs(env)[tx.provider];
-      if (!config || !validConfig(config)) throw new Error("Provider configuration unavailable");
+      if (!isConnectedProvider(tx.provider) || !config || !validConfig(config)) throw new Error("Provider configuration unavailable");
       const verifier = await decrypt(env, tx.pkce_verifier_ciphertext);
       const tokenRes = await fetch(config.tokenUrl, {
         method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -118,11 +119,12 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
   if (url.pathname === "/api/connections" && request.method === "GET") {
     const rows = await env.MEDIA_DB.prepare("SELECT connection_id,provider,account_id,account_label,scopes_json,status,connected_at,updated_at,token_expires_at FROM connected_accounts WHERE owner_id=? AND status!='disconnected' ORDER BY provider,connected_at DESC")
       .bind(owner).all();
-    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })) });
+    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })), configuredProviders: Object.keys(configs(env)).filter(isConnectedProvider), defaultAccountLimit: 3 });
   }
   const start = url.pathname.match(/^\/api\/connections\/([a-z0-9-]+)\/start$/);
   if (start && request.method === "POST") {
     const provider = start[1], config = configs(env)[provider];
+    if (!isConnectedProvider(provider)) return reply({ error: "Unsupported provider." }, 404);
     if (!config || !validConfig(config)) return reply({ error: "Official OAuth credentials and endpoints are not configured for this provider." }, 503);
     const redirectUri = new URL("/api/connections/callback", url.origin).toString();
     const state = encode(crypto.getRandomValues(new Uint8Array(32)));
