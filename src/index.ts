@@ -11,6 +11,7 @@ import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
 import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
+import { isConnectedProvider } from "./connected-providers";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -87,9 +88,9 @@ export default {
       const purpose = typeof body.purpose === "string" ? body.purpose.trim() : "";
       const categories = Array.isArray(body.dataCategories) ? body.dataCategories : [];
       const duration = Number(body.durationMinutes);
-      const allowedProviders = new Set(["gmail", "facebook", "instagram", "threads", "tiktok", "whatsapp", "telegram"]);
+      
       const allowedCategories = new Set(["profile", "inbox", "messages", "media", "analytics", "contacts", "files"]);
-      if (!allowedProviders.has(provider) || !accountId || accountId.length > 200 ||
+      if (!isConnectedProvider(provider) || !accountId || accountId.length > 200 ||
           !purpose || purpose.length > 500 || !Number.isInteger(duration) || duration < 1 || duration > 10080 ||
           categories.length < 1 || categories.length > 7 ||
           categories.some((category) => typeof category !== "string" || !allowedCategories.has(category)) ||
