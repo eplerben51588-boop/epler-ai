@@ -53,6 +53,44 @@ describe("OAuth provider configuration validation", () => {
   });
 });
 
+describe("provider-side OAuth token revocation", () => {
+  it("revokes both refresh and access tokens independently", async () => {
+    const submitted: string[] = [];
+    const request: typeof fetch = async (_input, init) => {
+      submitted.push(new URLSearchParams(String(init?.body)).get("token") || "");
+      return new Response(null, { status: 200 });
+    };
+    await expect(revokeOAuthTokens("https://identity.example.test/revoke", "client", "secret", ["refresh-token", "access-token"], request)).resolves.toBe(true);
+    expect(submitted).toEqual(["refresh-token", "access-token"]);
+  });
+
+  it("deduplicates repeated tokens and rejects oversized values", async () => {
+    const submitted: string[] = [];
+    const request: typeof fetch = async (_input, init) => {
+      submitted.push(new URLSearchParams(String(init?.body)).get("token") || "");
+      return new Response(null, { status: 200 });
+    };
+    await expect(revokeOAuthTokens("https://identity.example.test/revoke", "client", "secret", ["same", "same", "x".repeat(20001)], request)).resolves.toBe(true);
+    expect(submitted).toEqual(["same"]);
+  });
+
+  it("reports partial provider failures without skipping the other token", async () => {
+    let calls = 0;
+    const request: typeof fetch = async () => {
+      calls++;
+      return new Response(null, { status: calls === 1 ? 503 : 200 });
+    };
+    await expect(revokeOAuthTokens("https://identity.example.test/revoke", "client", "secret", ["refresh", "access"], request)).resolves.toBe(false);
+    expect(calls).toBe(2);
+  });
+
+  it("fails closed on network errors and when no usable token exists", async () => {
+    const request: typeof fetch = async () => { throw new Error("network unavailable"); };
+    await expect(revokeOAuthTokens("https://identity.example.test/revoke", "client", "secret", ["token"], request)).resolves.toBe(false);
+    await expect(revokeOAuthTokens("https://identity.example.test/revoke", "client", "secret", ["", "x".repeat(20001)], request)).resolves.toBe(false);
+  });
+});
+
 describe("OAuth token expiry validation", () => {
   it("converts a valid lifetime to an ISO timestamp", () => {
     expect(getOAuthTokenExpiry(3600, 0)).toBe("1970-01-01T01:00:00.000Z");
