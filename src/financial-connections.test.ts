@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertBinanceReadOnly, assertBybitReadOnly, hmacHex } from "./financial-connections";
+import { assertBinanceReadOnly, assertBybitReadOnly, assertCoinsReadOnly, hmacHex } from "./financial-connections";
 
 describe("financial API credential safeguards", () => {
   it("uses the standard HMAC-SHA256 signing primitive", async () => {
@@ -34,5 +34,20 @@ describe("financial API credential safeguards", () => {
     expect(() => assertBybitReadOnly({ retCode: 0, result: { readOnly: 1, userID: "12345", permissions: { Spot: ["SpotTrade"] } } }))
       .toThrow(/trading|transfer|withdrawal/i);
     expect(() => assertBybitReadOnly({ retCode: 10001, result: { readOnly: 1, userID: "12345" } })).toThrow(/read-only/i);
+  });
+});
+
+
+describe("Coins.ph API key permission safeguards", () => {
+  it("accepts only the enabled Read only API key", () => {
+    expect(() => assertCoinsReadOnly([
+      { apiKey: "read-key", status: "ENABLE", apiType: ["Read only"] },
+      { apiKey: "other-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Fiat"] }
+    ], "read-key")).not.toThrow();
+  });
+  it("rejects disabled keys, keys with trade scopes, and unknown keys", () => {
+    expect(() => assertCoinsReadOnly([{ apiKey: "k", status: "NOT_ENABLE", apiType: ["Read only"] }], "k")).toThrow(/Read only/i);
+    expect(() => assertCoinsReadOnly([{ apiKey: "k", status: "ENABLE", apiType: ["Read only", "Enable Spot"] }], "k")).toThrow(/Read only/i);
+    expect(() => assertCoinsReadOnly([], "missing")).toThrow(/Read only/i);
   });
 });
