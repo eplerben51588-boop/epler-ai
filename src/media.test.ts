@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { getMediaReadiness } from "./media";
 describe("media provider readiness", () => {
-  it("reports fal adapter without claiming rendering is active", () => {
+  it("reports three provider adapters without claiming rendering is active", () => {
     const readiness = getMediaReadiness();
-    expect(readiness.mode).toBe("provider-adapter-ready");
-    expect(readiness.provider).toBe("fal.ai");
-    expect(readiness.providerAdapterImplemented).toBe(true);
-    expect(readiness.providerCredentialsConfigured).toBe(false);
+    expect(readiness.mode).toBe("provider-adapters-ready");
+    expect(readiness.providerAdapterCount).toBe(3);
+    expect(readiness.configuredProviderCount).toBe(0);
+    expect(readiness.providers.map(p => p.id)).toEqual(["fal.ai", "Runway", "Replicate"]);
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
   });
-  it("does not unlock paid dispatch merely because credentials are configured", () => {
-    const readiness = getMediaReadiness({ FAL_API_KEY: "secret", FAL_VIDEO_MODEL: "fal-ai/model/video" });
-    expect(readiness.providerCredentialsConfigured).toBe(true);
-    expect(readiness.mode).toBe("provider-configured-awaiting-runtime");
+  it("reports configured providers without unlocking paid dispatch", () => {
+    const readiness = getMediaReadiness({
+      FAL_API_KEY: "fal-secret", FAL_VIDEO_MODEL: "fal-ai/model/video",
+      RUNWAY_API_KEY: "runway-secret", REPLICATE_API_TOKEN: "replicate-secret", REPLICATE_VIDEO_MODEL: "owner/model"
+    });
+    expect(readiness.configuredProviderCount).toBe(3);
+    expect(readiness.mode).toBe("providers-configured-awaiting-runtime");
     expect(readiness.canSubmitGeneration).toBe(false);
   });
 });
