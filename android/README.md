@@ -36,3 +36,20 @@ Run these checks on the target Android phone after installing a build and signin
 9. Sign out, reopen the app, and confirm private pages require sign-in.
 
 Automated CI compiles the Android debug APK. It does not emulate the target TECNO device, grant overlay permissions, validate OEM battery policies, or prove that voice/file handlers are available. Record those results separately from CI.
+
+
+## Android market-alert push notifications (Firebase Cloud Messaging)
+
+The Android shell now includes an opt-in Firebase Cloud Messaging client, a native notification service, and a WebView bridge that registers the device token against the signed-in EPLER owner. The Worker stores the token per owner and queues market-alert deliveries in D1; a one-minute Cloudflare cron sends pending messages through FCM HTTP v1 and retries transient failures. The notification contains only the alert direction, symbol, score, and a reminder to review risk; it never places an order.
+
+### Firebase setup required before push works
+
+1. Create or select a Firebase project in the Firebase Console.
+2. Register an Android app with package name `ai.epler.mobile`.
+3. Enable Firebase Cloud Messaging for the project.
+4. Add these non-secret Firebase app identifiers to the Android Gradle build environment (or `android/gradle.properties` kept out of Git): `FCM_PROJECT_ID`, `FCM_APP_ID`, `FCM_API_KEY`, and `FCM_SENDER_ID`. The Gradle build reads either Gradle properties or environment variables and defaults to blank so CI can still compile before configuration.
+5. Create a Google service account authorized to send Firebase Cloud Messaging messages for this Firebase project. Configure `FCM_PROJECT_ID` and `FCM_CLIENT_EMAIL` as Worker variables, and configure the service-account PKCS#8 private key as the Worker secret `FCM_PRIVATE_KEY`. Never put the service-account private key in the Android app, Git, or chat.
+6. Apply migration `0020_market_alert_push.sql` to the intended D1 environment and deploy the matching Worker version before registering devices.
+7. Sign in to EPLER on Android, open Trading > Market opportunity alerts, tap **Enable Android push notifications**, and grant Android's notification permission.
+
+The Firebase Android SDK requires Google Play services on the device. If the TECNO device does not have compatible Google Play services, FCM delivery will not work on that device and an alternative push provider or OEM-supported push channel will be needed. Android 13+ also requires runtime notification permission. The current app build is not configured with Firebase project identifiers or Worker sender credentials, so push delivery is scaffolded but not yet active. Do not claim a device is push-enabled until a real notification has been received on the target phone.
