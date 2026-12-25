@@ -15,6 +15,7 @@ import { isConnectedProvider } from "./connected-providers";
 import { handleConnectionRoutes } from "./connections";
 import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
+import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -457,6 +458,24 @@ export default {
       return result.ok ? json(result.plan) : json({ error: result.error }, 400);
     }
 
+
+
+    if (url.pathname === "/api/trading/risk-check") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const input = await readJsonBody(request, 16 * 1024);
+      if (input instanceof Response) return input;
+      const decision = evaluateTradeRisk(input as unknown as TradeRiskInput);
+      return json({
+        riskCheck: decision,
+        accountDataAccessed: false,
+        ordersPlaced: false,
+        note: decision.tradeAllowed
+          ? "The supplied candidate passed this preliminary risk screen only. This is not an order authorization; the owner must request and confirm the exact order separately."
+          : "Candidate rejected. No trade is authorized or submitted. Correct the evidence or wait for better conditions."
+      });
+    }
 
     if (url.pathname === "/api/market/analyze") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
