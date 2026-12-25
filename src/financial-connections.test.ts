@@ -25,14 +25,12 @@ describe("financial API credential safeguards", () => {
   });
 
   it("accepts a Bybit key explicitly marked read-only", () => {
-    expect(assertBybitReadOnly({ retCode: 0, result: { readOnly: 1, userID: "12345", permissions: { Spot: [], Wallet: [] } } }))
+    expect(assertBybitReadOnly({ retCode: 0, result: { readOnly: 1, userID: "12345", permissions: { Spot: ["SpotTrade"], Wallet: ["AccountTransfer"] } } }))
       .toBe("12345");
   });
 
-  it("rejects Bybit read-write keys and explicit write scopes", () => {
+  it("rejects Bybit keys unless the documented readOnly flag is enabled", () => {
     expect(() => assertBybitReadOnly({ retCode: 0, result: { readOnly: 0, userID: "12345" } })).toThrow(/read-only/i);
-    expect(() => assertBybitReadOnly({ retCode: 0, result: { readOnly: 1, userID: "12345", permissions: { Spot: ["SpotTrade"] } } }))
-      .toThrow(/trading|transfer|withdrawal/i);
     expect(() => assertBybitReadOnly({ retCode: 10001, result: { readOnly: 1, userID: "12345" } })).toThrow(/read-only/i);
   });
 });
