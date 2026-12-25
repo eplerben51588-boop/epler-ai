@@ -8,6 +8,16 @@ function reply(data: unknown, status=200): Response {
 }
 function enc(bytes: Uint8Array): string { let s=""; for(const b of bytes)s+=String.fromCharCode(b); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,""); }
 function dec(s:string):Uint8Array { const raw=atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")); return Uint8Array.from(raw,c=>c.charCodeAt(0)); }
+export async function decryptBybitTestnetCredentials(env:Env,ciphertext:string):Promise<{apiKey:string;apiSecret:string}> {
+  if(!env.OAUTH_TOKEN_ENCRYPTION_KEY) throw new Error("Encryption is not configured.");
+  const raw=dec(env.OAUTH_TOKEN_ENCRYPTION_KEY);if(raw.length!==32)throw new Error("Encryption key must be 32 bytes.");
+  const parts=ciphertext.split(".");if(parts.length!==2)throw new Error("Encrypted credential record is invalid.");
+  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(parts[0])},key,dec(parts[1]));
+  const value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain)) as Obj;
+  if(typeof value.apiKey!=="string"||typeof value.apiSecret!=="string")throw new Error("Encrypted credential payload is invalid.");
+  return {apiKey:value.apiKey,apiSecret:value.apiSecret};
+}
 async function encrypt(env:Env, value:unknown):Promise<string> {
   if(!env.OAUTH_TOKEN_ENCRYPTION_KEY) throw new Error("Encryption is not configured.");
   const raw=dec(env.OAUTH_TOKEN_ENCRYPTION_KEY); if(raw.length!==32) throw new Error("Encryption key must be 32 bytes.");
