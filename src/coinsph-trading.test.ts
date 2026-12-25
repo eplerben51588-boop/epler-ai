@@ -4,15 +4,15 @@ import { assertCoinsSpotTradingKey, validateCoinsphLimitOrder } from "./coinsph-
 describe("Coins.ph Spot trading key scope", () => {
   it("accepts an enabled Spot-only key with optional Account permission", () => {
     expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account"] }, "spot-key")).not.toThrow();
-    expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot"] }, "spot-key")).not.toThrow();
+    expect(() => assertCoinsSpotTradingKey({ apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot"] }, "spot-key")).toThrow(/Spot only/i);
   });
   it("rejects disabled keys, read-only keys, and any wallet, fiat, or convert permissions", () => {
     for (const row of [
       { apiKey: "spot-key", status: "DISABLE", apiType: ["Enable Spot"] },
       { apiKey: "spot-key", status: "ENABLE", apiType: ["Read only"] },
-      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Crypto Wallet"] },
-      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Fiat"] },
-      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Convert"] }
+      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Crypto Wallet"] },
+      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Fiat"] },
+      { apiKey: "spot-key", status: "ENABLE", apiType: ["Enable Spot", "Enable Account", "Enable Convert"] }
     ]) expect(() => assertCoinsSpotTradingKey(row, "spot-key")).toThrow(/Spot only/i);
   });
   it("rejects a different key record", () => {
