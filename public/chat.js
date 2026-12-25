@@ -76,6 +76,17 @@ document.querySelectorAll("[data-open-app]").forEach((button) => {
   button.addEventListener("click", () => openPhoneApp(button.dataset.openApp));
 });
 
+document.getElementById("floating-assistant-button")?.addEventListener("click", () => {
+  if (!window.EplerNative || typeof window.EplerNative.enableFloatingAssistant !== "function") {
+    renderMessage("assistant", "The floating assistant requires the native EPLER AI Android app.");
+    return;
+  }
+  const started = window.EplerNative.enableFloatingAssistant();
+  renderMessage("assistant", started
+    ? "Floating assistant enabled. Use its close control to stop it."
+    : "Android opened the overlay permission screen if permission was missing. Grant Display over other apps, return to EPLER AI, then tap Floating assistant again.");
+});
+
 function openPhoneApp(appId) {
   if (!window.EplerNative || typeof window.EplerNative.openApp !== "function") {
     renderMessage("assistant", "Opening installed apps is available in the EPLER AI Android app. In a browser, use the service website instead.");
