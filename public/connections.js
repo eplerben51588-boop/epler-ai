@@ -22,8 +22,8 @@ const services=[
 ];
 const DEFAULT_ACCOUNT_LIMIT=3;
 const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
-const providerLimits={telegram:1};
-const accountLimit=service=>providerLimits[service.id]??DEFAULT_ACCOUNT_LIMIT;
+// Provider-specific limits will be supplied by verified integration metadata.
+const accountLimit=service=>service.maxAccounts||DEFAULT_ACCOUNT_LIMIT;
 const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
 const catalog=document.getElementById("catalog");
 function render(){
