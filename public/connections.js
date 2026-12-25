@@ -137,7 +137,7 @@ function render(){
     });
     const remove=document.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Disconnect";
     remove.addEventListener("click",async()=>{
-     if(!confirm("Disconnect "+account.account_label+"? This removes its local token and revokes its EPLER AI permissions."))return;
+     if(!confirm("Disconnect "+account.account_label+"? This erases the locally stored credential and revokes EPLER AI permissions. For exchange API keys, you must also delete the key in the provider's security settings."))return;
      remove.disabled=true;
      try{const res=await fetch("/api/connections/"+encodeURIComponent(account.connection_id),{method:"DELETE",credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Disconnect failed.");await loadAccounts()}
      catch(error){alert(error.message||"Disconnect failed.");remove.disabled=false}
