@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOriginRequest, isValidOwnerPassword } from "./auth";
+import { isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange } from "./auth";
 
 describe("EPLER owner authentication safeguards", () => {
   it("requires a strong minimum password length and bounds maximum length", () => {
@@ -21,5 +21,15 @@ describe("EPLER owner authentication safeguards", () => {
     expect(isSameOriginRequest(new Request("http://epler.example/api/auth/login", {
       method: "POST", headers: { origin: "http://epler.example" }
     }))).toBe(false);
+  });
+});
+
+describe("EPLER password change validation", () => {
+  it("requires a distinct new password meeting the owner password policy", () => {
+    expect(isValidPasswordChange("current-password-123", "new-password-456")).toBe(true);
+    expect(isValidPasswordChange("same-password-123", "same-password-123")).toBe(false);
+    expect(isValidPasswordChange("", "new-password-456")).toBe(false);
+    expect(isValidPasswordChange("current-password-123", "short")).toBe(false);
+    expect(isValidPasswordChange("current-password-123", "x".repeat(129))).toBe(false);
   });
 });
