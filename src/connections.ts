@@ -52,6 +52,16 @@ function configs(env: Env): ProviderMap {
     return {};
   }
 }
+export function getOAuthTokenExpiry(expiresIn: unknown, now = Date.now()): string | null {
+  if (expiresIn === undefined || expiresIn === null) return null;
+  if (typeof expiresIn !== "number" || !Number.isFinite(expiresIn) || expiresIn <= 0 || expiresIn > 315360000) {
+    throw new Error("Invalid token expiry");
+  }
+  const expiry = new Date(now + expiresIn * 1000);
+  if (!Number.isFinite(expiry.getTime())) throw new Error("Invalid token expiry");
+  return expiry.toISOString();
+}
+
 export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
   try {
     if (!c || typeof c.clientId !== "string" || !c.clientId || c.clientId.length > 500 ||
@@ -104,7 +114,6 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       const token = await tokenRes.json() as Record<string, unknown>;
       if (typeof token.access_token !== "string" || !token.access_token || token.access_token.length > 20000) throw new Error("Invalid access token");
       if (token.refresh_token !== undefined && (typeof token.refresh_token !== "string" || token.refresh_token.length > 20000)) throw new Error("Invalid refresh token");
-      if (token.expires_in !== undefined && (typeof token.expires_in !== "number" || !Number.isFinite(token.expires_in) || token.expires_in <= 0 || token.expires_in > 315360000)) throw new Error("Invalid token expiry");
       const profileRes = await fetch(config.userInfoUrl, { headers: { authorization: "Bearer " + token.access_token, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
       if (!profileRes.ok) throw new Error("Identity verification failed");
       const profile = await profileRes.json() as Record<string, unknown>;
@@ -119,7 +128,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       const connectionId = existing?.connection_id || crypto.randomUUID();
       const vault = await encrypt(env, JSON.stringify({ accessToken: token.access_token, refreshToken: typeof token.refresh_token === "string" ? token.refresh_token : null }));
       const label = String(profile.name ?? profile.email ?? profile.username ?? accountId).slice(0, 120);
-      const expires = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
+      const expires = getOAuthTokenExpiry(token.expires_in);
       await env.MEDIA_DB.prepare("INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) VALUES (?,?,?,?,?,?,?,'connected',?,?,?,?) ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference=excluded.token_vault_reference,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=excluded.token_expires_at")
         .bind(connectionId, tx.owner_id, tx.provider, accountId, label, "encrypted-d1:" + connectionId, JSON.stringify(config.scopes), now, now, vault, expires).run();
       return reply({ connected: true, provider: tx.provider, account: { connectionId, accountId, label, status: "connected" }, note: "Linking does not grant permission to read private data, send messages, or publish." });
