@@ -45,7 +45,7 @@ export async function digestCampaignApprovalSnapshot(snapshot: string): Promise<
 }
 const REQUIRED_SCOPES: Record<ApprovalPlatform,string[]> = {
   facebook: ["pages_manage_posts"], tiktok: ["video.publish"],
-  threads: ["threads_publish"], instagram: ["instagram_content_publish"]
+  threads: ["threads_content_publish"], instagram: ["instagram_content_publish"]
 };
 export async function validateCampaignApproval(input: {
   ownerId: string; actorId: string; plan: CampaignApprovalPlan;
