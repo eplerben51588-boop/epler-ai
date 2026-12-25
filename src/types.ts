@@ -18,6 +18,10 @@ export interface Env {
   REPLICATE_VIDEO_MODEL?: string;
   REPLICATE_VIDEO_VERSION?: string;
   /** Reviewed, non-secret model catalog JSON; do not store API keys here. */
-  MEDIA_MODEL_CATALOG_JSON?: string;\n  /** JSON provider OAuth config; store as a Worker secret, including client secrets. */\n  OAUTH_PROVIDER_CONFIG?: string;\n  /** Base64url-encoded 32-byte AES-256-GCM key; configure as a Worker secret. */\n  OAUTH_TOKEN_ENCRYPTION_KEY?: string;
+  MEDIA_MODEL_CATALOG_JSON?: string;
+  /** JSON provider OAuth config; store as a Worker secret, including client secrets. */
+  OAUTH_PROVIDER_CONFIG?: string;
+  /** Base64url-encoded 32-byte AES-256-GCM key; configure as a Worker secret. */
+  OAUTH_TOKEN_ENCRYPTION_KEY?: string;
 }
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string; }
