@@ -25,7 +25,7 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 
 ## Phase 2 — Mission Commander
 
-- [x] Owner-scoped Mission Commander plan records with user-authored goals, bounded steps, listing, and cancellation (no autonomous execution yet).
+- [x] Owner-scoped Mission Commander plan records with AI-assisted draft generation, user review/editing, bounded steps, listing, and cancellation (no autonomous execution yet).
 - [ ] Durable task state, progress, retries, and cancellation.
 - [ ] Approval checkpoints for consequential actions.
 - [ ] Result verification and clear failure reporting.
