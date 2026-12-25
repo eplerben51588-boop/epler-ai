@@ -5,6 +5,13 @@ const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,
 type DeliveryRow={alert_id:string;device_token:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
 type GoogleToken={access_token:string;expires_in:number;token_type:string};
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
+export function isUnregisteredFirebaseToken(status:number,responseBody:string):boolean{
+ if(status!==400&&status!==404)return false;
+ try{
+  const payload=JSON.parse(responseBody) as {error?:{status?:unknown;details?:Array<{errorCode?:unknown}>}};
+  return payload.error?.status==="UNREGISTERED"||!!payload.error?.details?.some(detail=>detail.errorCode==="UNREGISTERED");
+ }catch{return false}
+}
 function b64url(bytes:Uint8Array):string{return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");}
 function utf8(value:string):Uint8Array{return new TextEncoder().encode(value);}
 function pemBytes(pem:string):Uint8Array{
@@ -79,7 +86,7 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
      .bind(now.toISOString(),row.alert_id,row.device_token).run();sent++;continue;
    }
    const failure=await response.text();
-   const invalid=response.status===404||failure.includes("UNREGISTERED");
+   const invalid=isUnregisteredFirebaseToken(response.status,failure);
    if(invalid){
     await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=?").bind(row.device_token).run();failed++;continue;
    }
