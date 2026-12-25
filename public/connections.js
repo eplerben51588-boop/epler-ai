@@ -22,6 +22,8 @@ const services=[
 ];
 const DEFAULT_ACCOUNT_LIMIT=3;
 const accountCounts=Object.fromEntries(services.map(service=>[service.id,0]));
+let connectedAccounts=[];
+let configuredProviders=[];
 // Provider-specific limits will be supplied by verified integration metadata.
 const accountLimit=service=>service.maxAccounts||DEFAULT_ACCOUNT_LIMIT;
 const labels={social:"Social media",messaging:"Messaging",email:"Email",shopping:"Shopping & seller tools",other:"Other platforms"};
@@ -46,7 +48,19 @@ function render(){
    const count=accountCounts[service.id]||0,limit=accountLimit(service);
    const state=document.createElement("span");state.className="state";state.textContent=count+" / "+limit+" accounts connected";
    const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Add account";
-   connect.disabled=true;connect.title="Official multi-account authorization and secure account storage are not configured yet.";
+   const configured=configuredProviders.includes(service.id);
+   connect.disabled=!configured || count>=limit;
+   connect.title=configured?"Continue to the provider's official authorization page.":"Official OAuth credentials are not configured for this provider yet.";
+   connect.addEventListener("click",async()=>{
+    connect.disabled=true;connect.textContent="Connecting…";
+    try{
+     const response=await fetch("/api/connections/"+encodeURIComponent(service.id)+"/start",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"}});
+     const data=await response.json();
+     if(!response.ok)throw new Error(data.error||"Could not start authorization.");
+     if(!data.authorizationUrl||!data.authorizationUrl.startsWith("https://"))throw new Error("Provider returned an invalid authorization URL.");
+     window.location.assign(data.authorizationUrl);
+    }catch(error){alert(error.message||"Could not start authorization.");connect.disabled=false;connect.textContent="Add account";}
+   });
    const accountHint=document.createElement("p");accountHint.className="kind";accountHint.textContent="Target: up to "+limit+" separate accounts · each account will have its own permissions and disconnect control.";
    foot.append(state,connect);card.append(head,desc,accountHint,foot);grid.append(card);
   }
