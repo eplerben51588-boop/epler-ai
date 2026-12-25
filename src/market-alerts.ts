@@ -2,6 +2,7 @@ import type { Env } from "./types";
 import { requireSessionOwner } from "./auth";
 import { analyzeCandles, type Candle, type MarketKind, type MarketAnalysis } from "./market-intelligence";
 import { fetchPublicMarketCandles, fetchTwelveDataCandles } from "./market-data";
+import { queueMarketAlertPush } from "./push-notifications";
 
 type MarketAlertMarket = Exclude<MarketKind, "memecoin"> | "memecoin";
 type WatchRow = { watch_id:string; owner_id:string; market:MarketAlertMarket; symbol:string; timeframe:string; enabled:number; last_scanned_at:string|null };
@@ -133,9 +134,10 @@ export async function processMarketAlerts(env:Env,now=new Date()):Promise<{check
    const long=await fetchAnalysis(env,watch.market,watch.symbol,longFrame);
    const signal=buildMarketSignal(short,long);
    if(signal){
+    const alertId=crypto.randomUUID();
     const result=await env.MEDIA_DB.prepare("INSERT OR IGNORE INTO market_alert_events(alert_id,watch_id,owner_id,market,symbol,direction,score,reference_price,signal_key,summary_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-     .bind(crypto.randomUUID(),watch.watch_id,watch.owner_id,watch.market,watch.symbol,signal.direction,signal.score,signal.referencePrice,signal.signalKey,JSON.stringify(signal.summary),stamp).run();
-    if(result.meta.changes)created++;
+     .bind(alertId,watch.watch_id,watch.owner_id,watch.market,watch.symbol,signal.direction,signal.score,signal.referencePrice,signal.signalKey,JSON.stringify(signal.summary),stamp).run();
+    if(result.meta.changes){created++;await queueMarketAlertPush(env,alertId,watch.owner_id)}
    }
   }catch(error){errors++;console.error("Market alert scan failed",watch.market,watch.symbol,error instanceof Error?error.message:"unknown error");}
   await env.MEDIA_DB.prepare("UPDATE market_alert_watchlist SET last_scanned_at=? WHERE watch_id=?").bind(stamp,watch.watch_id).run();
