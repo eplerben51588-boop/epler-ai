@@ -26,5 +26,6 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	"triggers": { "crons": ["* * * * *"] },
 	"upload_source_maps": true
 }
