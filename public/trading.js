@@ -61,6 +61,9 @@ window.eplerNativePushToken=async function(token,error){
   if(pushStatus)pushStatus.textContent=result.deliveryConfigured?"This Android device is registered for market alerts.":"Device registered; server-side Firebase sender credentials still need configuration.";
  }catch(e){if(pushStatus)pushStatus.textContent=e.message+" Open EPLER and sign in to finish registering this device."}
 };
+// Re-register an opted-in token after the app is reopened, including after Firebase rotates it.
+const savedPushToken=window.EplerNative?.getStoredPushToken?.();
+if(savedPushToken)window.eplerNativePushToken(savedPushToken,"");
 $("market-alert-enable-push")?.addEventListener("click",()=>{
  if(!window.EplerNative||typeof window.EplerNative.requestMarketAlertPush!=="function"){
   if(pushStatus)pushStatus.textContent="Open this page in the EPLER AI Android app to enable native push notifications.";
