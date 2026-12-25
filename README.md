@@ -73,3 +73,6 @@ Deployment is intentionally paused while the foundation is being improved and te
 - [Workers](https://developers.cloudflare.com/workers/)
 - [Workers AI model catalog](https://developers.cloudflare.com/workers-ai/models/)
 - [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
+
+- `GET /api/market/live-candles?market=crypto&symbol=BTCUSDT&timeframe=1h&limit=100` retrieves validated public Binance spot candles; only crypto spot is currently supported, and it does not access private account data.
+- `POST /api/trading/backtest` runs an authenticated historical moving-average crossover simulation with configured fees/slippage and optional Monte Carlo resampling; results are research-only, not live trading.
