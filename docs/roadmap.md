@@ -129,6 +129,17 @@ This roadmap is intentionally staged. A phase is not complete until its code is 
 Before any production release: pass type checks, automated tests, security review, API smoke tests, mobile usability checks where applicable, and an explicit owner approval. No deployment is authorized by this roadmap.
 
 
+## Durable campaign execution engine — implementation status
+
+- [x] Typed job lifecycle for queued, leased, retry-wait, succeeded, failed, and cancelled work.
+- [x] Bounded worker leases, stale-worker completion rejection, lease recovery, retry limits, and cancellation requests.
+- [x] Stable idempotency-key builder separating generation and per-platform publishing jobs.
+- [x] D1 migration for owner-scoped campaign jobs and redacted job-event metadata.
+- [ ] Apply migration after D1 provisioning; implement atomic conditional claims, queue/workflow consumers, dead-letter handling, and monitoring.
+- [ ] Integrate generation, publishing, and temporary-asset cleanup workers only after approvals and official provider setup.
+
+The code defines tested state transitions and a persistence schema; it does not activate a queue, render videos, publish posts, or delete files.
+
 ### Flexible-duration AI social video campaigns (planned)
 
 - [ ] Accept any user-selected campaign duration: a number of days, weeks, calendar months, or years (for example, 3 days, 1 week, 6 months, or 1 year), with an optional explicit start/end date.
