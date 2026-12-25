@@ -129,7 +129,8 @@ async function body(request: Request): Promise<Obj | Response> {
 }
 async function owner(request: Request, env: Env): Promise<string | Response> {
   const url = new URL(request.url);
-  if (url.protocol !== "https:" || request.headers.get("origin") !== url.origin) return json({ error: "Same-origin HTTPS request required." }, 403);
+  const origin = request.headers.get("origin");
+  if (url.protocol !== "https:" || (request.method !== "GET" && origin !== url.origin) || (origin !== null && origin !== url.origin)) return json({ error: "Same-origin HTTPS request required." }, 403);
   const session = await requireSessionOwner(request, env);
   return session instanceof Response ? json({ error: "Sign in to EPLER AI first." }, session.status) : session.ownerId;
 }
