@@ -468,12 +468,14 @@ These additions do not authorize automatic trading. The system remains analysis-
 ## Repository, CI, and push-delivery audit (2026-12-25)
 
 - [x] Keep all current work isolated on `epler-ai-foundation`; no merge to `main` or production deployment was performed.
-- [x] Record the current GitHub comparison: `epler-ai-foundation` is diverged from `main`, 626 commits ahead and 4 behind at the time of this audit. The merge base is `f1aa8b5b0c474d65cb58426420033fd39d6c8275`. Do not perform a blind merge, rebase, or force-push; first inspect the four main-only commits and resolve any overlap deliberately.
+- [x] Record the current GitHub comparison: The initial comparison was 622 commits ahead and 4 behind, with merge base `f1aa8b5b0c474d65cb58426420033fd39d6c8275`. Seven audit commits were then added to the development branch; the expected comparison after this documentation commit is 629 ahead and 4 behind. Re-check before any future synchronization. Do not perform a blind merge, rebase, or force-push; first inspect the four main-only commits and resolve any overlap deliberately.
 - [x] Extend CI browser-JavaScript syntax checks to include `public/trading.js`.
 - [x] Tighten FCM invalid-token handling: only delete a device registration when the Firebase response explicitly identifies the token as `UNREGISTERED`; generic HTTP 404 responses no longer cause token deletion.
 - [x] Add tests for explicit `UNREGISTERED` responses and for generic `NOT_FOUND`, `INVALID_ARGUMENT`, and server-error responses.
 - [x] Re-register an already opted-in native token when the market-alert page opens, so a token saved by Android after Firebase token rotation can be refreshed on the next visit. Sign-out continues to request owner-scoped server-side token removal and clears the local token only after successful removal.
-- [ ] Verify the latest GitHub Actions run to completion. A run was observed queued for an earlier CI commit; no completed green result was available during this audit.
+- [x] GitHub Actions `verify` job completed successfully on audit commit `81254a61a127e743035826aa8434518ddabeaa0f`, including browser JavaScript syntax checks, `npm run check`, and `npm run test:run`.
+- [ ] Verify the latest GitHub Actions run for provider-onboarding documentation commit `02c5280a5d90b642ac8222fb3f249ba18e83faa6` to completion; run 591 was still in progress at the time of this update.
+- [ ] Confirm the Android debug APK job completes. Android build jobs for the recent audit commits were still in progress; no successful APK artifact was verified during this audit.
 - [ ] Add an Android integration test for token refresh, opt-in, permission denial, sign-out removal, and notification tap behavior; current push unit coverage is limited to token validation and FCM error classification.
 - [ ] Test the FCM flow on a physical Android device after Firebase app identifiers, server-side service-account credentials, D1 migration 0020, and the approved Worker deployment are available.
 - [ ] Before the first future D1 migration application, review the multiple files sharing numeric prefixes 0015, 0016, and 0017. Their full filenames are distinct and lexicographic order currently places their dependent schemas in sequence, but normalize the sequence or document the exact ordered migration plan before applying them to any environment.
