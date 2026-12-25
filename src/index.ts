@@ -76,6 +76,34 @@ function safeFilename(value: string): string {
   return cleaned && cleaned !== "." && cleaned !== ".." ? cleaned : "upload";
 }
 
+async function readBoundedBody(request: Request, maximumBytes: number): Promise<Uint8Array | null> {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximumBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined;
+}
+
 function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
   if (type === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (type === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
@@ -115,8 +143,9 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
     if (declaredLength > MAX_MEDIA_ASSET_BYTES) return json({ error: "Media file exceeds the 8 MB limit." }, 413);
     const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, and WebM." }, 415);
-    const bytes = new Uint8Array(await request.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_MEDIA_ASSET_BYTES) return json({ error: "Media file must be between 1 byte and 8 MB." }, 413);
+    const bytes = await readBoundedBody(request, MAX_MEDIA_ASSET_BYTES);
+    if (!bytes) return json({ error: "Media file must be between 1 byte and 8 MB." }, 413);
+    if (bytes.byteLength === 0) return json({ error: "Media file must not be empty." }, 400);
     if (!mediaSignatureMatches(bytes, contentType)) return json({ error: "File content does not match its declared media type." }, 415);
 
     const assetId = crypto.randomUUID();
