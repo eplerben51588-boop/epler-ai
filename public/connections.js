@@ -76,7 +76,7 @@ function render(){
    const configured=configuredProviders.includes(service.id)||financialReady;
    connect.textContent=configured?"Add account":"Not available yet";
    connect.disabled=!configured || count>=limit;
-   connect.title=financialReady?"Add a dedicated read-only API key. Never enable trading, transfers, or withdrawals.":configured?"Continue to the provider official authorization page.":"This provider is listed, but its official integration is not configured yet.";
+   connect.title=financialReady?"Add a read-only key, or a Coins.ph Spot-and-Account key with no wallet/fiat/transfer/withdrawal permissions.":configured?"Continue to the provider official authorization page.":"This provider is listed, but its official integration is not configured yet.";
    connect.addEventListener("click",async()=>{
     if(financialReady){openFinancialConnect(service);return;}
     connect.disabled=true;connect.textContent="Connecting…";
