@@ -105,6 +105,7 @@ export function buildCampaignSchedule(
   const posts: ScheduledCampaignPost[] = [];
   const generationJobs: ScheduledGenerationJob[] = [];
   const days = Math.floor((end - start) / 86400000) + 1;
+  if (startDay > days) throw new Error("Campaign schedule page starts after the campaign end date.");
   for (let day = startDay; day <= Math.min(days, startDay + maxDays - 1); day++) {
     const date = addDays(plan.startDate, day - 1);
     for (let video = 1; video <= 3; video++) {
