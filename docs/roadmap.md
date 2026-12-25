@@ -336,7 +336,8 @@ This phase covers research and analysis across global financial markets. It is a
 ### Capital protection and no-trade intelligence
 
 - [ ] Default to research/monitoring only; no real-money trading unless the owner explicitly asks EPLER AI to trade.
-- [ ] Enforce a strict, configurable evidence/confidence threshold plus independent risk checks; a high model score alone is never sufficient.
+- [x] Add an authenticated fail-closed pre-trade risk gate (`POST /api/trading/risk-check`) checking configured confidence, net reward after fees/slippage, minimum 2:1 net risk/reward, data age, independent sources, verified balance, validated strategy, liquidity, abnormal conditions, daily loss limits, and portfolio exposure; it only returns rejection or eligibility for separate owner confirmation and cannot execute orders.
+- [ ] Extend the risk gate with venue-specific instrument rules, verified live account/portfolio data, correlated exposure aggregation, and independently validated probability calibration.
 - [ ] Prefer no trade whenever data is stale, incomplete, conflicting, manipulated, illiquid, abnormal, or outside a validated strategy's operating conditions.
 - [ ] Evaluate expected value, risk/reward, downside distribution, fees, spread, slippage, liquidity, volatility, correlation, and event exposure before proposing an order.
 - [ ] Apply configurable per-trade, per-asset, portfolio, leverage, concentration, and daily/weekly loss limits; fail closed when limits cannot be verified.
