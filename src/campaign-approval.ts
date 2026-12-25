@@ -57,8 +57,13 @@ export async function validateCampaignApproval(input: {
   if (!plan.campaignId || !plan.revision || !["fal.ai","Runway","Replicate"].includes(plan.provider) || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(plan.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(plan.endDateInclusive) ||
-      !Number.isFinite(start) || !Number.isFinite(end) || end < start) return reject("Campaign dates must be valid and ordered calendar dates.");
+  const validDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(value + "T00:00:00Z");
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  if (!validDate(plan.startDate) || !validDate(plan.endDateInclusive) ||
+      !Number.isFinite(start) || !Number.isFinite(end) || end < start || !plan.niche.trim()) return reject("Campaign dates must be valid and ordered, and niche must not be empty.");
   try { new Intl.DateTimeFormat("en-US", { timeZone: plan.timeZone }).format(new Date()); }
   catch { return reject("Campaign timezone must be a valid IANA timezone."); }
   if (!Number.isFinite(plan.estimatedCostUsd) || plan.estimatedCostUsd < 0 ||
