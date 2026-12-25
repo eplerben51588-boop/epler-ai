@@ -330,6 +330,7 @@
         endDateInclusive: latestCampaignPlan.endDateInclusive,
         timeZone: latestCampaignPlan.timeZone,
         niche: latestCampaignPlan.niche,
+        nicheWasAutoSelected: latestCampaignPlan.nicheWasAutoSelected,
         videosPerDay: latestCampaignPlan.videosPerDay,
         totalVideos: latestCampaignPlan.totalVideos,
         postingTimes: latestCampaignPlan.dailyPostingTimes,
