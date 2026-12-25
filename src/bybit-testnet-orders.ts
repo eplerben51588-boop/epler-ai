@@ -61,6 +61,75 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Bybit testnet response was invalid.");
   return parsed as Record<string, unknown>;
 }
+
+export type BybitTestnetInstrument = {
+  symbol:string; status:string; baseCoin:string; quoteCoin:string;
+  minOrderQty:string; maxOrderQty:string; qtyStep:string;
+  tickSize:string; minOrderAmt?:string;
+};
+export type BybitTestnetBalance = { coin:string; walletBalance:string; locked:string; availableToWithdraw?:string };
+async function signedGet(credentials:BybitTestnetCredentials,path:string,query:string,request:FetchLike=fetch):Promise<Record<string,unknown>>{
+  const timestamp=String(Date.now()),signature=await hmacHex(credentials.apiSecret,timestamp+credentials.apiKey+RECV_WINDOW+query);
+  const response=await request(TESTNET_ORIGIN+path+"?"+query,{method:"GET",headers:{
+    "X-BAPI-API-KEY":credentials.apiKey,"X-BAPI-TIMESTAMP":timestamp,
+    "X-BAPI-RECV-WINDOW":RECV_WINDOW,"X-BAPI-SIGN":signature,"X-BAPI-SIGN-TYPE":"2",accept:"application/json"
+  },redirect:"error",signal:AbortSignal.timeout(10000)});
+  const payload=await readJson(response);
+  if(!response.ok||payload.retCode!==0)throw new Error("Bybit testnet read request failed.");
+  return payload;
+}
+export async function getBybitTestnetInstrument(credentials:BybitTestnetCredentials,symbol:string,request:FetchLike=fetch):Promise<BybitTestnetInstrument>{
+  if(!/^[A-Z0-9]{5,24}$/.test(symbol))throw new Error("Invalid Spot symbol.");
+  const payload=await signedOrPublicGet(credentials,"/v5/market/instruments-info","category=spot&symbol="+encodeURIComponent(symbol),request);
+  const result=payload.result as Record<string,unknown>|undefined, list=result?.list;
+  if(!Array.isArray(list)||!list.length)throw new Error("Spot symbol was not found on Bybit testnet.");
+  const item=list[0] as Record<string,unknown>,lot=item.lotSizeFilter as Record<string,unknown>,price=item.priceFilter as Record<string,unknown>;
+  if(item.symbol!==symbol||typeof item.status!=="string"||typeof item.baseCoin!=="string"||typeof item.quoteCoin!=="string"||
+    typeof lot?.qtyStep!=="string"||typeof lot.minOrderQty!=="string"||typeof lot.maxOrderQty!=="string"||
+    typeof price?.tickSize!=="string")throw new Error("Bybit returned incomplete instrument rules.");
+  return {symbol,status:item.status,baseCoin:item.baseCoin,quoteCoin:item.quoteCoin,minOrderQty:lot.minOrderQty,maxOrderQty:lot.maxOrderQty,qtyStep:lot.qtyStep,tickSize:price.tickSize,minOrderAmt:typeof lot.minOrderAmt==="string"?lot.minOrderAmt:undefined};
+}
+async function signedOrPublicGet(credentials:BybitTestnetCredentials,path:string,query:string,request:FetchLike):Promise<Record<string,unknown>>{
+  // Market metadata is public, so no API key permissions or signature are needed.
+  const response=await request(TESTNET_ORIGIN+path+"?"+query,{method:"GET",headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
+  const payload=await readJson(response);
+  if(!response.ok||payload.retCode!==0)throw new Error("Bybit testnet market metadata unavailable.");
+  return payload;
+}
+export async function getBybitTestnetBalances(credentials:BybitTestnetCredentials,request:FetchLike=fetch):Promise<BybitTestnetBalance[]>{
+  const payload=await signedGet(credentials,"/v5/account/wallet-balance","accountType=UNIFIED",request);
+  const result=payload.result as Record<string,unknown>|undefined,accounts=result?.list;
+  if(!Array.isArray(accounts)||!accounts.length)throw new Error("No Unified testnet wallet balance returned.");
+  const coins=(accounts[0] as Record<string,unknown>).coin;
+  if(!Array.isArray(coins))throw new Error("Wallet balance response is incomplete.");
+  return coins.slice(0,100).map((x)=>{const c=x as Record<string,unknown>;if(typeof c.coin!=="string"||typeof c.walletBalance!=="string"||typeof c.locked!=="string")throw new Error("Invalid wallet balance data.");return {coin:c.coin,walletBalance:c.walletBalance,locked:c.locked,availableToWithdraw:typeof c.availableToWithdraw==="string"?c.availableToWithdraw:undefined};});
+}
+export async function getBybitTestnetOrderStatus(credentials:BybitTestnetCredentials,orderLinkId:string,request:FetchLike=fetch):Promise<{orderId:string;orderLinkId:string;orderStatus:string;cumExecQty:string;avgPrice:string}>{
+  if(!/^[A-Za-z0-9_-]{8,36}$/.test(orderLinkId))throw new Error("Invalid order link ID.");
+  const query="category=spot&orderLinkId="+encodeURIComponent(orderLinkId);
+  const payload=await signedGet(credentials,"/v5/order/realtime",query,request);
+  const result=payload.result as Record<string,unknown>|undefined,list=result?.list;
+  if(!Array.isArray(list)||!list.length)throw new Error("Order status is not available yet.");
+  const o=list[0] as Record<string,unknown>;
+  if(o.orderLinkId!==orderLinkId||typeof o.orderId!=="string"||typeof o.orderStatus!=="string"||typeof o.cumExecQty!=="string"||typeof o.avgPrice!=="string")throw new Error("Bybit returned an unverifiable order status.");
+  return {orderId:o.orderId,orderLinkId,orderStatus:o.orderStatus,cumExecQty:o.cumExecQty,avgPrice:o.avgPrice};
+}
+function decimalPlaces(value:string):number{return (value.split(".")[1]||"").length;}
+function isMultipleOfStep(value:string,step:string):boolean{
+  const scale=Math.max(decimalPlaces(value),decimalPlaces(step));
+  const factor=10n**BigInt(scale);
+  const toInt=(v:string)=>{const [a,b=""]=v.split(".");return BigInt(a)*factor+BigInt((b+"0".repeat(scale)).slice(0,scale)||"0");};
+  return toInt(value)%toInt(step)===0n;
+}
+export function validateBybitTestnetInstrumentOrder(order:BybitTestnetLimitOrder,instrument:BybitTestnetInstrument):void{
+  validateBybitTestnetLimitOrder(order);
+  if(instrument.symbol!==order.symbol||instrument.status!=="Trading")throw new Error("Spot symbol is not currently tradable on testnet.");
+  if(!isMultipleOfStep(order.quantity,instrument.qtyStep)||!isMultipleOfStep(order.limitPrice,instrument.tickSize))throw new Error("Quantity or price does not match the exchange step/tick size.");
+  if(Number(order.quantity)<Number(instrument.minOrderQty)||Number(order.quantity)>Number(instrument.maxOrderQty))throw new Error("Order quantity is outside exchange limits.");
+  const notional=Number(order.quantity)*Number(order.limitPrice);
+  if(instrument.minOrderAmt&&notional<Number(instrument.minOrderAmt))throw new Error("Order value is below the exchange minimum.");
+}
+
 export async function submitBybitTestnetLimitOrder(
   credentials: BybitTestnetCredentials,
   order: BybitTestnetLimitOrder,
