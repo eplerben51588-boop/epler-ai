@@ -268,8 +268,9 @@ Voice input is not automatic: the user starts it, reviews the transcript, and pr
 - [x] Route private missions, permissions, connections, account profiles, media routing, and media asset endpoints through the EPLER session owner check instead of Cloudflare Access identity.
 - [x] Add a sign-in and one-time owner enrollment page; keep setup key out of source code and transmit it only in a request header.
 - [x] Add an additive D1 migration for owner, session, login-limit, and one-time setup records.
-- [ ] Run TypeScript checks, unit tests, and Worker dry-run; review bootstrap concurrency, login throttling, cookie behavior, and session revocation under integration tests.
-- [ ] Apply migration 0013 to D1 and configure a strong one-time `BOOTSTRAP_SETUP_KEY` Worker secret; these operations require an approved infrastructure change.
+- [x] Run TypeScript checks, unit tests, and Worker dry-run successfully in GitHub Actions; integration tests for browser cookies, login throttling, and session revocation remain pending.
+- [x] Apply additive migration 0013 to D1 and verify all four authentication tables.
+- [ ] Configure a strong one-time `BOOTSTRAP_SETUP_KEY` Worker secret; this requires an approved Worker configuration/deployment change.
 - [ ] Perform first-owner enrollment over HTTPS, verify sign-in/logout/expiry and owner isolation, and then remove/rotate the bootstrap secret.
 - [ ] Add password change and a safe account recovery procedure before treating authentication as production-ready.
 
