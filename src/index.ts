@@ -49,6 +49,55 @@ export default {
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
     }
 
+    if (url.pathname === "/api/memory" || url.pathname === "/api/memory/export" || url.pathname.startsWith("/api/memory/")) {
+      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Private memory storage is not configured. Nothing was saved." }, 503);
+
+      if (url.pathname === "/api/memory/export" && request.method === "GET") {
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT memory_id, category, title, content, created_at, updated_at FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 500"
+        ).bind(owner.ownerId).all();
+        return json({ exportedAt: new Date().toISOString(), memories: rows.results || [] });
+      }
+      if (url.pathname === "/api/memory" && request.method === "GET") {
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT memory_id, category, title, content, created_at, updated_at FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100"
+        ).bind(owner.ownerId).all();
+        return json({ memories: rows.results || [], limit: 100 });
+      }
+      if (url.pathname === "/api/memory" && request.method === "POST") {
+        const input = await readJsonBody(request, 12 * 1024);
+        if (input instanceof Response) return input;
+        const body = input as Record<string, unknown>;
+        const category = typeof body.category === "string" ? body.category : "";
+        const title = typeof body.title === "string" ? body.title.trim() : "";
+        const content = typeof body.content === "string" ? body.content.trim() : "";
+        if (!["profile", "preference", "project", "note"].includes(category) ||
+            !title || title.length > 120 || !content || content.length > 4000) {
+          return json({ error: "Choose a supported category and provide a title (1–120 characters) and content (1–4,000 characters)." }, 400);
+        }
+        const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM user_memory WHERE owner_id = ?")
+          .bind(owner.ownerId).first<{ total: number }>();
+        if ((count?.total || 0) >= 100) return json({ error: "Memory limit reached. Export or delete an item before adding another." }, 409);
+        const memoryId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        ).bind(memoryId, owner.ownerId, category, title, content, now, now).run();
+        return json({ memory: { memory_id: memoryId, category, title, content, created_at: now, updated_at: now } }, 201);
+      }
+      const match = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})$/i);
+      if (match && request.method === "DELETE") {
+        const result = await env.MEDIA_DB.prepare("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?")
+          .bind(match[1], owner.ownerId).run();
+        if (!result.meta.changes) return json({ error: "Memory item not found." }, 404);
+        return json({ deleted: true, memoryId: match[1] });
+      }
+      return json({ error: "Memory route not found." }, 404);
+    }
+
     if (url.pathname === "/api/app-permissions") {
       if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
