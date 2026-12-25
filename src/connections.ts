@@ -1,0 +1,154 @@
+import { verifyAccessIdentity } from "./access";
+import type { Env } from "./types";
+
+type ProviderConfig = {
+  clientId: string; clientSecret: string; authorizeUrl: string; tokenUrl: string;
+  userInfoUrl: string; scopes: string[]; maxAccounts?: number;
+};
+type ProviderMap = Record<string, ProviderConfig>;
+
+function reply(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: {
+    "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  }});
+}
+function encode(bytes: Uint8Array): string {
+  let raw = ""; for (const b of bytes) raw += String.fromCharCode(b);
+  return btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function decode(value: string): Uint8Array {
+  const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "="));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function hash(value: string): Promise<string> {
+  return encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+async function key(env: Env): Promise<CryptoKey> {
+  if (!env.OAUTH_TOKEN_ENCRYPTION_KEY) throw new Error("Encryption key is missing");
+  const bytes = decode(env.OAUTH_TOKEN_ENCRYPTION_KEY);
+  if (bytes.length !== 32) throw new Error("Encryption key must be 32 bytes");
+  return crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encrypt(env: Env, value: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await key(env), new TextEncoder().encode(value));
+  return encode(iv) + "." + encode(new Uint8Array(ciphertext));
+}
+async function decrypt(env: Env, value: string): Promise<string> {
+  const [iv, data] = value.split(".");
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(iv) }, await key(env), decode(data));
+  return new TextDecoder().decode(plain);
+}
+function configs(env: Env): ProviderMap {
+  if (!env.OAUTH_PROVIDER_CONFIG) return {};
+  const parsed = JSON.parse(env.OAUTH_PROVIDER_CONFIG) as ProviderMap;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid provider config");
+  return parsed;
+}
+function validConfig(c: ProviderConfig): boolean {
+  try {
+    if (!c || !c.clientId || !c.clientSecret || !Array.isArray(c.scopes) || !c.scopes.length || c.scopes.length > 30) return false;
+    for (const value of [c.authorizeUrl, c.tokenUrl, c.userInfoUrl]) if (new URL(value).protocol !== "https:") return false;
+    return c.scopes.every(s => typeof s === "string" && s.length <= 150);
+  } catch { return false; }
+}
+async function requireOwner(request: Request, env: Env): Promise<string | Response> {
+  const url = new URL(request.url), origin = request.headers.get("origin");
+  if (request.method !== "GET" && origin !== url.origin) return reply({ error: "Cross-origin request denied." }, 403);
+  if (origin && origin !== url.origin) return reply({ error: "Cross-origin request denied." }, 403);
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return reply({ error: "Cloudflare Access is not configured." }, 503);
+  const identity = await verifyAccessIdentity(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+  return identity?.sub || reply({ error: "Sign in through EPLER AI Access first." }, 401);
+}
+
+export async function handleConnectionRoutes(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!url.pathname.startsWith("/api/connections")) return reply({ error: "Not found." }, 404);
+  if (!["GET", "POST", "DELETE"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
+  if (!env.MEDIA_DB) return reply({ error: "Secure account storage is not configured. No connection was made." }, 503);
+
+  if (url.pathname === "/api/connections/callback" && request.method === "GET") {
+    const state = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
+    if (!state || !code || state.length > 256 || code.length > 4096) return reply({ error: "OAuth response is incomplete." }, 400);
+    const now = new Date().toISOString(), stateHash = await hash(state);
+    const tx = await env.MEDIA_DB.prepare("SELECT owner_id,provider,redirect_uri,pkce_verifier_ciphertext FROM oauth_connection_states WHERE state_hash=? AND consumed_at IS NULL AND expires_at>? LIMIT 1")
+      .bind(stateHash, now).first<{ owner_id: string; provider: string; redirect_uri: string; pkce_verifier_ciphertext: string }>();
+    if (!tx) return reply({ error: "This sign-in request expired or was already used. Start again." }, 400);
+    const used = await env.MEDIA_DB.prepare("UPDATE oauth_connection_states SET consumed_at=? WHERE state_hash=? AND consumed_at IS NULL AND expires_at>?")
+      .bind(now, stateHash, now).run();
+    if (!used.meta.changes) return reply({ error: "This sign-in request was already used." }, 409);
+    try {
+      const config = configs(env)[tx.provider];
+      if (!config || !validConfig(config)) throw new Error("Provider configuration unavailable");
+      const verifier = await decrypt(env, tx.pkce_verifier_ciphertext);
+      const tokenRes = await fetch(config.tokenUrl, {
+        method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+        body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: tx.redirect_uri, client_id: config.clientId, client_secret: config.clientSecret, code_verifier: verifier }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!tokenRes.ok) throw new Error("Token exchange failed");
+      const token = await tokenRes.json() as Record<string, unknown>;
+      if (typeof token.access_token !== "string" || token.access_token.length > 20000) throw new Error("Invalid access token");
+      const profileRes = await fetch(config.userInfoUrl, { headers: { authorization: "Bearer " + token.access_token, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+      if (!profileRes.ok) throw new Error("Identity verification failed");
+      const profile = await profileRes.json() as Record<string, unknown>;
+      const accountId = String(profile.id ?? profile.sub ?? profile.user_id ?? "").trim();
+      if (!accountId || accountId.length > 200) throw new Error("Stable account ID missing");
+      const existing = await env.MEDIA_DB.prepare("SELECT connection_id FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?")
+        .bind(tx.owner_id, tx.provider, accountId).first<{ connection_id: string }>();
+      const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM connected_accounts WHERE owner_id=? AND provider=? AND status IN ('connected','needs_reauthorization')")
+        .bind(tx.owner_id, tx.provider).first<{ total: number }>();
+      const maximum = Number.isInteger(config.maxAccounts) && config.maxAccounts! > 0 ? config.maxAccounts! : 3;
+      if (!existing && (count?.total || 0) >= maximum) throw new Error("Provider account limit reached");
+      const connectionId = existing?.connection_id || crypto.randomUUID();
+      const vault = await encrypt(env, JSON.stringify({ accessToken: token.access_token, refreshToken: typeof token.refresh_token === "string" ? token.refresh_token : null }));
+      const label = String(profile.name ?? profile.email ?? profile.username ?? accountId).slice(0, 120);
+      const expires = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
+      await env.MEDIA_DB.prepare("INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) VALUES (?,?,?,?,?,?,?,'connected',?,?,?,?) ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference=excluded.token_vault_reference,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=excluded.token_expires_at")
+        .bind(connectionId, tx.owner_id, tx.provider, accountId, label, "encrypted-d1:" + connectionId, JSON.stringify(config.scopes), now, now, vault, expires).run();
+      return reply({ connected: true, provider: tx.provider, account: { connectionId, accountId, label, status: "connected" }, note: "Linking does not grant permission to read private data, send messages, or publish." });
+    } catch (error) {
+      console.error("OAuth callback failed:", error instanceof Error ? error.message : "unknown");
+      return reply({ error: "Authorization could not be completed. No connected account was confirmed." }, 502);
+    }
+  }
+
+  const owner = await requireOwner(request, env);
+  if (owner instanceof Response) return owner;
+  if (url.pathname === "/api/connections" && request.method === "GET") {
+    const rows = await env.MEDIA_DB.prepare("SELECT connection_id,provider,account_id,account_label,scopes_json,status,connected_at,updated_at,token_expires_at FROM connected_accounts WHERE owner_id=? AND status!='disconnected' ORDER BY provider,connected_at DESC")
+      .bind(owner).all();
+    return reply({ accounts: (rows.results || []).map((r: Record<string, unknown>) => ({ ...r, scopes: JSON.parse(String(r.scopes_json || "[]")) })) });
+  }
+  const start = url.pathname.match(/^\/api\/connections\/([a-z0-9-]+)\/start$/);
+  if (start && request.method === "POST") {
+    const provider = start[1], config = configs(env)[provider];
+    if (!config || !validConfig(config)) return reply({ error: "Official OAuth credentials and endpoints are not configured for this provider." }, 503);
+    const redirectUri = new URL("/api/connections/callback", url.origin).toString();
+    const state = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    const now = new Date(), expires = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    await env.MEDIA_DB.prepare("INSERT INTO oauth_connection_states (state_hash,owner_id,provider,pkce_verifier_ciphertext,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?)")
+      .bind(await hash(state), owner, provider, await encrypt(env, verifier), redirectUri, now.toISOString(), expires).run();
+    const auth = new URL(config.authorizeUrl);
+    auth.searchParams.set("response_type", "code"); auth.searchParams.set("client_id", config.clientId);
+    auth.searchParams.set("redirect_uri", redirectUri); auth.searchParams.set("scope", config.scopes.join(" "));
+    auth.searchParams.set("state", state); auth.searchParams.set("code_challenge", challenge); auth.searchParams.set("code_challenge_method", "S256");
+    return reply({ authorizationUrl: auth.toString(), expiresAt: expires, provider, note: "Continue on the provider's official sign-in page. EPLER AI never asks for your password." });
+  }
+  const disconnect = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})$/i);
+  if (disconnect && request.method === "DELETE") {
+    const row = await env.MEDIA_DB.prepare("SELECT provider,account_id FROM connected_accounts WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
+      .bind(disconnect[1], owner).first<{ provider: string; account_id: string }>();
+    if (!row) return reply({ error: "Connected account not found." }, 404);
+    const now = new Date().toISOString();
+    await env.MEDIA_DB.batch([
+      env.MEDIA_DB.prepare("UPDATE connected_accounts SET status='disconnected',token_ciphertext=NULL,token_vault_reference='',updated_at=? WHERE connection_id=? AND owner_id=?").bind(now, disconnect[1], owner),
+      env.MEDIA_DB.prepare("UPDATE app_permissions SET status='revoked',permission_version=permission_version+1,revoked_at=?,updated_at=? WHERE owner_id=? AND provider=? AND account_id=? AND status IN ('approved','pending')").bind(now, now, owner, row.provider, row.account_id),
+      env.MEDIA_DB.prepare("UPDATE app_permission_tasks SET status='cancelled',updated_at=? WHERE owner_id=? AND permission_id IN (SELECT permission_id FROM app_permissions WHERE owner_id=? AND provider=? AND account_id=? AND status='revoked') AND status='running'").bind(now, owner, owner, row.provider, row.account_id)
+    ]);
+    return reply({ disconnected: true, connectionId: disconnect[1], note: "Local credentials erased and account permissions revoked. Also remove EPLER AI from the provider's connected-app settings to revoke provider-side authorization." });
+  }
+  return reply({ error: "Connection route not found." }, 404);
+}
