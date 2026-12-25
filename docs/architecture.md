@@ -129,3 +129,64 @@ The media studio should support a complete product-ad workflow, not only a one-c
 ### Provider and runtime boundaries
 - Use a provider adapter so video/image/audio generation services can be selected based on capability, quality, regional availability, latency, and price. Do not imply that Workers AI alone supplies every generation modality.
 - Run long renders as cancellable asynchronous jobs with progress, retry limits, storage quotas, and thermal-aware on-device fallbacks where practical.
+
+
+### Expanded product-ad studio capabilities
+
+#### 1. Product intake and truth record
+- Provide a guided project wizard: choose product/service, campaign goal, target audience, region/language, platform, target duration, tone, and desired deliverables.
+- Accept multiple product angles, packaging/label photos, reference videos, a product URL, and a written brief. A URL is only a source to inspect when access is permitted; never assume a page is accessible.
+- Build a structured product truth record with source and confirmation status for name, variants, materials/ingredients, dimensions, compatibility, price, availability, warranty, certifications, and product benefits.
+- Separate confirmed facts, owner-provided unverified claims, and AI creative suggestions. Only confirmed or explicitly approved claims may appear as factual ad statements.
+- Provide a product-reference board and visual consistency checks across scenes. Alert the user if generated frames alter packaging, logo, color, shape, quantity, or other defining details.
+
+#### 2. Strategy and creative direction
+- Help define campaign objective (awareness, product education, launch, traffic, lead generation, or conversion), audience, customer problem, differentiators, proof points, offer, and call to action.
+- Generate several distinct creative routes and opening hooks, each with a rationale and intended audience. Avoid guaranteeing sales, virality, reach, or conversion.
+- Offer reusable formats: studio showcase, cinematic hero film, unboxing, tutorial, feature walkthrough, problem/solution, comparison, seasonal campaign, catalog showcase, and creator/UGC-inspired concept.
+- A testimonial format may use only authentic, authorized testimonial material; never synthesize a fake customer or imply a real endorsement that does not exist.
+
+#### 3. Script, storyboard, and pre-production
+- Draft multiple script lengths and structures appropriate to the chosen platform, including hook, context/problem, product reveal, verified benefits, proof/demo, offer (if confirmed), and CTA.
+- Generate a storyboard with per-scene duration, visual description, camera movement, framing, product reference, voice-over, on-screen copy, sound cues, and source/generated asset labels.
+- Let the user edit and approve the brief, script, claims, and storyboard before paid or long-running generation.
+- Create shot lists for real camera capture when the user wants to film the product themselves; give lens, lighting, framing, background, and movement guidance based only on discovered phone capabilities.
+
+#### 4. Flexible production paths
+- **Footage-first:** edit and enhance only user-provided photos and videos.
+- **Photo-to-video:** create controlled camera moves, parallax, transitions, and animated graphic layouts from still product images; do not pretend this is real product operation footage.
+- **Generative scenes:** create synthetic environments, backgrounds, transitions, and illustrative scenes with explicit labeling and product-reference constraints.
+- **Hybrid:** combine authentic product footage with generated backgrounds, titles, graphics, and supporting scenes.
+- **Template/catalog:** produce clean product cards, feature callouts, price/offer panels, and repeatable multi-product ads.
+- Each generated scene is replaceable and versioned; rerendering one scene should not require rebuilding approved scenes.
+
+#### 5. Timeline, audio, and accessibility
+- Use a non-destructive timeline with editable scenes, clips, keyframes, transitions, overlays, masks, captions, voice-over, music, and sound effects.
+- Provide voice selection, language, pace, tone, pronunciation hints, and per-line retakes. Use only voices the provider is authorized to offer; do not clone a real person's voice without explicit rights and consent.
+- Mix narration/music/effects with ducking and loudness checks. Use only user-owned or appropriately licensed audio.
+- Generate synchronized captions, editable subtitle files where supported, high-contrast text, platform safe-area previews, and sound-off comprehensibility checks.
+- Include optional audio description and readable typography checks where feasible.
+
+#### 6. Deliverables and localization
+- Export platform-ready vertical, square, and landscape cuts using the current platform specifications obtained from maintained presets; keep presets updateable rather than hard-coded forever.
+- Produce a campaign pack: master video, short cutdowns, alternate hooks/endings, thumbnails/covers, product stills, caption copy, headline/description options, subtitles, and a posting checklist.
+- Adapt translations for local language, audience, units, currency, dates, and cultural context. Never silently convert or invent a price, discount, shipping promise, or promotion validity.
+- Keep original language and localized variants linked to the same campaign and product truth record.
+
+#### 7. Review, quality assurance, and versioning
+- Run automated checks for unsupported claims, missing disclaimers, malformed captions, spelling, logo/packaging drift, unsafe text placement, audio clipping, black/frozen frames, aspect-ratio errors, and missing assets.
+- Provide scene-by-scene preview, compare versions, comment/feedback, approve/reject, and revision history.
+- Show clear labels for real footage, conventional edits, generated scenes, generated voices, and generative reconstruction. Provide a user-facing provenance summary.
+- Final export requires a user review checklist. Publishing is a separate action and always requires explicit confirmation.
+
+#### 8. Campaign performance loop (optional, later phase)
+- If the user connects an authorized analytics account, summarize available campaign metrics and compare creative variants using the actual returned data.
+- Suggest experiments and new hooks from observed results, but do not claim causation from weak data or fabricate metrics.
+- Keep campaign optimization advisory unless the user separately authorizes a specific change or publish action.
+
+#### 9. Job orchestration, cost, and storage
+- Represent each campaign as a durable job graph: intake → fact review → creative options → script/storyboard approval → asset generation → edit/mix → QA → export.
+- Make every stage resumable, cancellable, idempotent, and independently retryable. Preserve approved outputs when another stage fails.
+- Estimate provider cost, expected render duration, file size, and upload requirements before a cloud job. Require opt-in for paid provider use and explicit consent before uploading private assets.
+- Support low-bandwidth/mobile workflows, resumable uploads, draft previews, resolution tiers, storage quotas, and deletion/export of source and derived assets.
+- Select generation providers through capability adapters; report when a requested style, language, duration, or output format is unavailable rather than silently substituting a lower-quality result.
