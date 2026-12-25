@@ -194,8 +194,8 @@ async function readBalances(provider: Provider, credentials: Credentials, before
     const apiTypes = keyRow?.apiType;
     const readOnlyKey = keyRow?.status === "ENABLE" && Array.isArray(apiTypes) && apiTypes.length === 1 && apiTypes[0] === "Read only";
     const spotAccountReadKey = keyRow?.status === "ENABLE" && Array.isArray(apiTypes) &&
-      apiTypes.includes("Enable Spot") && apiTypes.every(type => type === "Enable Spot" || type === "Enable Account");
-    if (!readOnlyKey && !spotAccountReadKey) throw new Error("Coins.ph balance reads require an enabled Read only key or an enabled Spot-only key with optional Account permission. Wallet, Fiat, Convert, transfer, and withdrawal permissions are rejected.");
+      apiTypes.length === 2 && apiTypes.includes("Enable Spot") && apiTypes.includes("Enable Account");
+    if (!readOnlyKey && !spotAccountReadKey) throw new Error("Coins.ph balance reads require an enabled Read only key or an enabled Spot-and-Account key. Wallet, Fiat, Convert, transfer, and withdrawal permissions are rejected.");
     if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const data = await coinsRequestObject(credentials, "/openapi/account/v3/crypto-accounts");
     const rows = data["crypto-accounts"];
