@@ -116,6 +116,19 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getStoredPushToken(): String? {
+            if (!isTrustedPage()) return null
+            return getSharedPreferences("epler-push", MODE_PRIVATE).getString("fcm_token", null)
+        }
+
+        @JavascriptInterface
+        fun clearStoredPushToken(): Boolean {
+            if (!isTrustedPage()) return false
+            getSharedPreferences("epler-push", MODE_PRIVATE).edit().remove("fcm_token").apply()
+            return true
+        }
+
+        @JavascriptInterface
         fun requestMarketAlertPush(): Boolean {
             if (!isTrustedPage()) return false
             runOnUiThread { requestPushRegistration() }
