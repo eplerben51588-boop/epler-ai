@@ -103,7 +103,7 @@ async function readBody(request: Request): Promise<Obj | Response> {
     while (true) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > MAX_BODY) { await reader.cancel(); return json({ error: "Request too large." }, 413); } chunks.push(value); }
   } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  try { const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); return value && typeof value === "object" && !Array.isArray(value) ? value as Obj : json({ error: "JSON object required." }, 400); }
+  try { const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)); return value && typeof value === "object" && !Array.isArray(value) ? value as Obj : json({ error: "JSON object required." }, 400); }
   catch { return json({ error: "Valid JSON required." }, 400); }
 }
 async function audit(db: D1Database, intentId: string, ownerId: string, event: string, detail: unknown, at: string) {
