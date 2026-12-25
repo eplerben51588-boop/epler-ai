@@ -74,7 +74,7 @@ Deployment is intentionally paused while the foundation is being improved and te
 - [Workers AI model catalog](https://developers.cloudflare.com/workers-ai/models/)
 - [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
 
-- `GET /api/market/live-candles?market=crypto&symbol=BTCUSDT&timeframe=1h&limit=100` retrieves validated public Binance spot candles; only crypto spot is currently supported, and it does not access private account data.
+- `GET /api/market/live-candles?market=crypto&symbol=BTCUSDT&timeframe=1h&limit=100` retrieves validated public Binance spot candles. For `stock`, `forex`, and `commodity`, it uses Twelve Data and requires the `TWELVEDATA_API_KEY` Worker secret. Provider coverage and plan entitlements vary; `memecoin` discovery is not yet supported.
 - `POST /api/trading/backtest` runs an authenticated historical moving-average crossover simulation with configured fees/slippage and optional Monte Carlo resampling; results are research-only, not live trading.
 
 ### Virtual paper trading (simulation only)
@@ -86,3 +86,6 @@ Deployment is intentionally paused while the foundation is being improved and te
 - `POST /api/paper-portfolios/:id/orders` accepts `{"symbol":"BTCUSDT","side":"buy","quantity":0.01}` or `side:"sell"`.
 - Simulated fills use the latest public Binance 1-minute candle close plus a fixed 5 bps slippage assumption and 10 bps fee. They are not executable quotes and do not model order-book depth.
 - This system cannot access real exchange balances or place real orders. It is long-only and uses virtual cash exclusively.
+
+
+Twelve Data API credentials are not included in source control. Create an API key directly with Twelve Data and configure it as the `TWELVEDATA_API_KEY` Worker secret only after the owner approves deployment/configuration. Free-plan request limits and supported instrument coverage apply; see [Twelve Data API documentation](https://twelvedata.com/docs/introduction/libraries).
