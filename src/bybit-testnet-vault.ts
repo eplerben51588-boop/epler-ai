@@ -14,7 +14,7 @@ export async function decryptBybitTestnetCredentials(env:Env,ciphertext:string):
   const parts=ciphertext.split(".");if(parts.length!==2)throw new Error("Encrypted credential record is invalid.");
   const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(parts[0])},key,dec(parts[1]));
-  const value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain)) as Obj;
+  const value=JSON.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(plain)) as Obj;
   if(typeof value.apiKey!=="string"||typeof value.apiSecret!=="string")throw new Error("Encrypted credential payload is invalid.");
   return {apiKey:value.apiKey,apiSecret:value.apiSecret};
 }
@@ -35,7 +35,7 @@ async function parseBody(request:Request):Promise<Obj|null> {
   const reader=request.body.getReader();let size=0;const chunks:Uint8Array[]=[];
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096){await reader.cancel();return null;}chunks.push(value);}}finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length;}
-  try{const x:unknown=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));return x&&typeof x==="object"&&!Array.isArray(x)?x as Obj:null;}catch{return null;}
+  try{const x:unknown=JSON.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes));return x&&typeof x==="object"&&!Array.isArray(x)?x as Obj:null;}catch{return null;}
 }
 async function verifyTestnetKey(apiKey:string,apiSecret:string):Promise<string> {
   const ts=String(Date.now()), window="5000", signature=await hmac(apiSecret,ts+apiKey+window);
