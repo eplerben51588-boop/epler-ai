@@ -5,6 +5,7 @@
  * Production deployment is intentionally not part of this change.
  */
 import { Env, ChatMessage } from "./types";
+import { getMediaReadiness } from "./media";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -42,7 +43,7 @@ export default {
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
     }
 
-    if (url.pathname === "/api/chat") {
+    if (url.pathname === "/api/media/capabilities") {\n      if (request.method !== "GET") {\n        return json({ error: "Method not allowed" }, 405);\n      }\n      return json(getMediaReadiness());\n    }\n\n    if (url.pathname === "/api/chat") {
       if (request.method !== "POST") {
         return json({ error: "Method not allowed" }, 405);
       }
