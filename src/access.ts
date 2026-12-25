@@ -11,8 +11,8 @@ interface AccessClaims {
   email?: string;
 }
 
-interface JwkSet { keys: JsonWebKey[]; }
-let cachedKeys: { expiresAt: number; keys: JsonWebKey[] } | undefined;
+type AccessJwk = JsonWebKey & { kid?: string; kty?: string };\ninterface JwkSet { keys: AccessJwk[]; }
+let cachedKeys: { expiresAt: number; keys: AccessJwk[] } | undefined;
 
 function decodeBase64Url(value: string): Uint8Array {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
