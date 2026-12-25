@@ -148,6 +148,14 @@
       hashtags:[],
       scenes:[]
     };
+    if (data.affiliateLink) {
+      try { const link = new URL(data.affiliateLink); if (link.protocol !== "https:") throw new Error("HTTPS required"); }
+      catch { status.textContent = "Affiliate link must be a valid HTTPS URL. Check it or leave it blank."; return; }
+    }
+    const productTags = data.product.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0,3).map(word => "#" + word);
+    const marketplaceTag = data.marketplace === "Shopee" ? "#ShopeeFinds" : data.marketplace === "TikTok Shop" ? "#TikTokShopFinds" : data.marketplace === "Lazada" ? "#LazadaFinds" : "#OnlineShopping";
+    data.hashtags = [...new Set([...productTags, "#ProductFinds", marketplaceTag, "#BudolFinds", "#ShopNow"])];
+    data.affiliateCaption = [data.product + " — discover the details and see if it fits what you need.", data.facts, data.offer || "", data.affiliateLink ? "Shop here: " + data.affiliateLink : "Add your confirmed product or affiliate link before publishing.", data.affiliateLink ? data.affiliateDisclosure : "", data.hashtags.join(" ")].filter(Boolean).join("\n\n");
     data.scenes = buildScenes(data);
     project = data;
     board.replaceChildren();
@@ -211,6 +219,9 @@
       "",
       "## Offer / call to action",
       p.offer||"Not supplied — do not invent.",
+      "",
+      "## Suggested social caption and hashtags",
+      p.affiliateCaption,
       "",
       "## Storyboard",
       ...p.scenes.flatMap(s=>[
