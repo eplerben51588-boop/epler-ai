@@ -16,6 +16,8 @@
     .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}button,.linkbtn{border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(135deg,var(--cyan),#8db7ff);color:#06111e;font-weight:750;cursor:pointer;text-decoration:none;font-size:.82rem}.secondary{background:#1a2943;color:#d8eaff;border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}
     .notice{border:1px solid #b38aff55;background:#b38aff12;color:#d9c8ff;padding:11px 12px;border-radius:12px;font-size:.78rem;line-height:1.45;margin:0 0 14px}.empty{color:var(--muted);font-size:.86rem;line-height:1.5;padding:20px 4px}.scene{border:1px solid var(--line);background:#0a1529;border-radius:13px;padding:12px;margin:10px 0}.scene-head{display:flex;justify-content:space-between;gap:10px;color:var(--cyan);font-size:.75rem;font-weight:700}.scene p{font-size:.84rem;line-height:1.5;margin:8px 0 0}.scene small{color:var(--muted)}.tag{font-size:.65rem;border:1px solid var(--line);border-radius:999px;padding:3px 7px;color:var(--muted)}
     .footer{color:#7185a3;text-align:center;font-size:.72rem;margin:18px 0}.hidden{display:none!important}
+    .platforms{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}.platforms label{display:flex;align-items:center;gap:6px;margin:0}.platforms input{width:auto}
+    .plan-result{margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:13px;background:#0a1529;line-height:1.55;font-size:.86rem;white-space:pre-wrap}
     @media(max-width:760px){.layout{grid-template-columns:1fr}.top{align-items:flex-start}.pill{white-space:nowrap}}@media(max-width:420px){.two{grid-template-columns:1fr}.panel{padding:14px}}
   </style>
 </head>
@@ -27,6 +29,30 @@
   </header>
   <h1>Product Advertisement Studio</h1>
   <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This first studio release creates production-ready planning assets; video rendering and AI media-provider connections are not yet enabled.</p>
+  <section class="panel" style="margin-bottom:15px">
+    <h2>00 · Recurring social video campaign planner</h2>
+    <div class="notice">Choose any duration. EPLER AI calculates three video posts per day. This creates a schedule preview only; it does not generate or publish videos.</div>
+    <form id="social-plan-form">
+      <div class="two">
+        <div><label for="plan-duration">Campaign duration</label><input id="plan-duration" name="durationValue" type="number" min="1" max="120" value="7" required></div>
+        <div><label for="plan-unit">Duration unit</label><select id="plan-unit" name="durationUnit"><option value="days">Days</option><option value="weeks" selected>Weeks</option><option value="months">Months</option><option value="years">Years</option></select></div>
+      </div>
+      <label for="plan-niche">Video niche (optional)</label><input id="plan-niche" name="niche" maxlength="160" placeholder="e.g. food, travel, technology — blank = choose a general niche">
+      <div class="two">
+        <div><label for="plan-start">Start date (optional)</label><input id="plan-start" name="startDate" type="date"></div>
+        <div><label for="plan-zone">Time zone</label><input id="plan-zone" name="timeZone" value="Asia/Manila" maxlength="80"></div>
+      </div>
+      <label>Target social platforms</label>
+      <div class="platforms">
+        <label><input type="checkbox" name="platforms" value="facebook" checked> Facebook</label>
+        <label><input type="checkbox" name="platforms" value="tiktok" checked> TikTok</label>
+        <label><input type="checkbox" name="platforms" value="threads" checked> Threads</label>
+        <label><input type="checkbox" name="platforms" value="instagram" checked> Instagram</label>
+      </div>
+      <div class="actions"><button type="submit" id="plan-submit">Calculate campaign plan</button></div>
+    </form>
+    <div id="social-plan-result" class="plan-result" role="status" aria-live="polite">Your campaign totals and daily posting schedule will appear here.</div>
+  </section>
   <div class="layout">
     <section class="panel">
       <h2>01 · Campaign brief</h2>
