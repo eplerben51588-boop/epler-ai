@@ -171,7 +171,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
     auth.searchParams.set("state", state); auth.searchParams.set("code_challenge", challenge); auth.searchParams.set("code_challenge_method", "S256");
     return reply({ authorizationUrl: auth.toString(), expiresAt: expires, provider, note: "Continue on the provider's official sign-in page. EPLER AI never asks for your password." });
   }
-  const rename = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})$/i);
+  const rename = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})$/i);
   if (rename && request.method === "PATCH") {
     let body: unknown;
     try {
@@ -180,7 +180,7 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
       body = JSON.parse(raw);
     } catch { return reply({ error: "A valid JSON label is required." }, 400); }
     const label = body && typeof body === "object" ? (body as Record<string, unknown>).label : null;
-    if (typeof label !== "string" || !label.trim() || label.trim().length > 80 || /[\\u0000-\\u001f\\u007f]/.test(label)) {
+    if (typeof label !== "string" || !label.trim() || label.trim().length > 80 || /[\u0000-\u001f\u007f]/.test(label)) {
       return reply({ error: "Account labels must be 1–80 printable characters." }, 400);
     }
     const result = await env.MEDIA_DB.prepare("UPDATE connected_accounts SET account_label=?,updated_at=? WHERE connection_id=? AND owner_id=? AND status!='disconnected'")
