@@ -26,7 +26,7 @@ function decode(value: string): Uint8Array {
   const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "="));
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
-async function hmacHex(secret: string, message: string): Promise<string> {
+export async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
   return Array.from(sig, b => b.toString(16).padStart(2, "0")).join("");
@@ -83,7 +83,7 @@ async function providerGet(url: string, headers: Record<string, string>): Promis
   if (!response.ok) throw new Error("Provider authorization or read request failed.");
   return data;
 }
-function assertBinanceReadOnly(data: JsonObject): void {
+export function assertBinanceReadOnly(data: JsonObject): void {
   if (data.enableReading !== true) throw new Error("The Binance API key does not have account-read access.");
   const writeFlags = [
     "enableWithdrawals", "enableInternalTransfer", "permitsUniversalTransfer",
@@ -94,16 +94,21 @@ function assertBinanceReadOnly(data: JsonObject): void {
     throw new Error("This Binance API key has money-movement or trading permissions. Create a read-only key with all trading, transfer, and withdrawal permissions disabled.");
   }
 }
-function assertBybitReadOnly(data: JsonObject): string {
+export function assertBybitReadOnly(data: JsonObject): string {
   const result = data.result as JsonObject | undefined;
   if (data.retCode !== 0 || !result || result.readOnly !== 1 || typeof result.userID !== "number" && typeof result.userID !== "string") {
     throw new Error("Bybit key must be verified as read-only. Set Read-Only to enabled and remove all write permissions.");
   }
   const permissions = result.permissions;
   if (permissions && typeof permissions === "object" && !Array.isArray(permissions)) {
+    const writeCapabilities = new Set([
+      "Order", "SpotTrade", "AccountTransfer", "SubMemberTransfer", "SubMemberTransferList",
+      "Withdraw", "OptionsTrade", "DerivativesTrade", "FiatP2POrder", "Advertising",
+      "FiatConvertBrokerOrder", "FaitPayOrder", "BitCard", "ByXPost"
+    ]);
     for (const value of Object.values(permissions as JsonObject)) {
-      if (Array.isArray(value) && value.length > 0) {
-        throw new Error("Bybit key has additional permissions. Use a dedicated read-only key with no trading, transfer, or withdrawal permissions.");
+      if (Array.isArray(value) && value.some(item => typeof item === "string" && writeCapabilities.has(item))) {
+        throw new Error("Bybit key exposes trading, transfer, withdrawal, or payment capabilities. Use a dedicated read-only key without those permissions.");
       }
     }
   }
@@ -131,6 +136,7 @@ async function bybitRequest(credentials: Credentials, path: string, query = ""):
 async function verifyReadOnly(provider: Provider, credentials: Credentials): Promise<{ accountId: string; label: string }> {
   const fingerprint = (await sha256Hex(credentials.apiKey)).slice(0, 16);
   if (provider === "binance") {
+    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
     assertBinanceReadOnly(restrictions);
     const account = await binanceRequest(credentials, "/api/v3/account");
@@ -143,10 +149,11 @@ async function verifyReadOnly(provider: Provider, credentials: Credentials): Pro
   if (balance.retCode !== 0 || !balance.result) throw new Error("Bybit account verification failed.");
   return { accountId: userId + "-key-" + fingerprint, label: "Bybit · UID " + userId };
 }
-async function readBalances(provider: Provider, credentials: Credentials): Promise<unknown[]> {
+async function readBalances(provider: Provider, credentials: Credentials, beforeEachRequest: () => Promise<boolean>): Promise<unknown[]> {
   if (provider === "binance") {
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
     assertBinanceReadOnly(restrictions);
+    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const account = await binanceRequest(credentials, "/api/v3/account");
     if (!Array.isArray(account.balances)) throw new Error("Binance returned an unexpected balance response.");
     return (account.balances as unknown[]).filter((item) => {
@@ -155,8 +162,10 @@ async function readBalances(provider: Provider, credentials: Credentials): Promi
       return Number(row.free || 0) !== 0 || Number(row.locked || 0) !== 0;
     }).slice(0, 250);
   }
+  if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
   const keyInfo = await bybitRequest(credentials, "/v5/user/query-api");
   assertBybitReadOnly(keyInfo);
+  if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
   const response = await bybitRequest(credentials, "/v5/account/wallet-balance", "accountType=UNIFIED");
   if (response.retCode !== 0 || !response.result || typeof response.result !== "object") throw new Error("Bybit returned an unexpected balance response.");
   const result = response.result as JsonObject;
@@ -211,7 +220,7 @@ export async function handleFinancialConnectionRoutes(request: Request, env: Env
       const connectionId = crypto.randomUUID();
       const accountLabel = label || verified.label;
       const result = await env.MEDIA_DB.prepare(
-        "INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) VALUES (?,?,?,?,?,?,?,'connected',?,?,?,NULL) ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference=excluded.token_vault_reference,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=NULL"
+        "INSERT INTO connected_accounts (connection_id,owner_id,provider,account_id,account_label,token_vault_reference,scopes_json,status,connected_at,updated_at,token_ciphertext,token_expires_at) VALUES (?,?,?,?,?,?,?,'connected',?,?,?,NULL) ON CONFLICT(owner_id,provider,account_id) DO UPDATE SET account_label=excluded.account_label,token_vault_reference='encrypted-d1:'||connected_accounts.connection_id,scopes_json=excluded.scopes_json,status='connected',updated_at=excluded.updated_at,token_ciphertext=excluded.token_ciphertext,token_expires_at=NULL"
       ).bind(connectionId, owner, provider, verified.accountId, accountLabel, "encrypted-d1:" + connectionId, JSON.stringify(["balances"]), now, now, ciphertext).run();
       const row = await env.MEDIA_DB.prepare(
         "SELECT connection_id,account_id,account_label,status FROM connected_accounts WHERE owner_id=? AND provider=? AND account_id=?"
@@ -239,10 +248,15 @@ export async function handleFinancialConnectionRoutes(request: Request, env: Env
     const createdAt = now.toISOString();
     const expiresAt = new Date(now.getTime() + BALANCE_PERMISSION_MINUTES * 60_000).toISOString();
     const purpose = "One-time balance refresh requested from this exact connected account.";
-    await env.MEDIA_DB.prepare(
-      "INSERT INTO app_permissions (permission_id,owner_id,provider,account_id,data_categories_json,purpose,requested_duration_minutes,status,permission_version,created_at,approved_at,expires_at,updated_at) VALUES (?,?,?,?,?,?,?,'approved',1,?,?,?,?)"
-    ).bind(permissionId, owner, account.provider, account.account_id, JSON.stringify(["balances"]), purpose,
-      BALANCE_PERMISSION_MINUTES, createdAt, createdAt, expiresAt, createdAt).run();
+    await env.MEDIA_DB.batch([
+      env.MEDIA_DB.prepare(
+        "INSERT INTO app_permissions (permission_id,owner_id,provider,account_id,data_categories_json,purpose,requested_duration_minutes,status,permission_version,created_at,approved_at,expires_at,updated_at) VALUES (?,?,?,?,?,?,?,'approved',1,?,?,?,?)"
+      ).bind(permissionId, owner, account.provider, account.account_id, JSON.stringify(["balances"]), purpose,
+        BALANCE_PERMISSION_MINUTES, createdAt, createdAt, expiresAt, createdAt),
+      env.MEDIA_DB.prepare(
+        "INSERT INTO app_permission_audit (audit_id,permission_id,owner_id,event,occurred_at) VALUES (?,?,?,'requested',?),(?,?,?,'approved',?)"
+      ).bind(crypto.randomUUID(), permissionId, owner, createdAt, crypto.randomUUID(), permissionId, owner, createdAt)
+    ]);
 
     const scope = { permissionId, ownerId: owner, provider: account.provider, accountId: account.account_id, dataCategory: "balances" };
     const grant = await checkActiveAppPermission(env.MEDIA_DB, scope);
@@ -253,7 +267,7 @@ export async function handleFinancialConnectionRoutes(request: Request, env: Env
       if (!await recheckAppPermission(env.MEDIA_DB, scope, grant.permissionVersion)) {
         return reply({ error: "Balance permission expired or was revoked." }, 403);
       }
-      const balances = await readBalances(account.provider, credentials);
+      const balances = await readBalances(account.provider, credentials, () => recheckAppPermission(env.MEDIA_DB, scope, grant.permissionVersion!));
       if (!await recheckAppPermission(env.MEDIA_DB, scope, grant.permissionVersion)) {
         return reply({ error: "Balance permission expired or was revoked during the request." }, 403);
       }
