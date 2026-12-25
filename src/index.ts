@@ -18,6 +18,7 @@ import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligen
 import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
 import { runBacktest, validateBacktestInput } from "./trading-lab";
 import { fetchPublicMarketCandles } from "./market-data";
+import { rankMarketCandidate, validateScanSymbols } from "./market-scanner";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -462,6 +463,26 @@ export default {
 
 
 
+
+
+    if (url.pathname === "/api/market/scan") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const symbols = validateScanSymbols(url.searchParams.get("symbols"));
+      const timeframe = url.searchParams.get("timeframe") || "1h";
+      if (!symbols) return json({ error: "Provide 1–10 unique comma-separated Binance spot symbols, for example BTCUSDT,ETHUSDT." }, 400);
+      const results = [];
+      for (const symbol of symbols) {
+        try {
+          const feed = await fetchPublicMarketCandles("crypto", symbol, timeframe, 100);
+          results.push(rankMarketCandidate(symbol, feed.candles, timeframe));
+        } catch (error) {
+          results.push({ symbol, error: error instanceof Error ? error.message : "Feed unavailable.", tradeDecision: "no_trade" });
+        }
+      }
+      return json({ results, scannedAt: new Date().toISOString(), provider: "Binance public spot candles", ordersPlaced: false, note: "Research ranking only. Scores are heuristic, not calibrated probabilities or trade recommendations. No trade is generated." });
+    }
 
     if (url.pathname === "/api/market/live-candles") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
