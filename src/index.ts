@@ -17,7 +17,7 @@ import { handleAccountProfileRoutes } from "./account-profiles";
 import { analyzeCandles, validateMarketAnalysisInput } from "./market-intelligence";
 import { evaluateTradeRisk, type TradeRiskInput } from "./trading-risk";
 import { runBacktest, validateBacktestInput } from "./trading-lab";
-import { fetchPublicMarketCandles } from "./market-data";
+import { fetchPublicMarketCandles, fetchTwelveDataCandles } from "./market-data";
 import { rankMarketCandidate, validateScanSymbols } from "./market-scanner";
 import { listPaperPortfolios, createPaperPortfolio, getPaperPortfolio, executePaperOrder } from "./paper-trading";
 
@@ -495,8 +495,16 @@ export default {
       const limit = Number(url.searchParams.get("limit") || "100");
       if (!["crypto","stock","memecoin","forex","commodity"].includes(market)) return json({ error: "Unsupported market category." }, 400);
       try {
-        const feed = await fetchPublicMarketCandles(market as "crypto" | "stock" | "memecoin" | "forex" | "commodity", symbol, timeframe, limit);
-        return json({ feed, accountDataAccessed: false, ordersPlaced: false, limitations: ["Binance public spot candles are available for crypto symbols only.", "This feed does not include order-book depth, fees, funding, derivatives, or social/news signals.", "Do not use this endpoint alone to make a real-money decision."] });
+        let feed;
+        if (market === "crypto") {
+          feed = await fetchPublicMarketCandles("crypto", symbol, timeframe, limit);
+        } else if (market === "stock" || market === "forex" || market === "commodity") {
+          if (!env.TWELVEDATA_API_KEY) return json({ error: "Twelve Data provider is not configured. Add TWELVEDATA_API_KEY as a Worker secret; no market data was fetched." }, 503);
+          feed = await fetchTwelveDataCandles(market, url.searchParams.get("symbol") || "", timeframe, limit, env.TWELVEDATA_API_KEY);
+        } else {
+          return json({ error: "Memecoin discovery is not yet supported by a configured market-data provider." }, 501);
+        }
+        return json({ feed, accountDataAccessed: false, ordersPlaced: false, limitations: ["Provider coverage, plan entitlements, delays, and symbol availability vary.", "Volume may be unavailable for some instruments and is then returned as zero.", "This feed does not include order-book depth, executable spreads, derivatives funding, or social/news signals.", "Do not use this endpoint alone to make a real-money decision."] });
       } catch (error) {
         return json({ error: error instanceof Error ? error.message : "Market feed unavailable." }, 422);
       }
