@@ -2,11 +2,11 @@ import type { Env } from "./types";
 import { requireSessionOwner } from "./auth";
 import { checkActiveAppPermission, recheckAppPermission } from "./app-permissions";
 
-type Provider = "binance" | "bybit";
+type Provider = "binance" | "bybit" | "coinsph";
 type Credentials = { apiKey: string; apiSecret: string };
 type JsonObject = Record<string, unknown>;
 
-const PROVIDERS = new Set<Provider>(["binance", "bybit"]);
+const PROVIDERS = new Set<Provider>(["binance", "bybit", "coinsph"]);
 const MAX_REQUEST_BYTES = 8 * 1024;
 const BALANCE_PERMISSION_MINUTES = 5;
 
@@ -55,7 +55,7 @@ async function decryptCredentials(env: Env, ciphertext: string): Promise<Credent
   if (typeof value.apiKey !== "string" || typeof value.apiSecret !== "string") throw new Error("Stored credentials are invalid.");
   return { apiKey: value.apiKey, apiSecret: value.apiSecret };
 }
-async function boundedJson(response: Response, maxBytes = 128 * 1024): Promise<JsonObject> {
+async function boundedJsonValue(response: Response, maxBytes = 128 * 1024): Promise<unknown> {
   const declared = Number(response.headers.get("content-length") || "0");
   if (declared > maxBytes || !response.body) throw new Error("Provider response is too large or empty.");
   const reader = response.body.getReader();
@@ -74,8 +74,18 @@ async function boundedJson(response: Response, maxBytes = 128 * 1024): Promise<J
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!value || typeof value !== "object") throw new Error("Provider returned an invalid response.");
+  return value;
+}
+async function boundedJson(response: Response, maxBytes = 128 * 1024): Promise<JsonObject> {
+  const value = await boundedJsonValue(response, maxBytes);
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Provider returned an invalid response.");
   return value as JsonObject;
+}
+async function boundedJsonArray(response: Response, maxBytes = 64 * 1024): Promise<unknown[]> {
+  const value = await boundedJsonValue(response, maxBytes);
+  if (!Array.isArray(value)) throw new Error("Provider returned an invalid list response.");
+  return value;
 }
 async function providerGet(url: string, headers: Record<string, string>): Promise<JsonObject> {
   const response = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(10000), redirect: "error" });
@@ -133,8 +143,47 @@ async function bybitRequest(credentials: Credentials, path: string, query = ""):
     accept: "application/json"
   });
 }
+async function coinsSignedUrl(credentials: Credentials, path: string): Promise<string> {
+  const params = new URLSearchParams({ recvWindow: "5000", timestamp: String(Date.now()) });
+  const signature = await hmacHex(credentials.apiSecret, params.toString());
+  params.set("signature", signature);
+  return "https://api.pro.coins.ph" + path + "?" + params.toString();
+}
+async function coinsRequestObject(credentials: Credentials, path: string): Promise<JsonObject> {
+  const response = await fetch(await coinsSignedUrl(credentials, path), {
+    method: "GET", headers: { "X-COINS-APIKEY": credentials.apiKey, accept: "application/json" },
+    signal: AbortSignal.timeout(10000), redirect: "error"
+  });
+  const data = await boundedJson(response);
+  if (!response.ok) throw new Error("Coins.ph account read failed.");
+  return data;
+}
+async function coinsRequestArray(credentials: Credentials, path: string): Promise<unknown[]> {
+  const response = await fetch(await coinsSignedUrl(credentials, path), {
+    method: "GET", headers: { "X-COINS-APIKEY": credentials.apiKey, accept: "application/json" },
+    signal: AbortSignal.timeout(10000), redirect: "error"
+  });
+  const data = await boundedJsonArray(response);
+  if (!response.ok) throw new Error("Coins.ph API key verification failed.");
+  return data;
+}
+export function assertCoinsReadOnly(rows: unknown[], apiKey: string): void {
+  const record = rows.find(item => item && typeof item === "object" && (item as JsonObject).apiKey === apiKey) as JsonObject | undefined;
+  if (!record || record.status !== "ENABLE" || !Array.isArray(record.apiType) ||
+      record.apiType.length !== 1 || record.apiType[0] !== "Read only") {
+    throw new Error("Coins.ph API key must be enabled and have the Read only role only. Remove Spot, Convert, Crypto Wallet, Fiat, and Account permissions.");
+  }
+}
 async function verifyReadOnly(provider: Provider, credentials: Credentials): Promise<{ accountId: string; label: string }> {
   const fingerprint = (await sha256Hex(credentials.apiKey)).slice(0, 16);
+  if (provider === "coinsph") {
+    const keyRows = await coinsRequestArray(credentials, "/openapi/v1/api-keys");
+    assertCoinsReadOnly(keyRows, credentials.apiKey);
+    const profile = await coinsRequestObject(credentials, "/openapi/v1/account");
+    const email = typeof profile.email === "string" ? profile.email.trim().toLowerCase() : "";
+    if (!email || email.length > 254) throw new Error("Coins.ph did not return a verified account identifier.");
+    return { accountId: email + "-key-" + fingerprint, label: "Coins.ph · " + email };
+  }
   if (provider === "binance") {
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
     assertBinanceReadOnly(restrictions);
@@ -149,6 +198,19 @@ async function verifyReadOnly(provider: Provider, credentials: Credentials): Pro
   return { accountId: userId + "-key-" + fingerprint, label: "Bybit · UID " + userId };
 }
 async function readBalances(provider: Provider, credentials: Credentials, beforeEachRequest: () => Promise<boolean>): Promise<unknown[]> {
+  if (provider === "coinsph") {
+    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
+    const keyRows = await coinsRequestArray(credentials, "/openapi/v1/api-keys");
+    assertCoinsReadOnly(keyRows, credentials.apiKey);
+    if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
+    const data = await coinsRequestObject(credentials, "/openapi/account/v3/crypto-accounts");
+    const rows = data["crypto-accounts"];
+    if (!Array.isArray(rows)) throw new Error("Coins.ph returned an unexpected balance response.");
+    return rows.slice(0, 250).map(item => {
+      const row = item && typeof item === "object" ? item as JsonObject : {};
+      return { id: row.id, currency: row.currency, balance: row.balance, pending_balance: row.pending_balance };
+    });
+  }
   if (provider === "binance") {
     if (!await beforeEachRequest()) throw new Error("Balance permission expired or was revoked.");
     const restrictions = await binanceRequest(credentials, "/sapi/v1/account/apiRestrictions");
@@ -200,7 +262,7 @@ export async function handleFinancialConnectionRoutes(request: Request, env: Env
   const owner = await ownerFor(request, env);
   if (owner instanceof Response) return owner;
 
-  const connect = url.pathname.match(/^\/api\/financial-connections\/(binance|bybit)$/);
+  const connect = url.pathname.match(/^\/api\/financial-connections\/(binance|bybit|coinsph)$/);
   if (connect) {
     const provider = connect[1] as Provider;
     const body = await readRequestBody(request);
