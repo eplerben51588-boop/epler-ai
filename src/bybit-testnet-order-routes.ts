@@ -1,7 +1,7 @@
 import type { Env } from "./types";
 import { requireSessionOwner } from "./auth";
 import { decryptBybitTestnetCredentials } from "./bybit-testnet-vault";
-import { submitBybitTestnetLimitOrder, getBybitTestnetBalances, getBybitTestnetInstrument, getBybitTestnetOrderStatus, validateBybitTestnetInstrumentOrder } from "./bybit-testnet-orders";
+import { submitBybitTestnetLimitOrder, getBybitTestnetBalances, getBybitTestnetInstrument, getBybitTestnetOrderStatus, cancelBybitTestnetOrder, validateBybitTestnetInstrumentOrder, type BybitTestnetCredentials } from "./bybit-testnet-orders";
 
 type Row=Record<string,unknown>;
 function out(data:unknown,status=200):Response{return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}})}
@@ -47,6 +47,22 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
    .bind(id,owner,credentialId,symbol,side,quantity,limitPrice,q,link,now,now).run();
   return out({intent:{intentId:id,environment:"Bybit TESTNET",symbol,side,quantity,limitPrice,estimatedQuoteValue:q,orderType:"Spot Limit",timeInForce:"GTC",orderLinkId:link,status:"pending_confirmation",expiresInSeconds:600},note:"No order has been submitted. Review this exact order and confirm separately."},201);
  }
+ const cancelExchangeMatch=url.pathname.match(/^\/api\/bybit-testnet\/orders\/([0-9a-f-]{36})\/cancel-exchange$/i);
+ if(cancelExchangeMatch&&req.method==="POST"){
+  const v=await body(req);if(!v||v.confirm!=="CANCEL_TESTNET_ORDER")return out({error:"Explicit testnet cancellation confirmation is required."},400);
+  const row=await env.MEDIA_DB.prepare("SELECT i.symbol,i.order_link_id,i.status,i.provider_order_id,c.encrypted_credentials,c.status AS credential_status FROM bybit_testnet_order_intents i JOIN bybit_testnet_credentials c ON c.credential_id=i.credential_id AND c.owner_id=i.owner_id WHERE i.intent_id=? AND i.owner_id=?").bind(cancelExchangeMatch[1],owner).first<Row>();
+  if(!row)return out({error:"Testnet order not found."},404);
+  if(row.credential_status!=="confirmed")return out({error:"The testnet credential is not active."},409);
+  if(!row.provider_order_id&&row.status!=="outcome_unknown")return out({error:"No provider order identity is recorded. Reconcile status first."},409);
+  try{
+   const credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));
+   const state=await getBybitTestnetOrderStatus(credentials,String(row.order_link_id));
+   if(state.orderStatus!=="New"&&state.orderStatus!=="PartiallyFilled")return out({error:"This order is not cancellable. Current exchange status: "+state.orderStatus,orderStatus:state.orderStatus},409);
+   const cancelled=await cancelBybitTestnetOrder(credentials,String(row.symbol),String(row.order_link_id));
+   await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET provider_order_id=?,provider_status=?,updated_at=? WHERE intent_id=? AND owner_id=?").bind(cancelled.orderId,"CancelRequested",new Date().toISOString(),cancelExchangeMatch[1],owner).run();
+   return out({environment:"Bybit TESTNET",intentId:cancelExchangeMatch[1],...cancelled,note:"Cancellation requested. Refresh exchange status to verify it completed; any partial fill remains executed."});
+  }catch(e){return out({error:e instanceof Error?e.message:"Testnet cancellation could not be verified.",note:"Refresh order status before attempting another cancellation."},502)}
+ }
  const statusMatch=url.pathname.match(/^\/api\/bybit-testnet\/orders\/([0-9a-f-]{36})\/status$/i);
  if(statusMatch&&req.method==="GET"){
   const row=await env.MEDIA_DB.prepare("SELECT i.order_link_id,i.provider_order_id,i.status,c.encrypted_credentials,c.status AS credential_status FROM bybit_testnet_order_intents i JOIN bybit_testnet_credentials c ON c.credential_id=i.credential_id AND c.owner_id=i.owner_id WHERE i.intent_id=? AND i.owner_id=?").bind(statusMatch[1],owner).first<Row>();
@@ -71,7 +87,7 @@ export async function handleBybitTestnetOrderRoutes(req:Request,env:Env,url:URL)
  const age=Date.now()-Date.parse(String(row.created_at));if(!Number.isFinite(age)||age<0||age>10*60*1000)return out({error:"Order confirmation expired. Create a new review."},409);
  const claim=await env.MEDIA_DB.prepare("UPDATE bybit_testnet_order_intents SET status='submitting',updated_at=? WHERE intent_id=? AND owner_id=? AND status='pending_confirmation'").bind(now,id,owner).run();
  if(!claim.meta.changes)return out({error:"This order was already confirmed or changed. Duplicate submission blocked."},409);
- let credentials;
+ let credentials:BybitTestnetCredentials;
  const order={symbol:String(row.symbol),side:row.side as "Buy"|"Sell",quantity:String(row.quantity),limitPrice:String(row.limit_price),orderLinkId:String(row.order_link_id)};
  try{
   credentials=await decryptBybitTestnetCredentials(env,String(row.encrypted_credentials));
