@@ -8,6 +8,11 @@ const sendButton = document.getElementById("send-button");
 const typingIndicator = document.getElementById("typing-indicator");
 const statusIndicator = document.getElementById("connection-status");
 const clearButton = document.getElementById("clear-button");
+const voiceButton = document.getElementById("voice-button");
+const speakButton = document.getElementById("speak-button");
+const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+let speechRecognition = null;
+let lastAssistantReply = "";
 
 const welcomeMessage = "Hello. I'm EPLER AI. What would you like to work on?";
 let chatHistory = [];
@@ -30,6 +35,42 @@ document.getElementById("chat-form").addEventListener("submit", (event) => {
   sendMessage();
 });
 clearButton?.addEventListener("click", clearConversation);
+
+if (!SpeechRecognitionAPI) {
+  if (voiceButton) { voiceButton.disabled = true; voiceButton.title = "Voice input is not supported by this browser."; }
+} else {
+  speechRecognition = new SpeechRecognitionAPI();
+  speechRecognition.lang = navigator.language || "en-US";
+  speechRecognition.interimResults = true;
+  speechRecognition.continuous = false;
+  speechRecognition.onstart = () => { voiceButton.textContent = "Stop"; voiceButton.setAttribute("aria-label", "Stop voice input"); };
+  speechRecognition.onend = () => { voiceButton.textContent = "Mic"; voiceButton.setAttribute("aria-label", "Start voice input"); };
+  speechRecognition.onerror = (event) => { renderMessage("assistant", "Voice input stopped: " + (event.error || "microphone unavailable") + ". You can type instead."); };
+  speechRecognition.onresult = (event) => {
+    let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+    userInput.value = transcript.trim();
+    userInput.dispatchEvent(new Event("input"));
+  };
+  voiceButton?.addEventListener("click", () => {
+    if (isProcessing) return;
+    try {
+      if (voiceButton.textContent === "Stop") speechRecognition.stop();
+      else speechRecognition.start();
+    } catch { renderMessage("assistant", "Voice input is already starting or unavailable. Please try again."); }
+  });
+}
+
+speakButton?.addEventListener("click", () => {
+  if (!lastAssistantReply || !("speechSynthesis" in window)) {
+    renderMessage("assistant", "Spoken replies are not available in this browser yet.");
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
+  utterance.lang = navigator.language || "en-US";
+  window.speechSynthesis.speak(utterance);
+});
 
 document.querySelectorAll("[data-open-app]").forEach((button) => {
   button.addEventListener("click", () => openPhoneApp(button.dataset.openApp));
@@ -68,6 +109,9 @@ function renderMessage(role, content) {
 }
 
 function clearConversation() {
+  if (speechRecognition) { try { speechRecognition.stop(); } catch {} }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  lastAssistantReply = "";
   if (isProcessing) return;
   chatHistory = [];
   chatMessages.replaceChildren();
@@ -172,6 +216,7 @@ async function sendMessage() {
       assistantParagraph.textContent = "I didn't receive a response. Please try again.";
     } else {
       chatHistory.push({ role: "assistant", content: responseText });
+      lastAssistantReply = responseText;
     }
   } catch (error) {
     console.error("EPLER AI request error:", error);
