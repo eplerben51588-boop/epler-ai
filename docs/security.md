@@ -60,3 +60,10 @@ Opening another app is not permission to inspect its screen, read its private da
 Sending messages, emails, attachments, or public posts requires a separate confirmation that previews the recipient/destination, exact content, and attachments. A read-access grant never authorizes sending or publishing. A send approval applies only to that exact action; bulk or scheduled publishing requires a separate campaign approval.
 
 Keep a permission ledger with grant scope, timestamp, expiry, revocation, and audit outcome, without logging message bodies or secrets unnecessarily. Never infer consent from silence, prior approval, app installation, or an existing login session.
+
+
+## App permission API groundwork
+
+The repository now includes a D1 schema and owner-scoped API for pending, approved, denied, and revoked app permission requests. Grants are tied to one provider, account identifier, read-only data-category set, stated purpose, and a maximum seven-day duration. Approval is an explicit separate action; revocation increments the permission version and marks registered in-progress tasks cancelled. Provider work must call the fail-closed permission checker immediately before each private-data operation and compare the captured permission version. A provider request already accepted externally cannot be recalled.
+
+This is permission-management groundwork, not a live app integration. The feature remains unavailable until Cloudflare Access authentication and the D1 binding/migration are configured, and no Gmail/social OAuth provider currently uses these grants. Sending and publishing are deliberately excluded from read grants and require separate exact-action approvals.
