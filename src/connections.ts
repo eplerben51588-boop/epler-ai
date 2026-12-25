@@ -92,6 +92,30 @@ export function getOAuthTokenExpiry(expiresIn: unknown, now = Date.now()): strin
   return expiry.toISOString();
 }
 
+export async function revokeOAuthTokens(
+  endpoint: string,
+  clientId: string,
+  clientSecret: string,
+  tokens: string[],
+  request: typeof fetch = fetch
+): Promise<boolean> {
+  const uniqueTokens = [...new Set(tokens.filter(token => typeof token === "string" && token.length > 0 && token.length <= 20000))];
+  if (!uniqueTokens.length) return false;
+  let allRevoked = true;
+  for (const token of uniqueTokens) {
+    try {
+      const response = await request(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+        body: new URLSearchParams({ token, client_id: clientId, client_secret: clientSecret }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) allRevoked = false;
+    } catch { allRevoked = false; }
+  }
+  return allRevoked;
+}
+
 export function isValidOAuthProviderConfig(c: ProviderConfig): boolean {
   try {
     if (!c || typeof c.clientId !== "string" || !c.clientId || c.clientId.length > 500 ||
@@ -274,19 +298,8 @@ export async function handleConnectionRoutes(request: Request, env: Env, url: UR
         const stored = JSON.parse(await decrypt(env, row.token_ciphertext)) as { accessToken?: unknown; refreshToken?: unknown };
         const tokens = [stored.refreshToken, stored.accessToken].filter((value): value is string =>
           typeof value === "string" && value.length > 0 && value.length <= 20000);
-        if (tokens.length) {
-          let allRevoked = true;
-          for (const token of [...new Set(tokens)]) {
-            const response = await fetch(config.revocationUrl, {
-              method: "POST",
-              headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-              body: new URLSearchParams({ token, client_id: config.clientId, client_secret: config.clientSecret }),
-              signal: AbortSignal.timeout(10000)
-            });
-            if (!response.ok) allRevoked = false;
-          }
-          providerRevocation = allRevoked ? "confirmed" : "failed";
-        } else providerRevocation = "failed";
+        providerRevocation = await revokeOAuthTokens(config.revocationUrl, config.clientId, config.clientSecret, tokens)
+          ? "confirmed" : "failed";
       } catch { providerRevocation = "failed"; }
     }
     return reply({ disconnected: true, connectionId: disconnect[1], providerRevocation,
