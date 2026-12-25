@@ -54,14 +54,22 @@ export async function validateCampaignApproval(input: {
   const { ownerId, actorId, plan, approval } = input;
   const reject = (reason: string): ApprovalCheck => ({ ok:false, reason });
   if (!ownerId || !actorId || ownerId !== actorId) return reject("Authenticated actor does not own this campaign.");
-  if (!plan.campaignId || !plan.revision || !plan.provider || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
+  if (!plan.campaignId || !plan.revision || !["fal.ai","Runway","Replicate"].includes(plan.provider) || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
+  const start = Date.parse(plan.startDate + "T00:00:00Z");
+  const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plan.startDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(plan.endDateInclusive) ||
+      !Number.isFinite(start) || !Number.isFinite(end) || end < start) return reject("Campaign dates must be valid and ordered calendar dates.");
+  try { new Intl.DateTimeFormat("en-US", { timeZone: plan.timeZone }).format(new Date()); }
+  catch { return reject("Campaign timezone must be a valid IANA timezone."); }
   if (!Number.isFinite(plan.estimatedCostUsd) || plan.estimatedCostUsd < 0 ||
       !Number.isFinite(plan.maxSpendUsd) || plan.maxSpendUsd < 0 || plan.estimatedCostUsd > plan.maxSpendUsd)
     return reject("Verified estimated cost must fit within the campaign spending ceiling.");
-  if (!Number.isInteger(plan.videosPerDay) || plan.videosPerDay < 1 ||
-      !Number.isInteger(plan.totalVideos) || plan.totalVideos < 1 ||
-      !plan.postingTimes.length || !plan.platforms.length || !plan.accounts.length)
-    return reject("Complete video volume, schedule, platforms, and authorized accounts are required.");
+  const dayCount = Math.floor((end - start) / 86400000) + 1;
+  if (!Number.isInteger(plan.videosPerDay) || plan.videosPerDay !== 3 ||
+      !Number.isInteger(plan.totalVideos) || plan.totalVideos !== dayCount * plan.videosPerDay ||
+      !plan.postingTimes.length || plan.postingTimes.some(t => !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(t)) ||
+      !plan.platforms.length || !plan.accounts.length || new Set(plan.platforms).size !== plan.platforms.length)
+    return reject("Complete three-videos-per-day volume, valid posting times, unique platforms, and authorized accounts are required.");
   const selectedPlatforms = new Set(plan.platforms);
   const accountKeys = new Set<string>();
   for (const selected of plan.accounts) {
@@ -82,6 +90,7 @@ export async function validateCampaignApproval(input: {
   if (!approval) return { ok:false, reason:"Campaign has not been approved.", planSnapshot:snapshot, planDigest:digest };
   if (approval.ownerId !== ownerId) return reject("Approval belongs to a different owner.");
   if (approval.status !== "approved") return reject("Approval is not currently active.");
+  if (approval.approvedBy !== ownerId || !approval.approvedAt || !Number.isFinite(Date.parse(approval.approvedAt))) return reject("Approval is missing a valid owner confirmation record.");
   const now = input.now ?? Date.now();
   const expiry = Date.parse(approval.expiresAt);
   if (!Number.isFinite(expiry) || expiry <= now) return reject("Campaign approval has expired.");
