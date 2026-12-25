@@ -219,6 +219,7 @@ Still required before private account access can be enabled: deploy and integrat
 - [x] Enforce provider-configured account limits with a default target of three; never assume every provider permits three accounts.
 - [x] Keep account linking separate from read, send, purchase, and publish permissions; disconnect revokes matching EPLER AI permission grants and cancels registered tasks.
 - [x] Add an owner-scoped refresh endpoint with encrypted refresh-token rotation, bounded provider responses, and explicit reauthorization state on `invalid_grant`/`invalid_token`.
+- [x] Bound OAuth token and identity-profile JSON responses while streaming; reject oversized, malformed, or non-object provider payloads, with automated tests.
 - [ ] Implement provider-specific official OAuth adapters, provider-side revocation, and provider eligibility/review checks.
 - [ ] Add account-specific permission scopes to every real provider read/action adapter and test the full lifecycle against official provider sandboxes.
 
