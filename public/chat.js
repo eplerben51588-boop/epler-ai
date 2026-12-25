@@ -87,13 +87,14 @@ speakButton?.addEventListener("click", () => {
     renderMessage("assistant", "There is no reply to speak yet.");
     return;
   }
-  if ("speechSynthesis" in window) {
+  // Use Android's configured device voice in the native app; browser speech is the fallback.
+  if (window.EplerNative && typeof window.EplerNative.speak === "function") {
+    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready.");
+  } else if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
     utterance.lang = navigator.language || "en-US";
     window.speechSynthesis.speak(utterance);
-  } else if (window.EplerNative && typeof window.EplerNative.speak === "function") {
-    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready.");
   } else {
     renderMessage("assistant", "Spoken replies are not available in this browser yet.");
   }
