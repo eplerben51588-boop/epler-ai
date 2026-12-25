@@ -120,8 +120,14 @@ export default {
     }
 
     if (url.pathname === "/api/campaigns/approvals") {
-      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured." }, 503);
+      if (request.method === "GET") {
+        const records = await env.MEDIA_DB.prepare("SELECT approval_id, campaign_id, status, estimated_cost_usd, max_spend_usd, approved_at, expires_at, revoked_at FROM campaign_approvals WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50").bind(owner.ownerId).all();
+        return json({ approvals: records.results || [] });
+      }
       if (owner instanceof Response) return owner;
       if (!env.MEDIA_DB) return json({ error: "Campaign database is not configured. Approval was not saved." }, 503);
       const raw = await readJsonBody(request, 16 * 1024);
