@@ -46,7 +46,7 @@ describe("Memory Vault storage limits", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO user_memory"));
     expect(insert).toBeDefined();
     expect(insert?.sql).toContain("SELECT COUNT(*) FROM user_memory WHERE owner_id = ?");
-    expect(insert?.values.at(-1)).toBe("owner-1");
+    expect(insert?.values[insert.values.length - 1]).toBe("owner-1");
     expect(calls.some(call => call.sql.includes("SELECT COUNT(*) AS total"))).toBe(false);
   });
 });
