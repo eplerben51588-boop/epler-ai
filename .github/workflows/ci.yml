@@ -34,10 +34,34 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Audit locked npm dependencies
+      - name: Audit locked npm dependencies (fail on high or critical)
+        shell: bash
         run: |
           npm audit --json > /tmp/epler-npm-audit.json || true
-          node -e 'const report=require("/tmp/epler-npm-audit.json"); const items=Object.entries(report.vulnerabilities || {}); const counts=report.metadata?.vulnerabilities || {}; console.log("Dependency audit:", JSON.stringify(counts)); for (const [name, item] of items) console.log(name + ": " + item.severity + "; affected=" + item.range + "; fix=" + JSON.stringify(item.fixAvailable));'
+          node <<'NODE'
+          const fs = require("node:fs");
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync("/tmp/epler-npm-audit.json", "utf8"));
+          } catch {
+            console.error("Dependency audit did not return valid JSON; failing closed.");
+            process.exit(1);
+          }
+          if (report.error || !report.metadata?.vulnerabilities) {
+            console.error("Dependency audit could not produce a complete vulnerability report:", report.error || "missing metadata");
+            process.exit(1);
+          }
+          const items = Object.entries(report.vulnerabilities || {});
+          const counts = report.metadata.vulnerabilities;
+          console.log("Dependency audit:", JSON.stringify(counts));
+          for (const [name, item] of items) {
+            console.log(name + ": " + item.severity + "; affected=" + item.range + "; fix=" + JSON.stringify(item.fixAvailable));
+          }
+          if ((counts.high || 0) > 0 || (counts.critical || 0) > 0) {
+            console.error("High or critical dependency vulnerabilities must be fixed before this branch passes CI.");
+            process.exit(1);
+          }
+          NODE
       - name: Check browser JavaScript syntax
         run: |
           node --check public/sw.js
