@@ -56,6 +56,8 @@ jobs:
           node --check public/trading.js
       - name: Type-check and validate Worker bundle
         run: npm run check
+      - name: Validate D1 migration sequence
+        run: npm run check:migrations
       - name: Run unit tests
         run: npm run test:run
 
