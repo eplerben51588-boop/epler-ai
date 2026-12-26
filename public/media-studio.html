@@ -120,6 +120,14 @@
           <button id="download-music" type="button" class="secondary" disabled>Download WAV music</button>
         </div>
         <audio id="music-preview" class="media-output" controls hidden></audio>
+        <label for="narration-audio-input">Narration recording (optional · local audio file)</label>
+        <input id="narration-audio-input" type="file" accept="audio/*">
+        <audio id="narration-audio-preview" class="media-output" controls hidden></audio>
+        <div class="two">
+          <div><label for="mix-music-gain">Background music volume</label><input id="mix-music-gain" type="range" min="0" max="100" value="24"></div>
+          <div><label for="mix-voice-gain">Narration volume</label><input id="mix-voice-gain" type="range" min="0" max="100" value="100"></div>
+        </div>
+        <p id="audio-mix-status" class="media-status" role="status">Add a local narration recording and/or generate background music. The slideshow exporter can mix these tracks into the final WebM locally.</p>
         <label for="sfx-type">Sound effect</label>
         <div class="two">
           <select id="sfx-type"><option value="chime">Soft chime</option><option value="whoosh">Whoosh</option><option value="impact">Soft impact</option></select>
