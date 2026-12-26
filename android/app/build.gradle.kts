@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val eplerAiUrl = providers.gradleProperty("EPLER_AI_URL").orElse(providers.environmentVariable("EPLER_AI_URL")).getOrElse("https://epler-ai.eplerben51588.workers.dev/")
 val fcmProjectId = providers.gradleProperty("FCM_PROJECT_ID").orElse(providers.environmentVariable("FCM_PROJECT_ID")).getOrElse("")
 val fcmAppId = providers.gradleProperty("FCM_APP_ID").orElse(providers.environmentVariable("FCM_APP_ID")).getOrElse("")
 val fcmApiKey = providers.gradleProperty("FCM_API_KEY").orElse(providers.environmentVariable("FCM_API_KEY")).getOrElse("")
@@ -24,7 +25,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "EPLER_AI_URL", "\"https://epler-ai.eplerben51588.workers.dev/\"")
+        buildConfigField("String", "EPLER_AI_URL", buildConfigString(eplerAiUrl))
         buildConfigField("String", "FCM_PROJECT_ID", buildConfigString(fcmProjectId))
         buildConfigField("String", "FCM_APP_ID", buildConfigString(fcmAppId))
         buildConfigField("String", "FCM_API_KEY", buildConfigString(fcmApiKey))
