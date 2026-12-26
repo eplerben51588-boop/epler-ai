@@ -1,17 +1,7 @@
 name: EPLER AI Preview Deploy
 
 on:
-  push:
-    branches:
-      - epler-ai-foundation
-    paths:
-      - "src/**"
-      - "public/**"
-      - "migrations/**"
-      - "wrangler.jsonc"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/preview-deploy.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
