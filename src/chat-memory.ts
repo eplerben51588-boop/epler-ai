@@ -25,8 +25,8 @@ export function buildSavedMemoryContext(records: unknown): string | null {
 
     // Keep each memory on one bounded line so embedded newlines/control characters
     // cannot masquerade as additional context records or prompt sections.
-    const title = memory.title.replace(/[\\u0000-\\u001f\\u007f-\\u009f]+/g, " ").replace(/\\s+/g, " ").trim().slice(0, 120);
-    const content = memory.content.replace(/[\\u0000-\\u001f\\u007f-\\u009f]+/g, " ").replace(/\\s+/g, " ").trim().slice(0, 1000);
+    const title = memory.title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    const content = memory.content.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000);
     if (!title || !content) continue;
 
     const line = `- [${memory.category}] ${title}: ${content}`;
