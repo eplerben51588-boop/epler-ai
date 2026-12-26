@@ -95,22 +95,22 @@ function createAuthTestDatabase() {
                 result = { failures };
               } else if (sql.startsWith("SELECT user_id FROM auth_users WHERE email=?")) {
                 const user = state.user;
-                result = user?.email === values[0] ? { user_id: user.user_id } : null;
+                result = user && user.email === values[0] ? { user_id: user.user_id } : null;
               } else if (sql.startsWith("SELECT user_id,password_hash FROM auth_users WHERE email=?")) {
                 const user = state.user;
-                result = user?.email === values[0]
+                result = user && user.email === values[0]
                   ? { user_id: user.user_id, password_hash: user.password_hash } : null;
               } else if (sql.startsWith("SELECT s.owner_id FROM auth_sessions")) {
                 const [tokenHash, now] = values as string[];
                 const session = state.sessions.find(item => item.token_hash === tokenHash && item.expires_at > now);
                 const user = state.user;
-                result = session && user?.user_id === session.owner_id ? { owner_id: session.owner_id } : null;
+                result = session && user && user.user_id === session.owner_id ? { owner_id: session.owner_id } : null;
               } else if (sql.startsWith("SELECT email FROM auth_users WHERE user_id=?")) {
                 const user = state.user;
-                result = user?.user_id === values[0] ? { email: user.email } : null;
+                result = user && user.user_id === values[0] ? { email: user.email } : null;
               } else if (sql.startsWith("SELECT password_hash FROM auth_users WHERE user_id=?")) {
                 const user = state.user;
-                result = user?.user_id === values[0] ? { password_hash: user.password_hash } : null;
+                result = user && user.user_id === values[0] ? { password_hash: user.password_hash } : null;
               }
               return (result ?? null) as T | null;
             },
