@@ -26,4 +26,4 @@ API routes:
 - `POST /api/trading-authorizations/:id/pause` — pause an active or pending authorization.
 - `POST /api/trading-authorizations/:id/revoke` — revoke and erase the locally stored credential.
 
-These routes require the owner session, same-origin HTTPS, D1 migrations through 0017, and the AES-256-GCM encryption secret. The owner should create a dedicated API key with SpotTrade only; never enable Wallet, transfer, withdrawal, derivatives, or other permissions. Credentials must be submitted only through EPLER AI's authenticated HTTPS app flow, never through chat or support messages.
+These routes require the owner session, same-origin HTTPS, D1 migrations through 0020, and the AES-256-GCM encryption secret. The owner should create a dedicated API key with SpotTrade only; never enable Wallet, transfer, withdrawal, derivatives, or other permissions. Credentials must be submitted only through EPLER AI's authenticated HTTPS app flow, never through chat or support messages.
