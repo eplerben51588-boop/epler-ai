@@ -29,6 +29,15 @@
   </header>
   <h1>Product Advertisement Studio</h1>
   <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This first studio release creates production-ready planning assets; video rendering and AI media-provider connections are not yet enabled.</p>
+  <section class="panel" id="ai-image-generator" style="margin-bottom:15px">
+    <h2>AI image generator · FLUX.1 schnell</h2>
+    <div class="notice">Uses the Cloudflare-hosted FLUX image model only when the owner has confirmed the Workers Free plan, enabled the feature gate, and quota storage is available. Five attempts per owner per UTC day. No paid-provider fallback and no automatic cloud storage.</div>
+    <label for="image-prompt">Describe the image</label>
+    <textarea id="image-prompt" maxlength="2048" placeholder="A cinematic product photograph on a clean studio set, dramatic soft lighting..." rows="4"></textarea>
+    <div class="actions"><button type="button" id="generate-ai-image" disabled>Generate image</button></div>
+    <p class="muted" id="image-generation-status" role="status">Checking the free-only image-generation gate…</p>
+    <div id="generated-image-result" aria-live="polite"></div>
+  </section>
   <section class="panel" style="margin-bottom:15px">
     <h2>00 · Recurring social video campaign planner</h2>
     <div class="notice">Choose any duration. EPLER AI calculates three video posts per day. This creates a schedule preview only; it does not generate or publish videos.</div>
@@ -125,6 +134,7 @@
   </section>
   <p class="footer">EPLER AI · Campaign planning MVP · Projects are kept in this page until exported. No automatic upload or publishing.</p>
 </main>
+<script src="media-image-generator.js" defer></script>
 <script src="media-studio.js" defer></script>
 <script src="media-renderer.js" defer></script>
 </body></html>
