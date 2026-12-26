@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken } from "./push-notifications";
+import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken } from "./push-notifications";
 
 describe("Firebase registration token validation",()=>{
   it("accepts a plausible bounded Firebase token",()=>{
@@ -48,7 +48,7 @@ describe("owner-safe device token registration",()=> {
 
   it("removes queued alerts from the previous owner before assigning a token to a new owner",async()=>{
     const {db,batches}=registrationDb("owner-new");
-    const env={MEDIA_DB:db} as Env;
+    const env={MEDIA_DB:db} as unknown as Env;
     const token="f".repeat(160);
     const request=new Request("https://epler.example/api/market-alerts/push-token",{
       method:"POST",
@@ -68,7 +68,7 @@ describe("owner-safe device token registration",()=> {
 
   it("does not run registration writes when the owner session is absent",async()=>{
     const {db,batches}=registrationDb(null);
-    const env={MEDIA_DB:db} as Env;
+    const env={MEDIA_DB:db} as unknown as Env;
     const request=new Request("https://epler.example/api/market-alerts/push-token",{
       method:"POST",headers:{origin:"https://epler.example","content-type":"application/json"},
       body:JSON.stringify({token:"f".repeat(160)})
