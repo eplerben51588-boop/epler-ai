@@ -42,6 +42,112 @@ const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechReco
 let speechRecognition = null;
 let lastAssistantReply = "";
 
+/* Procedural WebGL bust renderer; retain CSS portrait when WebGL is unavailable. */
+function initCompanionWebGL() {
+  const portrait = companion?.querySelector(".companion-portrait");
+  if (!portrait || portrait.querySelector("canvas")) return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "companion-webgl";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+  portrait.appendChild(canvas);
+  let gl;
+  try { gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" }); } catch { gl = null; }
+  if (!gl) { canvas.remove(); return; }
+
+  const vertex = [
+    "attribute vec3 aPosition; attribute vec3 aNormal;",
+    "uniform mat4 uMVP; uniform mat4 uModel;",
+    "varying vec3 vNormal;",
+    "void main(){ vNormal=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPosition,1.0); }"
+  ].join("\\n");
+  const fragment = [
+    "precision mediump float; uniform vec3 uColor; varying vec3 vNormal;",
+    "void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(vec3(-0.45,0.75,0.9));",
+    "float d=max(dot(n,l),0.0); float rim=pow(1.0-max(dot(n,vec3(0.0,0.0,1.0)),0.0),2.0);",
+    "vec3 c=uColor*(0.42+d*0.68)+vec3(0.08,0.20,0.28)*rim*0.22; gl_FragColor=vec4(c,1.0); }"
+  ].join("\\n");
+  function compile(type, source) {
+    const shader=gl.createShader(type); gl.shaderSource(shader,source); gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){gl.deleteShader(shader);throw new Error("Avatar shader compilation failed");}
+    return shader;
+  }
+  let program;
+  try {
+    program=gl.createProgram();
+    gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+    gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error("Avatar shader link failed");
+  } catch { canvas.remove(); return; }
+
+  const positions=[],normals=[],indices=[],latitudes=18,longitudes=24;
+  for(let y=0;y<=latitudes;y++){
+    const theta=y*Math.PI/latitudes;
+    for(let x=0;x<=longitudes;x++){
+      const phi=x*2*Math.PI/longitudes,px=-Math.cos(phi)*Math.sin(theta),py=Math.cos(theta),pz=Math.sin(phi)*Math.sin(theta);
+      positions.push(px,py,pz);normals.push(px,py,pz);
+    }
+  }
+  for(let y=0;y<latitudes;y++)for(let x=0;x<longitudes;x++){
+    const a=y*(longitudes+1)+x,b=a+longitudes+1;indices.push(a,b,a+1,b,b+1,a+1);
+  }
+  const positionBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,positionBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),gl.STATIC_DRAW);
+  const normalBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,normalBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.STATIC_DRAW);
+  const indexBuffer=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+  const aPosition=gl.getAttribLocation(program,"aPosition"),aNormal=gl.getAttribLocation(program,"aNormal");
+  const uMVP=gl.getUniformLocation(program,"uMVP"),uModel=gl.getUniformLocation(program,"uModel"),uColor=gl.getUniformLocation(program,"uColor");
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER,positionBuffer);gl.enableVertexAttribArray(aPosition);gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,normalBuffer);gl.enableVertexAttribArray(aNormal);gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
+
+  const identity=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+  function multiply(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+  function translate(x,y,z){const m=identity();m[12]=x;m[13]=y;m[14]=z;return m;}
+  function scale(x,y,z){const m=identity();m[0]=x;m[5]=y;m[10]=z;return m;}
+  function rotateX(a){const c=Math.cos(a),s=Math.sin(a),m=identity();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m;}
+  function rotateY(a){const c=Math.cos(a),s=Math.sin(a),m=identity();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m;}
+  function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far),m=new Float32Array(16);m[0]=f/aspect;m[5]=f;m[10]=(far+near)*nf;m[11]=-1;m[14]=2*far*near*nf;return m;}
+  const view=translate(0,0,-5.15);
+  function drawPart(projection,x,y,z,sx,sy,sz,color,rx=0,ry=0){
+    const model=multiply(multiply(multiply(translate(x,y,z),rotateY(ry)),rotateX(rx)),scale(sx,sy,sz));
+    gl.uniformMatrix4fv(uModel,false,model);gl.uniformMatrix4fv(uMVP,false,multiply(multiply(projection,view),model));
+    gl.uniform3fv(uColor,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+  }
+  const skin=[0.73,0.43,0.31],hair=[0.055,0.085,0.13],shirt=[0.07,0.19,0.31],eye=[0.035,0.055,0.075],lip=[0.31,0.105,0.12],collar=[0.36,0.68,0.79];
+  let frame=0,stopped=false;
+  function render(time){
+    if(stopped||!canvas.isConnected)return;
+    frame=requestAnimationFrame(render);
+    const w=Math.max(1,portrait.clientWidth),h=Math.max(1,portrait.clientHeight),dpr=Math.min(window.devicePixelRatio||1,1.5);
+    const cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+    gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const projection=perspective(0.66,cw/ch,0.1,30),t=time*0.001,state=companion?.dataset.state||"idle";
+    const bob=Math.sin(t*1.5)*0.035,yaw=state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055,tilt=state==="thinking"?-0.12:Math.sin(t*0.8)*0.025;
+    drawPart(projection,0,-1.15,0,0.94,0.58,0.48,shirt,-0.08,yaw*0.25);
+    drawPart(projection,0,-0.62,0,0.24,0.43,0.25,skin);
+    drawPart(projection,0,-0.91,0.39,0.43,0.22,0.11,collar);
+    drawPart(projection,0,0.27+bob,0,0.62,0.81,0.53,skin,tilt,yaw);
+    drawPart(projection,-0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
+    drawPart(projection,0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
+    drawPart(projection,0,0.79+bob,-0.015,0.64,0.40,0.55,hair,-0.12,yaw);
+    drawPart(projection,-0.08,0.59+bob,0.43,0.40,0.16,0.12,hair,-0.18,yaw);
+    const blink=Math.sin(t*1.7+0.7)>0.985?0.25:1;
+    drawPart(projection,-0.235,0.36+bob,0.49,0.085,0.045*blink,0.045,eye,0,yaw);
+    drawPart(projection,0.235,0.36+bob,0.49,0.085,0.045*blink,0.045,eye,0,yaw);
+    drawPart(projection,0,0.12+bob,0.52,0.075,0.17,0.085,skin,0,yaw);
+    const open=state==="speaking"?Math.max(0.045,Math.min(0.22,(parseFloat(getComputedStyle(companion).getPropertyValue("--speech-open"))||7)/48)):0.035;
+    drawPart(projection,0,-0.12+bob,0.515,0.145,open,0.045,lip,0,yaw);
+  }
+  portrait.querySelector(".companion-body")?.setAttribute("hidden","");
+  portrait.classList.add("has-webgl-avatar");
+  frame=requestAnimationFrame(render);
+  canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();stopped=true;cancelAnimationFrame(frame);canvas.remove();portrait.classList.remove("has-webgl-avatar");portrait.querySelector(".companion-body")?.removeAttribute("hidden");},{once:true});
+}
+if(companion){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initCompanionWebGL,{once:true});else initCompanionWebGL();}
+
+
 const welcomeMessage = "Hello. I'm EPLER AI. What would you like to work on?";
 let chatHistory = [];
 const MAX_CHAT_HISTORY_MESSAGES = 20;
