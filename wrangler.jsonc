@@ -45,4 +45,23 @@
 			}
 		]
 	}
+  ,
+  "env": {
+    "preview": {
+      "name": "epler-ai-preview",
+      "workers_dev": true,
+      "ai": { "binding": "AI" },
+      "assets": { "binding": "ASSETS", "directory": "./public" },
+      "d1_databases": [
+        {
+          "binding": "MEDIA_DB",
+          "database_name": "epler-ai-preview",
+          "database_id": "1ea45350-5155-46cd-919c-b4f0debf8970",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "observability": { "enabled": true }
+    }
+  }
+
 }
