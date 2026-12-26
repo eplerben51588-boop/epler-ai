@@ -23,6 +23,8 @@ function mockDb(rows: Array<Record<string, unknown>>, auditRows: Array<Record<st
       return {
         bind(...values: unknown[]) {
           return {
+            sql,
+            values,
             first: async () => {
               calls.push({ sql, values });
               if (sql.includes("FROM auth_sessions s JOIN auth_users")) {
@@ -76,9 +78,16 @@ function mockDb(rows: Array<Record<string, unknown>>, auditRows: Array<Record<st
         },
       };
     },
-    batch: async (items: unknown[]) => {
-      calls.push({ sql: "BATCH", values: items });
-      return [];
+    batch: async (items: Array<{ sql: string; values: unknown[] }>) => {
+      for (const item of items) calls.push({ sql: item.sql, values: item.values });
+      return items.map(item => {
+        let changes = 1;
+        if (item.sql.startsWith("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?")) {
+          const owned = rows.some(row => row.memory_id === item.values[0] && row.owner_id === item.values[1]);
+          changes = owned ? 1 : 0;
+        }
+        return { success: true, meta: { changes } };
+      });
     },
   } as unknown as D1Database;
 
