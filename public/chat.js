@@ -138,6 +138,9 @@ function initCompanionWebGL() {
     drawPart(projection,0,-0.91,0.39,0.43,0.22,0.11,collar);
     drawPart(projection,-0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,-0.18);
     drawPart(projection,0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,0.18);
+    // Small luminous chest insignia anchors the companion's visual identity.
+    drawPart(projection,0,-1.28,0.49,0.105,0.105,0.035,[0.08,0.35,0.49]);
+    drawPart(projection,0,-1.28,0.53,0.052,0.052,0.018,[0.58,0.91,0.98]);
     drawPart(projection,0,0.27+bob,0,0.62,0.81,0.53,skin,tilt,yaw);
     drawPart(projection,-0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
     drawPart(projection,0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
