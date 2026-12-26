@@ -21,7 +21,8 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Remove unsafe HTML insertion from chat rendering.
 - [x] Rebrand the browser UI and improve small-screen layout.
 - [x] Run TypeScript checks and Worker dry-run in GitHub Actions.
-- [ ] Add deeper automated tests for authentication route/session lifecycle, validation, and streaming behavior.
+- [x] Add automated authentication route/session lifecycle coverage for first-owner bootstrap, PBKDF2 password storage, secure session cookies, authenticated session lookup, login, password change, and revocation of prior sessions (verified in CI run `51993008784`).
+- [ ] Add deeper tests for remaining authentication validation edge cases and chat streaming behavior.
 - [ ] Verify model inference against the configured Cloudflare account.
 
 ## Phase 1 — Secure application foundation
@@ -68,7 +69,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] Add a minimal offline application shell; API responses and private user data are never cached.
 - [ ] Verify install and offline-shell behavior against the deployed HTTPS browser app.
 - [x] Create a minimal Kotlin Android WebView companion source project with no bundled AI model.
-- [ ] Build, install, and test the Android app on a physical device; add secure sign-in and device pairing. Android CI is configured to build and upload a debug APK. The source fix for the Firebase Messaging default-instance accessor was verified by GitHub Actions run #595: both `android-debug-apk` (including APK upload) and `verify` completed successfully on 2026-12-26. Physical-device installation, notification permission behavior, token registration, and end-to-end push delivery remain unverified.
+- [ ] Install and test the Android app on the owner's physical device; add secure sign-in and device pairing. CI now builds the debug APK, installs it on an Android 35 emulator, launches `ai.epler.mobile/.MainActivity`, verifies its process remains alive with no fatal crash, and uploads smoke evidence (verified in run `51992036782` and repeated in run `51993008784`). Physical TECNO installation, notification permission behavior, token registration, and end-to-end push delivery remain unverified.
 - [x] Browser voice input/spoken replies and native Android speech-recognition/text-to-speech bridge (physical-device verification pending).
 - [x] Handle offline chat explicitly: detect browser offline state, preserve unsent composer text, explain that the message was not sent, and recheck API/session status when connectivity returns; stop chat requests after a 60-second timeout and restore failed message text for retry (browser syntax, Worker validation, tests, and dependency audit passed in CI run #708; Android APK build was still running at documentation time).
 - [x] Preserve up to 20 recent successful chat messages in tab-scoped sessionStorage, restore them only after an authenticated session check, clear them on sign-out detection or Clear conversation, and never cache chat content in the service worker. Storage failure does not block chat; browser-session continuity is not cloud sync or long-term backup.
@@ -535,3 +536,13 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 
 - [x] Add `docs/android-device-acceptance.md` covering installation provenance, sign-in/privacy, chat/offline recovery, voice, TTS, companion avatar states, floating overlay, Memory Vault, and Mission Commander approval/progress checks.
 - [ ] Execute the checklist on the owner's TECNO Camon 50 Ultra and record actual results. A CI APK build is not a substitute for device testing.
+
+## Android emulator CI repair and authentication route coverage — 2026-12-27
+
+- [x] Diagnose emulator boot failure: the Ubuntu runner's `/dev/kvm` existed but the runner user lacked permission; software CPU emulation was not a reliable fallback.
+- [x] Grant the ephemeral GitHub Actions runner access to `/dev/kvm` and explicitly enable hardware acceleration for the emulator job.
+- [x] Make the emulator smoke script POSIX-shell compatible; the action executes its script with `/bin/sh`, so Bash-only `pipefail` and multi-line shell conditionals were removed.
+- [x] Verify the APK installs, the Android process remains alive, `MainActivity` is resumed, and no fatal app crash is present; upload emulator logcat and screenshot evidence.
+- [x] Add route-level authentication lifecycle tests for first-owner bootstrap, password hashing, secure cookies, login, session lookup, password change, and revocation of prior sessions.
+- [x] Verify all four CI jobs (unit/type checks, Android APK build, Preview HTTP smoke, and Android emulator smoke) pass on commit `5d0e30b7261965943a631734ea60a7b7522c926e`, run `51993008784`.
+- [ ] Install the generated APK on the owner's TECNO Camon 50 Ultra and execute the physical-device acceptance checklist; emulator success does not establish hardware-specific behavior.
