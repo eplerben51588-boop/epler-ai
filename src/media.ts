@@ -40,7 +40,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
   const imageGenerationEnabled = config.MEDIA_FREE_PLAN_CONFIRMED === "true" && config.MEDIA_GENERATION_ENABLED === "true" && Boolean(config.MEDIA_DB);
   return {
     service: "EPLER AI Media Studio",
-    mode: configuredCount ? "providers-configured-awaiting-runtime" : "provider-adapters-ready",
+    mode: imageGenerationEnabled ? "free-image-enabled-local-video" : configuredCount ? "providers-configured-awaiting-runtime" : "provider-adapters-ready",
     providers,
     providerAdapterCount: providers.length,
     configuredProviderCount: configuredCount,
