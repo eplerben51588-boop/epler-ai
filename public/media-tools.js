@@ -33,7 +33,7 @@
   });
 
   // Local photo adjustments.
-  const photoCanvas=byId("photo-canvas"), photoCtx=photoCanvas.getContext("2d");
+  const photoCanvas=byId("photo-canvas"), photoCtx=photoCanvas.getContext("2d",{willReadFrequently:true});
   let photoImage=null, photoName="photo";
   function renderPhoto(){
     if(!photoImage)return;
@@ -41,10 +41,26 @@
     photoCanvas.width=Math.max(1,Math.round(photoImage.naturalWidth*scale));
     photoCanvas.height=Math.max(1,Math.round(photoImage.naturalHeight*scale));
     const b=byId("photo-brightness").value,c=byId("photo-contrast").value,s=byId("photo-saturation").value;
+    const sharp=Number(byId("photo-sharpness").value)/100,denoise=Number(byId("photo-denoise").value)/100;
     byId("photo-brightness-value").textContent=b+"%";byId("photo-contrast-value").textContent=c+"%";byId("photo-saturation-value").textContent=s+"%";
+    byId("photo-sharpness-value").textContent=Math.round(sharp*100)+"%";byId("photo-denoise-value").textContent=Math.round(denoise*100)+"%";
     photoCtx.clearRect(0,0,photoCanvas.width,photoCanvas.height);
     photoCtx.filter="brightness("+b+"%) contrast("+c+"%) saturate("+s+"%)";
     photoCtx.drawImage(photoImage,0,0,photoCanvas.width,photoCanvas.height);photoCtx.filter="none";
+    if(sharp>0||denoise>0){
+      const blurred=document.createElement("canvas");blurred.width=photoCanvas.width;blurred.height=photoCanvas.height;
+      const blurCtx=blurred.getContext("2d",{willReadFrequently:true});
+      blurCtx.filter="blur(1px)";blurCtx.drawImage(photoCanvas,0,0);blurCtx.filter="none";
+      const base=photoCtx.getImageData(0,0,photoCanvas.width,photoCanvas.height),soft=blurCtx.getImageData(0,0,photoCanvas.width,photoCanvas.height);
+      for(let i=0;i<base.data.length;i+=4){
+        for(let channel=0;channel<3;channel++){
+          const original=base.data[i+channel],low=soft.data[i+channel];
+          const smoothed=original*(1-denoise)+low*denoise;
+          base.data[i+channel]=Math.max(0,Math.min(255,smoothed+(smoothed-low)*sharp));
+        }
+      }
+      photoCtx.putImageData(base,0,0);
+    }
     byId("download-photo").disabled=false;
   }
   byId("photo-input").addEventListener("change",()=>{
@@ -54,7 +70,7 @@
     image.onload=()=>{photoImage=image;photoName=file.name.replace(/\.[^.]+$/,"")||"photo";renderPhoto();URL.revokeObjectURL(url);setStatus("photo-status","Photo loaded locally. Adjust brightness, contrast, and saturation, then export a corrected copy.");};
     image.onerror=()=>{URL.revokeObjectURL(url);setStatus("photo-status","The selected image could not be decoded.");};image.src=url;
   });
-  ["photo-brightness","photo-contrast","photo-saturation"].forEach(id=>byId(id).addEventListener("input",renderPhoto));
+  ["photo-brightness","photo-contrast","photo-saturation","photo-sharpness","photo-denoise"].forEach(id=>byId(id).addEventListener("input",renderPhoto));
   byId("download-photo").addEventListener("click",()=>{
     if(!photoImage)return;photoCanvas.toBlob(blob=>{if(!blob){setStatus("photo-status","Could not export the enhanced image.");return;}
       const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=photoName+"-enhanced.jpg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
