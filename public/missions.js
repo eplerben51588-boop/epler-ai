@@ -87,6 +87,40 @@ function render(rows) {
 
     const actions = document.createElement("div");
     actions.className = "actions";
+    const activityPanel = document.createElement("div");
+    activityPanel.hidden = true;
+    activityPanel.className = "activity";
+    const activityButton = makeAction("Activity history", "secondary", async () => {
+      activityPanel.hidden = !activityPanel.hidden;
+      if (activityPanel.hidden) return;
+      const data = await api("/api/missions/" + mission.missionId + "/events");
+      activityPanel.replaceChildren();
+      if (!(data.events || []).length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No activity has been recorded yet.";
+        activityPanel.append(empty);
+      }
+      for (const event of data.events || []) {
+        const row = document.createElement("p");
+        row.className = "tag";
+        const type = document.createElement("strong");
+        type.textContent = String(event.type || "event").replaceAll("_", " ");
+        const when = document.createElement("span");
+        when.textContent = " · " + String(event.createdAt || "");
+        row.append(type, when);
+        if (event.details && typeof event.details === "object") {
+          const summary = document.createElement("span");
+          const details = event.details;
+          summary.textContent = typeof details.total === "number"
+            ? " · " + details.completed + " completed, " + details.skipped + " skipped of " + details.total
+            : typeof details.stepCount === "number" ? " · " + details.stepCount + " steps" : "";
+          row.append(summary);
+        }
+        activityPanel.append(row);
+      }
+    });
+    actions.append(activityButton);
     if ((mission.steps || []).length && canTrackProgress) {
       actions.append(makeAction("Save progress", "secondary", async () => {
         const result = await api("/api/missions/" + mission.missionId + "/progress", {
@@ -121,6 +155,7 @@ function render(rows) {
       }));
     }
     if (actions.childElementCount) card.append(actions);
+    card.append(activityPanel);
     list.append(card);
   }
 }
