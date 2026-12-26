@@ -2,7 +2,9 @@ import type { Env } from "./types";
 
 const COOKIE = "__Host-epler_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const PASSWORD_ITERATIONS = 310_000;
+// Cloudflare Workers WebCrypto currently rejects PBKDF2 iteration counts above 100,000.
+// Keep the hash format versioned by its stored iteration count for future upgrades.
+const PASSWORD_ITERATIONS = 100_000;
 const MAX_BODY = 4096;
 
 export function isValidOwnerPassword(password: string): boolean {
