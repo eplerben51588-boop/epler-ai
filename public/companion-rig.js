@@ -264,6 +264,17 @@ function applyGesture(time) {
     leftElbow += reducedMotion ? 0 : Math.sin(time * 0.0024 + 1.2) * 0.025;
     leftWrist = reducedMotion ? 0 : Math.sin(time * 0.0019 + 2) * 0.035;
   }
+  // Gentle chest motion follows a slow breathing rhythm, with a slight forward
+  // attention lean while listening and a restrained upright pose while speaking.
+  const breath = reducedMotion ? 0 : Math.sin(time * 0.0018) * 0.008;
+  const attentionLean = currentState === "listening" ? 0.012 : currentState === "thinking" ? -0.006 : 0;
+  if (bones.torso_joint_2) {
+    targets.set("torso_joint_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(breath + attentionLean, 0, 0)));
+  }
+  if (bones.torso_joint_3) {
+    targets.set("torso_joint_3", new THREE.Quaternion().setFromEuler(new THREE.Euler(breath * 0.65 + attentionLean * 0.5, 0, 0)));
+  }
+
   targets.set("arm_joint_R_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightShoulder)));
   targets.set("arm_joint_R_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
   targets.set("arm_joint_L_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
