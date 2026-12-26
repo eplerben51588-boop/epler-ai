@@ -103,6 +103,50 @@ import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile } from "./me
     status("transcription-status","This browser does not expose SpeechRecognition. Use a supported browser or enter the script manually; no cloud transcription fallback is enabled.");
   }
 
+  const nativeStart=$("start-native-transcription"),nativeStop=$("stop-native-transcription");
+  let nativeAvailable=false,nativeSessionStart=0,nativeLastEnd=0;
+  const nativeBridge=window.EplerNative;
+  try{
+    nativeAvailable=!!nativeBridge&&typeof nativeBridge.isOnDeviceSpeechRecognitionAvailable==="function"&&nativeBridge.isOnDeviceSpeechRecognitionAvailable();
+  }catch(_){nativeAvailable=false;}
+  nativeStart.disabled=!nativeAvailable;
+  if(!nativeAvailable)status("native-transcription-status","Android on-device recognition is unavailable in this browser/device or the Android service is not installed. No network fallback is enabled.");
+  nativeStart.addEventListener("click",()=>{
+    if(!nativeAvailable||!nativeBridge)return;
+    nativeSessionStart=performance.now()/1000;nativeLastEnd=0;
+    nativeStart.disabled=true;nativeStop.disabled=false;
+    status("native-transcription-status","Requesting microphone permission and starting the Android on-device recognizer…");
+    try{
+      if(!nativeBridge.startOnDeviceTranscription($("transcription-language").value)){
+        nativeStart.disabled=false;nativeStop.disabled=true;
+        status("native-transcription-status","Could not start the on-device recognizer. Check Android support and language-pack availability.");
+      }
+    }catch(error){
+      nativeStart.disabled=false;nativeStop.disabled=true;
+      status("native-transcription-status","Native offline transcription could not start: "+(error.message||"bridge unavailable."));
+    }
+  });
+  nativeStop.addEventListener("click",()=>{
+    try{nativeBridge?.stopOnDeviceTranscription();}catch(_){}
+    nativeStart.disabled=!nativeAvailable;nativeStop.disabled=true;
+  });
+  window.eplerNativeTranscriptionState=(state,detail)=>{
+    status("native-transcription-status",detail||("On-device transcription: "+state));
+    if(state==="listening"||state==="processing"){nativeStart.disabled=true;nativeStop.disabled=false;}
+    else{nativeStart.disabled=!nativeAvailable;nativeStop.disabled=true;}
+  };
+  window.eplerNativeTranscriptionPartial=text=>{
+    status("native-transcription-status","Recognizing locally: "+text);
+  };
+  window.eplerNativeTranscriptionResult=text=>{
+    const transcript=String(text||"").trim();if(!transcript)return;
+    const now=Math.max(0,performance.now()/1000-nativeSessionStart),words=transcript.split(/\\s+/).filter(Boolean).length;
+    const end=Math.max(nativeLastEnd+.5,now),start=Math.max(nativeLastEnd,end-Math.max(.8,words/2.7));
+    nativeLastEnd=end;cues.push({index:cues.length+1,start,end,text:transcript});
+    const script=$("narration-script");script.value=(script.value.trim()?script.value.trim()+" ":"")+transcript;
+    renderCues();$("download-srt").disabled=false;$("download-vtt").disabled=false;
+  };
+
   window.eplerGetSubtitleCues=()=>cues.slice();
 
   let narrationAudioUrl="";
