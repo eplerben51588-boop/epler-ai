@@ -22,8 +22,12 @@ function setCompanionState(state, caption) {
   if (caption && companionCaption) companionCaption.textContent = caption;
 }
 window.eplerNativeSpeechState = (state) => {
-  if (state === "speaking") setCompanionState("speaking", "I\u0027m speaking with you.");
-  else if (state === "idle") setCompanionState("idle", "I\u0027m here. What shall we do next?");
+  if (state === "speaking") {
+    setCompanionState("speaking", "I\u0027m speaking with you.");
+  } else if (state === "idle") {
+    setCompanionState("idle", "I\u0027m here. What shall we do next?");
+    companion?.style.removeProperty("--speech-open");
+  }
 };
 
 function updateCompanionLipSync(start, end, text = lastAssistantReply) {
