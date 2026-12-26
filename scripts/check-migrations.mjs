@@ -37,7 +37,7 @@ const requiredOrder = [
   "0023_market_alert_push.sql",
   "0024_mission_progress.sql"
 ];
-const actualOrder = migrations.slice(14).map(({ file }) => file);
+const actualOrder = migrations.slice(14, 24).map(({ file }) => file);
 if (JSON.stringify(actualOrder) !== JSON.stringify(requiredOrder)) {
   throw new Error("Migrations 0015–0024 do not match the reviewed dependency order.");
 }
