@@ -73,15 +73,15 @@ function mockDb(rows: Array<Record<string, unknown>>) {
   return { db, calls };
 }
 
-function req(path: string, token?: string, method = "GET") {
+function req(path: string, token?: string, method = "GET", body?: unknown) {
   return new Request("https://epler.example" + path, {
     method,
     headers: {
       origin: "https://epler.example",
       ...(token ? { cookie: "__Host-epler_session=" + token } : {}),
-      ...(method === "POST" ? { "content-type": "application/json" } : {}),
+      ...(["POST", "PUT"].includes(method) ? { "content-type": "application/json" } : {}),
     },
-    ...(method === "POST" ? { body: "{}" } : {}),
+    ...(["POST", "PUT"].includes(method) ? { body: JSON.stringify(body ?? {}) } : {}),
   });
 }
 
@@ -167,6 +167,33 @@ describe("authenticated Worker owner isolation", () => {
     expect(
       calls.some((call) => call.sql.startsWith("UPDATE app_permissions")),
     ).toBe(false);
+  });
+
+
+
+  it("allows owner-scoped Memory Vault edits through PUT", async () => {
+    const token = "owner-a-memory-session";
+    const memoryId = "22222222-2222-4222-8222-222222222222";
+    owners.set(await hash(token), "owner-a");
+    const { db, calls } = mockDb([]);
+    const response = await worker.fetch(
+      req(`/api/memory/${memoryId}`, token, "PUT", {
+        category: "note",
+        title: "Updated note",
+        content: "Updated content",
+      }),
+      { MEDIA_DB: db } as Env,
+    );
+    expect(response.status).toBe(200);
+    expect(
+      calls.some(
+        (call) =>
+          call.sql.includes("UPDATE user_memory") &&
+          call.sql.includes("WHERE memory_id = ? AND owner_id = ?") &&
+          call.values[4] === memoryId &&
+          call.values[5] === "owner-a",
+      ),
+    ).toBe(true);
   });
 
   it("rejects unauthenticated permission-list access", async () => {
