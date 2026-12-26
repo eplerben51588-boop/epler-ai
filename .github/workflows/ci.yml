@@ -8,13 +8,7 @@ on:
     branches:
       - main
       - epler-ai-foundation
-  workflow_run:
-    workflows:
-      - Refresh dependency lockfile
-    types:
-      - completed
-    branches:
-      - epler-ai-foundation
+  workflow_dispatch:
 
 permissions:
   contents: read
