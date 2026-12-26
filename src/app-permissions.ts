@@ -16,32 +16,62 @@ export interface AppPermissionCheck {
   reason: string;
 }
 
+const nonEmpty = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+
+function validScope(scope: AppPermissionScope): boolean {
+  return !!scope && nonEmpty(scope.permissionId) && nonEmpty(scope.ownerId) &&
+    nonEmpty(scope.provider) && nonEmpty(scope.accountId) && nonEmpty(scope.dataCategory);
+}
+
+function validVersion(version: unknown): version is number {
+  return Number.isSafeInteger(version) && (version as number) > 0;
+}
+
+function validExpiry(value: string | null, now: Date): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const expires = Date.parse(value);
+  return Number.isFinite(expires) && Number.isFinite(now.getTime()) && expires > now.getTime();
+}
+
 export async function checkActiveAppPermission(
   db: D1Database | undefined,
   scope: AppPermissionScope,
   now = new Date()
 ): Promise<AppPermissionCheck> {
   if (!db) return { allowed: false, reason: "Permission storage is not configured." };
-  const row = await db.prepare(
-    "SELECT provider, account_id, data_categories_json, status, permission_version, expires_at FROM app_permissions WHERE permission_id = ? AND owner_id = ? LIMIT 1"
-  ).bind(scope.permissionId, scope.ownerId).first<{
+  if (!validScope(scope)) return { allowed: false, reason: "Permission scope is invalid." };
+  let row: {
     provider: string; account_id: string; data_categories_json: string;
     status: string; permission_version: number; expires_at: string | null;
-  }>();
+  } | null;
+  try {
+    row = await db.prepare(
+      "SELECT provider, account_id, data_categories_json, status, permission_version, expires_at FROM app_permissions WHERE permission_id = ? AND owner_id = ? LIMIT 1"
+    ).bind(scope.permissionId, scope.ownerId).first<{
+      provider: string; account_id: string; data_categories_json: string;
+      status: string; permission_version: number; expires_at: string | null;
+    }>();
+  } catch {
+    return { allowed: false, reason: "Permission storage could not verify this grant." };
+  }
   if (!row) return { allowed: false, reason: "Permission grant was not found." };
   if (row.provider !== scope.provider || row.account_id !== scope.accountId) {
     return { allowed: false, reason: "Permission does not match this service and account." };
   }
   if (row.status !== "approved") return { allowed: false, reason: "Permission is not active." };
-  if (!row.expires_at || Date.parse(row.expires_at) <= now.getTime()) {
-    return { allowed: false, reason: "Permission has expired." };
-  }
+  if (!validExpiry(row.expires_at, now)) return { allowed: false, reason: "Permission has expired or has an invalid expiry." };
+  if (!validVersion(row.permission_version)) return { allowed: false, reason: "Permission version is invalid." };
+
   let categories: unknown;
   try { categories = JSON.parse(row.data_categories_json); } catch {
     return { allowed: false, reason: "Permission scope is invalid." };
   }
-  if (!Array.isArray(categories) || !categories.includes(scope.dataCategory)) {
-    return { allowed: false, reason: "This data category was not approved." };
+  if (!Array.isArray(categories) ||
+      categories.some(category => typeof category !== "string" || !category.trim()) ||
+      new Set(categories).size !== categories.length ||
+      !categories.includes(scope.dataCategory)) {
+    return { allowed: false, reason: "This data category was not approved or the stored scope is invalid." };
   }
   return { allowed: true, permissionVersion: row.permission_version, reason: "Active scoped permission verified." };
 }
@@ -55,8 +85,13 @@ export async function recheckAppPermission(
   scope: AppPermissionScope,
   expectedVersion: number
 ): Promise<boolean> {
-  const current = await checkActiveAppPermission(db, scope);
-  return current.allowed && current.permissionVersion === expectedVersion;
+  if (!validVersion(expectedVersion)) return false;
+  try {
+    const current = await checkActiveAppPermission(db, scope);
+    return current.allowed && current.permissionVersion === expectedVersion;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -70,36 +105,48 @@ export async function registerPermissionTask(
   permissionVersion: number,
   now = new Date()
 ): Promise<boolean> {
-  if (!db) return false;
+  if (!db || !validScope(scope) || !nonEmpty(taskId) || !validVersion(permissionVersion) ||
+      !Number.isFinite(now.getTime())) return false;
   const timestamp = now.toISOString();
-  const result = await db.prepare(
-    "INSERT INTO app_permission_tasks (task_id, permission_id, owner_id, permission_version, status, started_at, updated_at) SELECT ?, permission_id, owner_id, ?, 'running', ?, ? FROM app_permissions WHERE permission_id = ? AND owner_id = ? AND provider = ? AND account_id = ? AND status = 'approved' AND permission_version = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM app_permissions WHERE permission_id = ? AND owner_id = ? AND provider = ? AND account_id = ? AND status = 'approved' AND permission_version = ? AND expires_at > ?)"
-  ).bind(
-    taskId, permissionVersion, timestamp, timestamp, scope.permissionId, scope.ownerId,
-    scope.provider, scope.accountId, permissionVersion, timestamp, scope.permissionId,
-    scope.ownerId, scope.provider, scope.accountId, permissionVersion, timestamp
-  ).run();
-  return result.meta.changes === 1;
+  try {
+    const result = await db.prepare(
+      "INSERT INTO app_permission_tasks (task_id, permission_id, owner_id, permission_version, status, started_at, updated_at) " +
+      "SELECT ?, permission_id, owner_id, ?, 'running', ?, ? FROM app_permissions " +
+      "WHERE permission_id = ? AND owner_id = ? AND provider = ? AND account_id = ? " +
+      "AND status = 'approved' AND permission_version = ? AND expires_at > ?"
+    ).bind(
+      taskId, permissionVersion, timestamp, timestamp, scope.permissionId, scope.ownerId,
+      scope.provider, scope.accountId, permissionVersion, timestamp
+    ).run();
+    return result.meta.changes === 1;
+  } catch {
+    return false;
+  }
 }
 
 export async function isPermissionTaskActive(
   db: D1Database | undefined,
   taskId: string,
   ownerId: string,
-  permissionVersion: number
+  permissionVersion: number,
+  now = new Date()
 ): Promise<boolean> {
-  if (!db) return false;
-  const task = await db.prepare(
-    "SELECT t.status AS task_status, t.permission_version, p.status AS permission_status, p.permission_version AS current_version, p.expires_at FROM app_permission_tasks t JOIN app_permissions p ON p.permission_id = t.permission_id AND p.owner_id = t.owner_id WHERE t.task_id = ? AND t.owner_id = ? LIMIT 1"
-  ).bind(taskId, ownerId).first<{
-    task_status: string; permission_version: number; permission_status: string;
-    current_version: number; expires_at: string | null;
-  }>();
-  return !!task && task.task_status === "running" && task.permission_status === "approved" &&
-    task.permission_version === permissionVersion && task.current_version === permissionVersion &&
-    !!task.expires_at && Date.parse(task.expires_at) > Date.now();
+  if (!db || !nonEmpty(taskId) || !nonEmpty(ownerId) || !validVersion(permissionVersion) ||
+      !Number.isFinite(now.getTime())) return false;
+  try {
+    const task = await db.prepare(
+      "SELECT t.status AS task_status, t.permission_version, p.status AS permission_status, p.permission_version AS current_version, p.expires_at FROM app_permission_tasks t JOIN app_permissions p ON p.permission_id = t.permission_id AND p.owner_id = t.owner_id WHERE t.task_id = ? AND t.owner_id = ? LIMIT 1"
+    ).bind(taskId, ownerId).first<{
+      task_status: string; permission_version: number; permission_status: string;
+      current_version: number; expires_at: string | null;
+    }>();
+    return !!task && task.task_status === "running" && task.permission_status === "approved" &&
+      task.permission_version === permissionVersion && task.current_version === permissionVersion &&
+      validExpiry(task.expires_at, now);
+  } catch {
+    return false;
+  }
 }
-
 
 const FINANCIAL_PERMISSION_PROVIDERS = new Set([
   "coinsph", "maya", "gcash", "binance", "bybit", "okx", "kraken",
@@ -115,7 +162,9 @@ const FINANCIAL_READ_CATEGORIES = new Set([
  * messaging, publishing, or other unrelated app permissions.
  */
 export function isValidAppPermissionCategorySet(provider: string, categories: string[]): boolean {
-  if (!categories.length || new Set(categories).size !== categories.length) return false;
+  if (typeof provider !== "string" || !provider.trim() || !Array.isArray(categories) ||
+      !categories.length || categories.some(category => typeof category !== "string" || !category.trim()) ||
+      new Set(categories).size !== categories.length) return false;
   if (FINANCIAL_PERMISSION_PROVIDERS.has(provider)) {
     return categories.every(category => category === "profile" || FINANCIAL_READ_CATEGORIES.has(category));
   }
