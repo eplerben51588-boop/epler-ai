@@ -5,7 +5,11 @@ const stage = document.getElementById("epler-companion");
 const portrait = stage?.querySelector(".companion-portrait");
 if (!stage || !portrait) throw new Error("EPLER companion stage is unavailable.");
 
-const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
+const motionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let reducedMotion = motionPreference?.matches || false;
+const updateMotionPreference = (event) => { reducedMotion = event.matches; };
+if (motionPreference?.addEventListener) motionPreference.addEventListener("change", updateMotionPreference);
+else motionPreference?.addListener?.(updateMotionPreference);
 let renderer;
 let animationFrame = 0;
 let stopped = false;
