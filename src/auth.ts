@@ -132,15 +132,19 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const ipHash = await digest("bootstrap-ip:" + ip);
     const bootstrapNow = new Date(), windowStart = new Date(bootstrapNow.getTime() - 15 * 60 * 1000).toISOString();
     await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE window_started_at<=?").bind(windowStart).run();
-    const limit = await env.MEDIA_DB.prepare("SELECT failures, window_started_at FROM auth_login_limits WHERE ip_hash=?")
-      .bind(ipHash).first<{ failures: number; window_started_at: string }>();
-    if (limit && limit.window_started_at > windowStart && limit.failures >= 8) {
-      return reply({ error: "Too many setup attempts. Wait 15 minutes and try again." }, 429);
-    }
     const supplied = request.headers.get("x-epler-setup-key") || "";
     if (supplied.length > 256 || !constantTimeEqual(supplied, env.BOOTSTRAP_SETUP_KEY)) {
-      await env.MEDIA_DB.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
-        .bind(ipHash, bootstrapNow.toISOString(), bootstrapNow.toISOString(), windowStart, windowStart).run();
+      const attempt = await env.MEDIA_DB.prepare(
+        "INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) " +
+        "ON CONFLICT(ip_hash) DO UPDATE SET " +
+        "failures=CASE WHEN auth_login_limits.window_started_at<=? THEN 1 ELSE auth_login_limits.failures+1 END," +
+        "window_started_at=CASE WHEN auth_login_limits.window_started_at<=? THEN excluded.window_started_at ELSE auth_login_limits.window_started_at END," +
+        "updated_at=excluded.updated_at RETURNING failures"
+      ).bind(ipHash, bootstrapNow.toISOString(), bootstrapNow.toISOString(), windowStart, windowStart)
+        .first<{ failures: number }>();
+      if ((attempt?.failures || 0) >= 8) {
+        return reply({ error: "Too many setup attempts. Wait 15 minutes and try again." }, 429);
+      }
       return reply({ error: "Setup authorization failed." }, 403);
     }
     await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash=?").bind(ipHash).run();
