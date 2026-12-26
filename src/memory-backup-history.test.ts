@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 import worker from "./index";
 import type { Env } from "./types";
 
-async function sessionHash(token: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
-  let raw = "";
-  for (const byte of bytes) raw += String.fromCharCode(byte);
-  return btoa(raw).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
 function memoryDb(options: { revisions?: unknown[] } = {}) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const token = "memory-history-session";
@@ -42,18 +35,6 @@ function memoryDb(options: { revisions?: unknown[] } = {}) {
     }
   } as unknown as D1Database;
   return { db, calls, token };
-}
-
-async function request(path: string, method: string, token: string, body?: unknown) {
-  return worker.fetch(new Request("https://epler.example" + path, {
-    method,
-    headers: {
-      origin: "https://epler.example",
-      cookie: "__Host-epler_session=" + token,
-      ...(body === undefined ? {} : { "content-type": "application/json" })
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) })
-  }), { MEDIA_DB: null } as Env);
 }
 
 describe("Memory Vault backup and history safeguards", () => {
