@@ -101,3 +101,47 @@ describe("owner-safe device token registration",()=> {
     expect(batches).toHaveLength(0);
   });
 });
+
+
+describe("50-case FCM input and error regression matrix",()=>{
+  const invalidTokens = [
+    "", "x", "x".repeat(2), "x".repeat(3), "x".repeat(4),
+    "x".repeat(5), "x".repeat(6), "x".repeat(7), "x".repeat(8), "x".repeat(9),
+    "x".repeat(10), "x".repeat(11), "x".repeat(12), "x".repeat(13), "x".repeat(14),
+    "x".repeat(15), "x".repeat(16), "x".repeat(17), "x".repeat(18), "x".repeat(19),
+    "x".repeat(4097), "x".repeat(100)+"\t", "x".repeat(100)+"\n",
+    "x".repeat(100)+"\u0000", "x".repeat(100)+"\u007f"
+  ];
+  it.each(invalidTokens.map((value,index)=>({value,index:index+1})))(
+    "rejects invalid registration token case $index",
+    ({value})=>expect(isValidFirebaseRegistrationToken(value)).toBe(false)
+  );
+
+  const invalidFcmErrors = [
+    [400,"{",false],[400,"",false],[400,"null",false],[400,"[]",false],[400,"{}",false],
+    [400,'{"error":{"status":"INVALID_ARGUMENT"}}',false],
+    [400,'{"error":{"status":"PERMISSION_DENIED"}}',false],
+    [400,'{"error":{"status":"NOT_FOUND"}}',false],
+    [400,'{"error":{"details":[{"errorCode":"INVALID_ARGUMENT"}]}}',false],
+    [400,'{"error":{"details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}',false],
+    [404,'{"error":{"status":"NOT_FOUND"}}',false],
+    [404,'{"error":{"status":"PERMISSION_DENIED"}}',false],
+    [404,'{"error":{"details":[{"errorCode":"INVALID_ARGUMENT"}]}}',false],
+    [401,'{"error":{"status":"UNREGISTERED"}}',false],
+    [403,'{"error":{"status":"UNREGISTERED"}}',false],
+    [429,'{"error":{"status":"UNREGISTERED"}}',false],
+    [500,'{"error":{"status":"UNREGISTERED"}}',false],
+    [503,'{"error":{"status":"UNREGISTERED"}}',false],
+    [200,'{"error":{"status":"UNREGISTERED"}}',false],
+    [204,'{"error":{"status":"UNREGISTERED"}}',false],
+    [400,'{"error":{"status":"UNREGISTERED"}}',true],
+    [404,'{"error":{"status":"UNREGISTERED"}}',true],
+    [400,'{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}',true],
+    [404,'{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}',true],
+    [404,'{"error":{"details":[{"errorCode":"UNREGISTERED"},{"errorCode":"INVALID_ARGUMENT"}]}}',true]
+  ] as const;
+  it.each(invalidFcmErrors.map(([status,body,expected],index)=>({status,body,expected,index:index+26})))(
+    "classifies FCM response case $index safely",
+    ({status,body,expected})=>expect(isUnregisteredFirebaseToken(status,body)).toBe(expected)
+  );
+});
