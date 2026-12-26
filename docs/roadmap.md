@@ -130,6 +130,23 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [ ] Connected services with least-privilege permissions and just-in-time approval before private account access.\n- [ ] Email, messaging, and social inbox reading only after service/account-specific approval; sending and publishing require separate exact-action confirmation.
 - [ ] Multi-device synchronization and conflict resolution.
 
+### Free-only media implementation slice — 2026-12-27
+
+- [x] Add an authenticated, server-side Cloudflare Workers AI FLUX.1 schnell image-generation endpoint. The model is fixed in code; prompts are bounded; provider credentials are never exposed to the browser.
+- [x] Add a fail-closed free-plan gate: both `MEDIA_FREE_PLAN_CONFIRMED=true` and `MEDIA_GENERATION_ENABLED=true` are required. The daily D1 quota is capped at two images per owner and UTC day; missing quota storage fails closed.
+- [x] Add migration `0025_media_usage_daily.sql` for the daily image quota. It is committed but has not been applied to any database.
+- [x] Add Media Studio controls for image prompts and local image download; outputs remain in browser memory and are not uploaded automatically.
+- [x] Add local photo brightness, contrast, and saturation correction with export; original files are not modified.
+- [x] Add local slideshow-to-WebM video creation from user-selected still images, with portrait, square, and landscape formats.
+- [x] Add basic local video brightness, contrast, saturation, and fixed center-crop correction with WebM export.
+- [ ] Verify FLUX image inference on the owner's Cloudflare Workers Free account after the owner confirms the plan and explicitly enables the two environment flags; stay within the 10,000-neuron daily free allocation and do not upgrade or use paid fallback.
+- [ ] Test the Media Studio workflows on the physical TECNO device and verify browser MediaRecorder/WebM compatibility, memory use, and thermal behavior.
+- [ ] Implement advanced photo restoration (AI deblur, denoise, detail recovery, HDR, upscaling), frame-aware video enhancement, gyro/visual-motion stabilization, rolling-shutter correction, and audio-preserving transcode.
+- [ ] Implement true AI text-to-video and image-to-video using a provider that is genuinely free, available without a card, and does not create usage charges. If no such provider is verified, keep this capability clearly unavailable rather than routing to paid fal.ai, Runway, or Replicate.
+- [ ] Add secure private artifact persistence only after a no-card storage option is verified; current image/video outputs are downloaded locally and are not uploaded by these tools.
+
+This is a code implementation milestone, not proof that the Worker is deployed, migration 0025 is applied, image inference has been run, or physical-device media exports have passed. The local slideshow is video creation from supplied images, not generative AI video. Basic color correction is not AI restoration or true stabilization.
+
 ## Phase 7 — Native camera intelligence and creative tools
 
 - [ ] Native Android camera module using CameraX/Camera2 with a capability probe for each physical camera and stream combination.
