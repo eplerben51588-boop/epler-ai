@@ -7,6 +7,10 @@ val fcmProjectId = providers.gradleProperty("FCM_PROJECT_ID").orElse(providers.e
 val fcmAppId = providers.gradleProperty("FCM_APP_ID").orElse(providers.environmentVariable("FCM_APP_ID")).getOrElse("")
 val fcmApiKey = providers.gradleProperty("FCM_API_KEY").orElse(providers.environmentVariable("FCM_API_KEY")).getOrElse("")
 val fcmSenderId = providers.gradleProperty("FCM_SENDER_ID").orElse(providers.environmentVariable("FCM_SENDER_ID")).getOrElse("")
+val configuredFcmValues = listOf(fcmProjectId, fcmAppId, fcmApiKey, fcmSenderId).count { it.isNotBlank() }
+if (configuredFcmValues != 0 && configuredFcmValues != 4) {
+    throw GradleException("Firebase Android configuration is incomplete. Set FCM_PROJECT_ID, FCM_APP_ID, FCM_API_KEY, and FCM_SENDER_ID together, or leave all four blank.")
+}
 fun buildConfigString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 
