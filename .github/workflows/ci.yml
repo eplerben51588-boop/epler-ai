@@ -116,7 +116,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if gradle -p android --no-daemon --max-workers=2 assembleDebug; then
+            if gradle -p android --no-daemon --max-workers=2 -PEPLER_AI_URL=https://epler-ai-preview.eplerben51588.workers.dev/ assembleDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
