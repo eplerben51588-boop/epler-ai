@@ -376,12 +376,16 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == voiceRequest) {
-            if (resultCode == RESULT_OK && data != null) {
-                val transcript = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                if (!transcript.isNullOrBlank() && ::webView.isInitialized && isTrustedPage()) {
+            val transcript = if (resultCode == RESULT_OK && data != null) {
+                data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            } else null
+            if (::webView.isInitialized && isTrustedPage()) {
+                if (!transcript.isNullOrBlank()) {
                     // Speech recognition can return after the WebView has navigated.
                     // Keep recognized private speech scoped to the trusted app origin.
                     webView.evaluateJavascript("window.eplerNativeVoiceResult && window.eplerNativeVoiceResult(" + JSONObject.quote(transcript) + ")", null)
+                } else {
+                    webView.evaluateJavascript("window.eplerNativeVoiceCancelled && window.eplerNativeVoiceCancelled()", null)
                 }
             }
         } else if (requestCode == filePicker) {
