@@ -21,6 +21,15 @@ describe("campaign duration planner", () => {
     expect(result.plan.totalVideos).toBe(84);
   });
 
+  it("plans a six-month campaign using calendar dates and three posts per day", () => {
+    const result = buildCampaignPlan({ durationValue: 6, durationUnit: "months", startDate: "2027-01-01", niche: "food" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.endDateInclusive).toBe("2027-06-30");
+    expect(result.plan.days).toBe(181);
+    expect(result.plan.totalVideos).toBe(543);
+  });
+
   it("handles leap-year annual campaigns", () => {
     const result = buildCampaignPlan({ durationValue: 1, durationUnit: "years", startDate: "2028-01-01" });
     expect(result.ok).toBe(true);
@@ -37,9 +46,10 @@ describe("campaign duration planner", () => {
     expect(result.plan.totalVideos).toBe(21);
   });
 
-  it("rejects invalid dates, time zones, and unsupported platforms", () => {
+  it("rejects invalid dates, time zones, unsupported platforms, and durations beyond the safe cap", () => {
     expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", startDate: "2027-02-30" }).ok).toBe(false);
     expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", startDate: "2027-01-01", timeZone: "Mars/Olympus" }).ok).toBe(false);
     expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", startDate: "2027-01-01", platforms: ["unknown"] }).ok).toBe(false);
+    expect(buildCampaignPlan({ durationValue: 11, durationUnit: "years", startDate: "2027-01-01" }).ok).toBe(false);
   });
 });
