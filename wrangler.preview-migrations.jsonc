@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "epler-ai-preview",
+      "database_id": "1ea45350-5155-46cd-919c-b4f0debf8970",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
