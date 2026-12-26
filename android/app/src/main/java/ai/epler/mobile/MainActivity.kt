@@ -51,6 +51,15 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    private fun publishNativeSpeechProgress(start: Int, end: Int) {
+        if (!::webView.isInitialized || start < 0 || end < start) return
+        runOnUiThread {
+            if (isTrustedPage()) {
+                webView.evaluateJavascript("window.eplerNativeSpeechProgress && window.eplerNativeSpeechProgress($start,$end)", null)
+            }
+        }
+    }
     private fun publishPushResult(token: String?, error: String? = null) {
         if (!::webView.isInitialized) return
         val script = "window.eplerNativePushToken && window.eplerNativePushToken(" +
@@ -215,7 +224,11 @@ class MainActivity : Activity() {
                     engine.setSpeechRate(0.96f)
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = publishNativeSpeechState("speaking")
+                        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                            publishNativeSpeechProgress(start, end)
+                        }
                         override fun onDone(utteranceId: String?) = publishNativeSpeechState("idle")
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) = publishNativeSpeechState("idle")
                         @Deprecated("Deprecated in Java")
                         override fun onError(utteranceId: String?) = publishNativeSpeechState("idle")
                     })
