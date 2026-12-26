@@ -518,13 +518,16 @@ async function sendMessage() {
 
   let assistantParagraph;
   let responseText = "";
+  const requestController = new AbortController();
+  const requestTimeout = window.setTimeout(() => requestController.abort(), 60_000);
 
   try {
     assistantParagraph = renderMessage("assistant", "");
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chatHistory })
+      body: JSON.stringify({ messages: chatHistory }),
+      signal: requestController.signal
     });
 
     if (!response.ok) {
@@ -587,11 +590,17 @@ async function sendMessage() {
     }
   } catch (error) {
     console.error("EPLER AI request error:", error);
-    if (assistantParagraph) assistantParagraph.textContent = error.message || "Something went wrong. Please try again.";
-    else renderMessage("assistant", error.message || "Something went wrong. Please try again.");
-    // Remove the failed user turn so the next request does not send a broken history.
+    const timedOut = error && error.name === "AbortError";
+    const detail = timedOut
+      ? "That request took too long and was stopped. Your message is back in the composer so you can retry."
+      : (error.message || "Something went wrong. Please try again.");
+    if (assistantParagraph) assistantParagraph.textContent = detail;
+    else renderMessage("assistant", detail);
+    // Restore the unsent text and remove its failed turn from request history.
+    if (!userInput.value.trim()) userInput.value = message;
     chatHistory.pop();
   } finally {
+    window.clearTimeout(requestTimeout);
     typingIndicator?.classList.remove("visible");
     setCompanionState("idle", responseText ? "I\u0027ve got a response ready. Tap Speak to hear me." : "I\u0027m here. You can try again.");
     isProcessing = false;
