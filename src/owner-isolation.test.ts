@@ -139,36 +139,28 @@ describe("authenticated Worker owner isolation", () => {
     ).toBe(true);
   });
 
-  it("cannot deny another owner's permission ID", async () => {
-    const token = "owner-a-action-session";
-    owners.set(await hash(token), "owner-a");
-    const permissionId = "11111111-1111-4111-8111-111111111111";
-    const { db, calls } = mockDb([
-      {
+  it.each(["approve", "deny", "revoke"] as const)(
+    "cannot %s another owner's permission ID",
+    async (action) => {
+      const token = "owner-a-action-session-" + action;
+      owners.set(await hash(token), "owner-a");
+      const permissionId = "11111111-1111-4111-8111-111111111111";
+      const { db, calls } = mockDb([{
         permission_id: permissionId,
         owner_id: "owner-b",
-        status: "pending",
+        status: action === "approve" ? "pending" : "approved",
         requested_duration_minutes: 5,
-      },
-    ]);
-
-    const response = await worker.fetch(
-      req(`/api/app-permissions/${permissionId}/deny`, token, "POST"),
-      { MEDIA_DB: db } as Env,
-    );
-    expect(response.status).toBe(404);
-    expect(
-      calls.some(
-        (call) =>
-          call.sql.includes("permission_id = ? AND owner_id = ?") &&
-          call.values[1] === "owner-a",
-      ),
-    ).toBe(true);
-    expect(
-      calls.some((call) => call.sql.startsWith("UPDATE app_permissions")),
-    ).toBe(false);
-  });
-
+      }]);
+      const response = await worker.fetch(
+        req("/api/app-permissions/" + permissionId + "/" + action, token, "POST"),
+        { MEDIA_DB: db } as Env,
+      );
+      expect(response.status).toBe(404);
+      expect(calls.some((call) => call.sql.includes("permission_id = ? AND owner_id = ?") && call.values[1] === "owner-a")).toBe(true);
+      expect(calls.some((call) => call.sql.startsWith("UPDATE app_permissions"))).toBe(false);
+      expect(calls.some((call) => call.sql.startsWith("UPDATE app_permission_tasks"))).toBe(false);
+    },
+  );
 
 
   it("allows owner-scoped Memory Vault edits through PUT", async () => {
