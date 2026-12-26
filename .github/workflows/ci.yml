@@ -135,6 +135,7 @@ jobs:
 
   android-emulator-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: android-debug-apk
     steps:
       - name: Download debug APK
@@ -146,6 +147,7 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Run app launch smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 20
         with:
           api-level: 35
           target: google_apis
@@ -155,6 +157,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             set -euo pipefail
+            # Preserve diagnostics even when install or launch fails.
+            trap 'adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt 2>/dev/null || true; adb exec-out screencap -p > /tmp/epler-android-smoke.png 2>/dev/null || true' EXIT
             adb install -r app/app-debug.apk
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
