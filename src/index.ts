@@ -305,6 +305,15 @@ export default {
         ).bind(owner.ownerId, revisionLimit, retentionDays, now).run();
         return json({ revisionLimit, retentionDays, saved: true, note: "The policy applies as new versions are created; it does not immediately delete existing history." });
       }
+      if (url.pathname === "/api/memory/recoverable" && request.method === "GET") {
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT r.memory_id, r.revision_id, r.category, r.title, r.content, r.created_at FROM user_memory_revisions r " +
+          "WHERE r.owner_id = ? AND r.revision_id = (SELECT r2.revision_id FROM user_memory_revisions r2 WHERE r2.owner_id = r.owner_id AND r2.memory_id = r.memory_id ORDER BY r2.created_at DESC, r2.revision_id DESC LIMIT 1) " +
+          "AND NOT EXISTS (SELECT 1 FROM user_memory m WHERE m.memory_id = r.memory_id AND m.owner_id = r.owner_id) " +
+          "ORDER BY r.created_at DESC LIMIT 100"
+        ).bind(owner.ownerId).all();
+        return json({ memories: rows.results || [] });
+      }
       const historyMatch = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})\/history$/i);
       if (historyMatch && request.method === "GET") {
         const rows = await env.MEDIA_DB.prepare(
