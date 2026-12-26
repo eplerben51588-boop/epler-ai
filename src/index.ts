@@ -167,7 +167,7 @@ export default {
         return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
           note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
       }
-      const approvalMatch = url.pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/approval$/i);
+      const approvalMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/approval$/i);
       if (approvalMatch && request.method === "POST") {
         const input = await readJsonBody(request, 2 * 1024);
         if (input instanceof Response) return input;
