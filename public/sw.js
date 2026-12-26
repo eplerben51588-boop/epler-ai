@@ -1,5 +1,5 @@
-const CACHE_NAME = "epler-ai-shell-v20";
-const SHELL = ["/", "/index.html", "/chat.js", "/manifest.webmanifest", "/icons/epler-ai.svg", "/connections.html", "/connections.js", "/permissions.html", "/permissions.js", "/media-studio.html", "/media-studio.js", "/memory.html", "/memory.js", "/missions.html", "/missions.js", "/companion-rig.js", "/models/epler-rigged-figure.gltf", "/vendor/three/three.module.min.js", "/vendor/three/examples/jsm/loaders/GLTFLoader.js", "/vendor/three/examples/jsm/utils/BufferGeometryUtils.js"];
+const CACHE_NAME = "epler-ai-shell-v21";
+const SHELL = ["/", "/index.html", "/chat.js", "/auth.js", "/manifest.webmanifest", "/icons/epler-ai.svg", "/connections.html", "/connections.js", "/permissions.html", "/permissions.js", "/media-studio.html", "/media-studio.js", "/memory.html", "/memory.js", "/missions.html", "/missions.js", "/companion-rig.js", "/models/epler-rigged-figure.gltf", "/vendor/three/three.module.min.js", "/vendor/three/examples/jsm/loaders/GLTFLoader.js", "/vendor/three/examples/jsm/utils/BufferGeometryUtils.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)));
