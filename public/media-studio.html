@@ -28,7 +28,7 @@
     <a class="linkbtn secondary" href="/">Back to chat</a>
   </header>
   <h1>Product Advertisement Studio</h1>
-  <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This first studio release creates production-ready planning assets; video rendering and AI media-provider connections are not yet enabled.</p>
+  <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This unified Media Studio creates campaign storyboards, generates images when the free-only gate is enabled, and composes downloadable videos locally on your device. Hosted AI text-to-video remains unavailable until a genuinely free, reliable runtime is verified.</p>
   <section class="panel" id="ai-image-generator" style="margin-bottom:15px">
     <h2>AI image generator · FLUX.1 schnell</h2>
     <div class="notice">Uses the Cloudflare-hosted FLUX image model only when the owner has confirmed the Workers Free plan, enabled the feature gate, and quota storage is available. Five attempts per owner per UTC day. No paid-provider fallback and no automatic cloud storage.</div>
@@ -124,7 +124,11 @@
   </div>
   <section class="panel" id="local-video-composer" style="margin-top:15px">
     <h2>03 · Free local video composer</h2>
-    <div class="notice">Creates a downloadable WebM from your storyboard and optional reference images directly in this browser. No provider, upload, subscription, or publishing is used. This is a video editor, not AI-generated moving scenes.</div>
+    <div class="notice">Creates a downloadable WebM from your storyboard and optional reference images directly in this browser. No provider, upload, subscription, or publishing is used. This is a local storyboard animator, not AI text-to-video. Choose vertical, landscape, or square output and 2–8 seconds per scene. It adds gentle camera movement to supplied images, titles, and scene copy. No provider, upload, subscription, or publishing is used.</div>
+    <div class="two">
+      <div><label for="local-video-format">Video format</label><select id="local-video-format"><option value="vertical" selected>Vertical · 9:16 (720 × 1280)</option><option value="landscape">Landscape · 16:9 (1280 × 720)</option><option value="square">Square · 1:1 (720 × 720)</option></select></div>
+      <div><label for="local-video-scene-duration">Seconds per scene</label><select id="local-video-scene-duration"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="4">4 seconds</option><option value="5">5 seconds</option><option value="6">6 seconds</option><option value="8">8 seconds</option></select></div>
+    </div>
     <div class="actions">
       <button type="button" id="render-local-video">Render storyboard video</button>
       <button type="button" class="secondary" id="download-local-video" disabled>Download WebM video</button>
