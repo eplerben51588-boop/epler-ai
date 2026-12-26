@@ -50,8 +50,15 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
   const token=typeof body.token==="string"?body.token.trim():"";
   if(!isValidFirebaseRegistrationToken(token))return json({error:"Invalid Firebase device token."},400);
   const now=new Date().toISOString();
-  await env.MEDIA_DB.prepare("INSERT INTO market_alert_push_devices(device_token,owner_id,platform,created_at,updated_at) VALUES(?,?,'android',?,?) ON CONFLICT(device_token) DO UPDATE SET owner_id=excluded.owner_id,platform='android',updated_at=excluded.updated_at")
-   .bind(token,session.ownerId,now,now).run();
+  // A device token is globally unique. If a device signs into a different owner,
+  // discard the previous owner's queued deliveries before transferring ownership.
+  // D1 batch keeps cleanup and reassignment in one atomic transaction.
+  await env.MEDIA_DB.batch([
+   env.MEDIA_DB.prepare("DELETE FROM market_alert_push_deliveries WHERE device_token=? AND alert_id IN (SELECT alert_id FROM market_alert_events WHERE owner_id<>?)")
+    .bind(token,session.ownerId),
+   env.MEDIA_DB.prepare("INSERT INTO market_alert_push_devices(device_token,owner_id,platform,created_at,updated_at) VALUES(?,?,'android',?,?) ON CONFLICT(device_token) DO UPDATE SET owner_id=excluded.owner_id,platform='android',updated_at=excluded.updated_at")
+    .bind(token,session.ownerId,now,now)
+  ]);
   return json({registered:true,platform:"android",deliveryConfigured:!!(env.FCM_PROJECT_ID&&env.FCM_CLIENT_EMAIL&&env.FCM_PRIVATE_KEY),note:"This device is registered. Push delivery becomes active after server-side Firebase credentials are configured."},201);
  }
  if(request.method==="DELETE"){
