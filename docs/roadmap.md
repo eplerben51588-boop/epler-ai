@@ -563,3 +563,17 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [x] Add route-level authentication lifecycle tests for first-owner bootstrap, password hashing, secure cookies, login, session lookup, password change, and revocation of prior sessions.
 - [x] Verify all four CI jobs (unit/type checks, Android APK build, Preview HTTP smoke, and Android emulator smoke) pass on commit `5d0e30b7261965943a631734ea60a7b7522c926e`, run `51993008784`.
 - [ ] Install the generated APK on the owner's TECNO Camon 50 Ultra and execute the physical-device acceptance checklist; emulator success does not establish hardware-specific behavior.
+
+
+## Media Studio enhancement stages — 2026-12-27
+
+- [x] Add local photo sharpening with a bounded unsharp-mask pass, adjustable from zero to a conservative maximum.
+- [x] Add local spatial noise smoothing with an adjustable blend against a lightly blurred copy.
+- [x] Keep brightness, contrast, saturation, sharpening, and smoothing in the browser; selected photos are not uploaded.
+- [x] Cap the processing canvas at 2048 pixels on the longest edge to bound phone memory use.
+- [ ] Add automated image-processing quality tests and benchmark memory/time on the TECNO Camon 50 Ultra.
+- [ ] Add optional audio-preserving local video export with explicit opt-in and browser capability detection.
+- [ ] Add real motion stabilization, frame-aware denoising, and audio-preserving transcode only after selecting a genuinely free implementation and testing performance on Android.
+- [ ] Add FLUX.2 Klein image editing behind the same explicit Workers Free plan gates and shared daily image quota; label it generative editing that may change image details, not faithful restoration.
+- [ ] Verify true text-to-video or image-to-video on a genuinely free, no-card service; otherwise leave generative video unavailable and keep local slideshow creation clearly distinguished.
+- [ ] Validate all media workflows on a physical TECNO device; emulator and browser syntax checks are not device acceptance.
