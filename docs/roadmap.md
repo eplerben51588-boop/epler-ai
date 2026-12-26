@@ -518,6 +518,13 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [x] Add validated owner-scoped per-step progress states (pending, in progress, completed, skipped), with a single active step and ordered completion checks.
 - [x] Persist manual progress in a separate `mission_progress` table and expose it through the authenticated mission API.
 - [x] Derive queued/running/completed display status from saved progress; preserve cancellation and failure as terminal states.
-- [x] Add UI controls to update and save each step's progress. Recording progress is manual bookkeeping only: it does not execute tasks, send messages, publish content, connect accounts, or perform external actions.
+- [x] Add UI controls to update and save each step's progress, gated until the owner explicitly approves the plan. Recording progress is manual bookkeeping only: it does not execute tasks, send messages, publish content, connect accounts, or perform external actions.
+- [x] Require approved status at the API boundary as well as in the UI; enforce prerequisite ordering before a step can be active or completed.
 - [ ] Apply migration `0018_mission_progress.sql` only after reviewing and applying the duplicate-prefix 0015–0017 migrations in their documented dependency order in a development database. Do not apply to production without explicit approval.
 - [ ] Verify progress API and UI against a migrated development D1 database; repository CI cannot establish live D1 migration state.
+
+
+## Android companion interaction reliability
+
+- [x] Return the companion to idle after Android speech recognition succeeds or is cancelled, avoiding a stuck listening state.
+- [ ] Verify voice recognition, native TTS, 3D rendering, overlay permission flow, and background behavior on the owner's TECNO device. CI APK compilation is not a substitute for physical-device testing.
