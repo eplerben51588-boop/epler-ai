@@ -1,3 +1,4 @@
+import { isConnectedProvider } from "./connected-providers";
 /**
  * Fail-closed permission checks for future connected-app operations.
  * Every provider operation must call this immediately before reading or acting.
@@ -158,12 +159,7 @@ const APP_READ_CATEGORIES = new Set([
   "profile", "inbox", "messages", "media", "analytics", "contacts", "files",
   ...FINANCIAL_READ_CATEGORIES
 ]);
-const KNOWN_PROVIDERS = new Set([
-  "facebook", "instagram", "threads", "tiktok", "messenger", "whatsapp", "telegram",
-  "gmail", "outlook", "shopee", "tiktok-shop", "lazada", "shopify", "amazon-seller",
-  "ebay", "etsy", "youtube", "pinterest", "x", "linkedin",
-  ...FINANCIAL_PERMISSION_PROVIDERS
-]);
+
 
 /**
  * Validate a read-only scope at both request time and access time. This second
@@ -172,7 +168,7 @@ const KNOWN_PROVIDERS = new Set([
  * deliberately absent: they need separate exact-action authorization.
  */
 export function isValidAppPermissionCategorySet(provider: string, categories: string[]): boolean {
-  if (typeof provider !== "string" || !KNOWN_PROVIDERS.has(provider) ||
+  if (typeof provider !== "string" || !isConnectedProvider(provider) ||
       !Array.isArray(categories) || !categories.length ||
       categories.some(category => typeof category !== "string" || !category.trim() ||
         category !== category.trim() || !APP_READ_CATEGORIES.has(category)) ||
