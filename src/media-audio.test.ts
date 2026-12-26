@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSubtitleCues, formatSrt, formatVtt, splitSentences } from "../public/media-audio-core.js";
+import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile, splitSentences } from "../public/media-audio-core.js";
 
 describe("media audio subtitle core", () => {
   it("splits English and CJK sentence punctuation without losing text", () => {
@@ -33,4 +33,21 @@ describe("media audio subtitle core", () => {
     expect(formatSrt([])).toBe("");
     expect(formatVtt([])).toBe("WEBVTT\n\n");
   });
+  it("imports SRT and WebVTT cues with identifiers and millisecond precision", () => {
+    const srt = "1\r\n00:00:01,250 --> 00:00:03,500\r\nHello world!\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,250\r\nKumusta!\r\n";
+    const vtt = "WEBVTT\n\nintro\n00:01.000 --> 00:02.500 align:start\nこんにちは。\n";
+    expect(parseSubtitleFile(srt)).toEqual([
+      { index: 1, start: 1.25, end: 3.5, text: "Hello world!" },
+      { index: 2, start: 4, end: 5.25, text: "Kumusta!" }
+    ]);
+    expect(parseSubtitleFile(vtt)).toEqual([
+      { index: 1, start: 1, end: 2.5, text: "こんにちは。" }
+    ]);
+  });
+
+  it("rejects malformed or empty subtitle input by returning no cues", () => {
+    expect(parseSubtitleFile("not a subtitle file")).toEqual([]);
+    expect(parseSubtitleFile("1\n00:00:02,000 --> 00:00:01,000\nBackwards")).toEqual([]);
+  });
+
 });
