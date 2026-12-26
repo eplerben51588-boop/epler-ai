@@ -1,37 +1,31 @@
-# Free image generation setup and activation checklist
+# Image generation setup and activation
 
-This feature is intentionally disabled by default.
+Image generation has no artificial per-user daily quota in EPLER AI. The provider still enforces its own account-wide free allowance, rate limits, model availability, and request constraints. EPLER AI must never bypass those limits or switch to a paid provider automatically.
 
 ## Model and request behavior
 
 - Model: Cloudflare-hosted `@cf/black-forest-labs/flux-1-schnell`.
 - Input: one text prompt, maximum 2,048 characters.
 - Inference: four steps, fixed by the server.
-- Daily cap: five attempts per authenticated owner, reset at 00:00 UTC.
-- Failed model attempts count toward the cap.
 - Output: one-time JPEG data URI; no private asset persistence or social publishing.
+- No EPLER AI per-user daily image quota or usage counter.
 
-## Mandatory gates
+## Mandatory no-charge gates
 
-The endpoint refuses generation unless all of these are true:
+The endpoint refuses generation unless both are true:
 
-1. The owner has independently confirmed that the Cloudflare account is on the Workers Free plan, not Workers Paid.
-2. Worker variable `MEDIA_FREE_PLAN_CONFIRMED` is exactly `true`.
-3. Worker variable `MEDIA_IMAGE_GENERATION_ENABLED` is exactly `true`.
-4. The existing D1 `MEDIA_DB` binding is active and the image quota migration has been applied to the intended non-production environment.
-5. The authenticated owner has not exceeded the daily quota.
+1. Worker variable `MEDIA_FREE_PLAN_CONFIRMED` is exactly `true`, after the owner verifies the Cloudflare account's billing configuration.
+2. Worker variable `MEDIA_IMAGE_GENERATION_ENABLED` is exactly `true`, after the owner explicitly enables image generation.
 
-Do not set either variable until the account plan and billing mode have been checked directly in Cloudflare Dashboard. Workers AI's free allocation is account-wide, shared with other AI usage, and is not unlimited. Cloudflare documents that Workers Free requests fail after the daily free allocation; Workers Paid accounts can incur overage charges. This application does not have an API that independently verifies the account plan.
+Cloudflare Workers AI's free allocation is account-wide and shared with other AI usage; it is not unlimited. On a free account, requests may fail after the free allocation is exhausted. A paid account or paid fallback can incur charges. This application does not independently verify account billing mode. Never enable the feature without checking the account plan and billing behavior in Cloudflare Dashboard.
 
-## Safe rollout order
+## Safety and rollout
 
-1. Review the account's plan and billing behavior in Cloudflare Dashboard.
-2. Apply migration `0025_media_image_generation_usage.sql` to an isolated preview database only.
-3. Verify the preview Worker has the D1 binding and both feature flags remain off.
-4. Run authentication, quota, prompt-validation, and provider failure tests.
-5. Only after the owner explicitly approves activation, enable the two variables in the preview environment first.
-6. Do not deploy to production or apply production migrations as part of this checklist.
+1. Review the Cloudflare account plan, Workers AI allowance, and billing settings.
+2. Keep both feature flags off until the no-charge configuration is verified.
+3. Test authentication, prompt validation, provider failure handling, and the no-paid-fallback behavior in a preview environment.
+4. Do not deploy to production or change production configuration without explicit owner approval.
 
-## Not included
+## Video status
 
-This does not provide AI video generation. The browser WebM composer remains a local storyboard editor. No third-party text-to-video provider may be activated until its exact model price, free-tier limits, and no-charge failure behavior are verified.
+The browser WebM composer remains a local storyboard editor, not generative AI video. No dependable hosted text-to-video provider with guaranteed no-charge unlimited inference has been verified. Do not claim unlimited AI video generation or bypass a provider's limits. Continue evaluating genuinely free local/on-device or owner-controlled compute options.
