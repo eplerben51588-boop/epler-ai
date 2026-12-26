@@ -132,3 +132,47 @@ jobs:
           name: epler-ai-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  android-emulator-smoke:
+    runs-on: ubuntu-latest
+    needs: android-debug-apk
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: epler-ai-android-debug
+          path: app
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Run app launch smoke test on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            adb install -r app/app-debug.apk
+            adb shell am force-stop ai.epler.mobile
+            adb shell monkey -p ai.epler.mobile 1
+            sleep 20
+            adb shell pidof ai.epler.mobile
+            adb shell dumpsys activity activities | grep -E 'ai.epler.mobile/.MainActivity|mResumedActivity'
+            adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt
+            if grep -E 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt; then
+              echo "Android app crashed during launch smoke test."
+              exit 1
+            fi
+            adb exec-out screencap -p > /tmp/epler-android-smoke.png
+      - name: Upload emulator smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: epler-ai-android-emulator-smoke
+          path: |
+            /tmp/epler-android-logcat.txt
+            /tmp/epler-android-smoke.png
+          if-no-files-found: warn
