@@ -82,6 +82,8 @@ jobs:
         run: npm run check
       - name: Validate D1 migration sequence
         run: npm run check:migrations
+      - name: Validate isolated Worker Preview configuration
+        run: npm run check:preview-config
       - name: Run unit tests
         run: npm run test:run
 
