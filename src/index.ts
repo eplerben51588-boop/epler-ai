@@ -6,7 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
-import { FREE_IMAGE_MODEL_ID, reserveDailyImageGeneration, validateImagePrompt } from "./media-image";
+import { FREE_IMAGE_MODEL_ID, validateImagePrompt } from "./media-image";
 import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
