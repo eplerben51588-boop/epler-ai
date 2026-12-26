@@ -22,6 +22,7 @@ export interface MediaProviderConfig {
   FAL_API_KEY?: string; FAL_VIDEO_MODEL?: string;
   RUNWAY_API_KEY?: string;
   REPLICATE_API_TOKEN?: string; REPLICATE_VIDEO_MODEL?: string; REPLICATE_VIDEO_VERSION?: string;
+  MEDIA_IMAGE_GENERATION_ENABLED?: string; MEDIA_FREE_PLAN_CONFIRMED?: string; MEDIA_DB_CONFIGURED?: boolean;
 }
 export function getMediaReadiness(config: MediaProviderConfig = {}) {
   const falConfigured = Boolean(config.FAL_API_KEY?.trim() && config.FAL_VIDEO_MODEL?.trim());
@@ -30,6 +31,8 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
   void new FalVideoProvider({ apiKey: config.FAL_API_KEY, modelId: config.FAL_VIDEO_MODEL });
   void new RunwayVideoProvider({ apiKey: config.RUNWAY_API_KEY });
   void new ReplicateVideoProvider({ apiToken: config.REPLICATE_API_TOKEN, model: config.REPLICATE_VIDEO_MODEL, version: config.REPLICATE_VIDEO_VERSION });
+  const imageGenerationEnabled = config.MEDIA_IMAGE_GENERATION_ENABLED === "true" &&
+    config.MEDIA_FREE_PLAN_CONFIRMED === "true" && config.MEDIA_DB_CONFIGURED === true;
   const providers = [
     { id: "fal.ai", implemented: true, configured: falConfigured, operations: ["submit", "queue-status", "result-retrieval", "cancellation"] },
     { id: "Runway", implemented: true, configured: runwayConfigured, operations: ["text-to-video", "image-to-video", "video-to-video", "task-status", "cancellation"] },
@@ -43,9 +46,9 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     providerAdapterCount: providers.length,
     configuredProviderCount: configuredCount,
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
-    canSubmitGeneration: false, canRenderMedia: false,
+    canSubmitGeneration: false, canRenderMedia: false, canGenerateImages: imageGenerationEnabled,
     capabilities: [
-      { kind: "image" as const, available: false, operations: ["product-scene-generation", "image-editing"], note: "Image provider adapter not yet implemented." },
+      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Bounded Cloudflare FLUX image generation is enabled under the free-plan gate." : "Cloudflare FLUX image generation is implemented but remains locked until the Free plan is confirmed, the owner enables the feature flag, and D1 quota storage is available." },
       { kind: "video" as const, available: false, operations: ["text-to-video", "image-to-video", "queue-status", "result-retrieval", "cancellation"],
         note: "Three video provider adapters are implemented. Generation remains disabled until approval, durable dispatch, cost limits, and storage are active." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
