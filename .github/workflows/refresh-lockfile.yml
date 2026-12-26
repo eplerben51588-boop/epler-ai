@@ -6,6 +6,7 @@ on:
       - epler-ai-foundation
     paths:
       - package.json
+      - .github/workflows/refresh-lockfile.yml
 
 permissions:
   contents: write
