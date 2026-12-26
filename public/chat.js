@@ -116,14 +116,17 @@ function initCompanionWebGL() {
     gl.uniform3fv(uColor,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
   }
   const skin=[0.73,0.43,0.31],hair=[0.055,0.085,0.13],shirt=[0.07,0.19,0.31],eye=[0.035,0.055,0.075],lip=[0.31,0.105,0.12],collar=[0.36,0.68,0.79];
-  let frame=0,stopped=false;
+  let frame=0,stopped=false,lastDraw=0;
+  const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||false;
   function render(time){
-    if(stopped||!canvas.isConnected)return;
+    if(stopped||!canvas.isConnected||document.hidden)return;
     frame=requestAnimationFrame(render);
+    if(time-lastDraw<1000/24)return;
+    lastDraw=time;
     const w=Math.max(1,portrait.clientWidth),h=Math.max(1,portrait.clientHeight),dpr=Math.min(window.devicePixelRatio||1,1.5);
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const projection=perspective(0.66,cw/ch,0.1,30),t=time*0.001,state=companion?.dataset.state||"idle";
+    const projection=perspective(0.66,cw/ch,0.1,30),t=reducedMotion?0:time*0.001,state=companion?.dataset.state||"idle";
     const bob=Math.sin(t*1.5)*0.035,yaw=state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055,tilt=state==="thinking"?-0.12:Math.sin(t*0.8)*0.025;
     drawPart(projection,0,-1.15,0,0.94,0.58,0.48,shirt,-0.08,yaw*0.25);
     drawPart(projection,0,-0.62,0,0.24,0.43,0.25,skin);
@@ -143,6 +146,7 @@ function initCompanionWebGL() {
   portrait.querySelector(".companion-body")?.setAttribute("hidden","");
   portrait.classList.add("has-webgl-avatar");
   frame=requestAnimationFrame(render);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(frame);else if(!stopped)frame=requestAnimationFrame(render);});
   canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();stopped=true;cancelAnimationFrame(frame);canvas.remove();portrait.classList.remove("has-webgl-avatar");portrait.querySelector(".companion-body")?.removeAttribute("hidden");},{once:true});
 }
 if(companion){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initCompanionWebGL,{once:true});else initCompanionWebGL();}
