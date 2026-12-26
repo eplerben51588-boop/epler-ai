@@ -47,7 +47,7 @@ function updateCompanionLipSync(start, end, text = lastAssistantReply) {
     if (/[bmp]/.test(character)) return 2.5;
     if (/[fv]/.test(character)) return 3.5;
     if (/[.,!?;:]/.test(character)) return 1.8;
-    if (/\\s/.test(character)) return 3;
+    if (/\s/.test(character)) return 3;
     return 5;
   });
   const peak = Math.max(...weights);
