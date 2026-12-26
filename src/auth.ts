@@ -89,6 +89,11 @@ async function createSession(db: D1Database, ownerId: string): Promise<{ token: 
   return { token, expiresAt: expires.toISOString() };
 }
 
+export function isValidLogoutPushToken(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 20 && value.length <= 4096 &&
+    !/[\\s\\u0000-\\u001f\\u007f]/.test(value);
+}
+
 export async function requireSessionOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
   const requestUrl = new URL(request.url);
   const origin = request.headers.get("origin");
@@ -120,8 +125,25 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
 
   if (url.pathname === "/api/auth/logout") {
     const token = getCookie(request);
-    if (token) await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();
-    return reply({ loggedOut: true }, 200, { "set-cookie": cookie("", 0) });
+    const body = await readBody(request);
+    const pushToken = isValidLogoutPushToken(body?.pushToken) ? body.pushToken : null;
+    let pushTokenUnregistered = false;
+    if (token) {
+      const tokenHash = await digest(token);
+      const session = await env.MEDIA_DB.prepare("SELECT owner_id FROM auth_sessions WHERE token_hash=? LIMIT 1")
+        .bind(tokenHash).first<{ owner_id: string }>();
+      if (pushToken && session?.owner_id) {
+        // Push cleanup is best-effort: a missing push migration or transient storage
+        // error must never prevent the owner from revoking the login session.
+        try {
+          await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?")
+            .bind(pushToken, session.owner_id).run();
+          pushTokenUnregistered = true;
+        } catch { /* Session revocation must still proceed. */ }
+      }
+      await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(tokenHash).run();
+    }
+    return reply({ loggedOut: true, pushTokenUnregistered }, 200, { "set-cookie": cookie("", 0) });
   }
 
   if (url.pathname === "/api/auth/bootstrap") {
