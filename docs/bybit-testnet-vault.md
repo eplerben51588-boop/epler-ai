@@ -13,6 +13,6 @@ This feature is a separate credential vault for Bybit **testnet** keys only.
 
 ## Setup requirements
 
-Apply migration `0016_bybit_testnet_vault.sql` to the development database and configure `OAUTH_TOKEN_ENCRYPTION_KEY` as a Worker secret before using the page. Neither step is performed against production by this code change. Sign in, open `/testnet.html`, and use a key created in Bybit Testnet, never a production key.
+Apply migration `0017_bybit_testnet_vault.sql` to the development database and configure `OAUTH_TOKEN_ENCRYPTION_KEY` as a Worker secret before using the page. Neither step is performed against production by this code change. Sign in, open `/testnet.html`, and use a key created in Bybit Testnet, never a production key.
 
 Confirmation is not authorization for any particular order. Every future testnet order must display its exact symbol, side, quantity, limit price, estimated cost, and expiry and require an explicit separate confirmation.
