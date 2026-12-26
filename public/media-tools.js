@@ -156,14 +156,14 @@
   });
 
   // Basic local video correction and center crop; original remains untouched.
-  const video=byId("video-preview"),videoCanvas=document.createElement("canvas"),videoCtx=videoCanvas.getContext("2d");
+  const video=byId("video-preview"),videoCanvas=document.createElement("canvas"),videoCtx=videoCanvas.getContext("2d",{willReadFrequently:true}),videoBlurCanvas=document.createElement("canvas"),videoBlurCtx=videoBlurCanvas.getContext("2d",{willReadFrequently:true});
   let videoUrl="";
   byId("video-input").addEventListener("change",()=>{
     const file=byId("video-input").files?.[0];if(!file)return;
     if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
     setStatus("video-status","Video loaded locally. Processing exports a corrected silent WebM copy; the original file is unchanged.");
   });
-  ["video-brightness","video-contrast","video-saturation"].forEach(id=>byId(id).addEventListener("input",()=>{
+  ["video-brightness","video-contrast","video-saturation","video-sharpness","video-denoise"].forEach(id=>byId(id).addEventListener("input",()=>{
     byId(id+"-value").textContent=byId(id).value+"%";
   }));
   byId("enhance-video").addEventListener("click",async()=>{
@@ -196,7 +196,7 @@
       draw();recorder.stop();await stopped;
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
       makeDownload(blob,"epler-video-enhanced.webm",byId("download-video"));
-      setStatus("video-status","Created a corrected WebM copy ("+Math.round(blob.size/1024)+" KB). "+(hadAudio?"Original audio was included.":"Export is silent; no capturable audio track was available or audio was not selected.")+" A fixed 3.5% center crop is applied. This does not provide AI deblur, temporal denoise, or true motion stabilization.");
+      setStatus("video-status","Created a corrected WebM copy ("+Math.round(blob.size/1024)+" KB). "+(hadAudio?"Original audio was included.":"Export is silent; no capturable audio track was available or audio was not selected.")+" Applied color correction, optional spatial smoothing/sharpening, and a fixed 3.5% center crop at up to 960px/24fps. This is not temporal denoising, AI deblur, or motion stabilization.");
     }catch(error){setStatus("video-status",error instanceof Error?error.message:"Could not process this video.");}
     finally{video.pause();video.muted=true;if(stream)stream.getTracks().forEach(track=>track.stop());if(sourceStream)sourceStream.getTracks().forEach(track=>track.stop());button.disabled=false;}
   });
