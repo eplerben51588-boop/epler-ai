@@ -31,7 +31,7 @@
   <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This unified Media Studio creates campaign storyboards, generates images when the free-only gate is enabled, and composes downloadable videos locally on your device. Hosted AI text-to-video remains unavailable until a genuinely free, reliable runtime is verified.</p>
   <section class="panel" id="ai-image-generator" style="margin-bottom:15px">
     <h2>AI image generator · FLUX.1 schnell</h2>
-    <div class="notice">Uses the Cloudflare-hosted FLUX image model only when the owner has confirmed the Workers Free plan, enabled the feature gate, and quota storage is available. Five attempts per owner per UTC day. No paid-provider fallback and no automatic cloud storage.</div>
+    <div class="notice">Uses the Cloudflare-hosted FLUX image model only when the owner has confirmed the Workers Free plan, enabled the feature gate, and quota storage is available. No EPLER AI per-day generation cap. Cloudflare account allowances and model availability still apply; no paid-provider fallback and no automatic cloud storage.</div>
     <label for="image-prompt">Describe the image</label>
     <textarea id="image-prompt" maxlength="2048" placeholder="A cinematic product photograph on a clean studio set, dramatic soft lighting..." rows="4"></textarea>
     <div class="actions"><button type="button" id="generate-ai-image" disabled>Generate image</button></div>
@@ -133,6 +133,9 @@
       <button type="button" id="render-local-video">Render storyboard video</button>
       <button type="button" class="secondary" id="download-local-video" disabled>Download WebM video</button>
     </div>
+    <div class="actions"><button type="button" id="generate-scene-images" class="secondary" disabled>Generate AI images for every scene</button></div>
+    <p class="muted" id="scene-image-status" role="status">Build a storyboard and enable the verified image-generation gate to create AI scene images.</p>
+    <div id="generated-scene-images" class="two" aria-live="polite"></div>
     <p class="muted" id="local-video-status" role="status">Create a campaign storyboard first. Rendering runs locally on this device.</p>
     <video id="local-video-preview" controls playsinline hidden style="width:100%;max-height:520px;border-radius:12px;background:#080d18"></video>
   </section>
