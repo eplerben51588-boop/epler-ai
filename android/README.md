@@ -36,7 +36,7 @@ Run these checks on the target Android phone after installing a build and signin
 9. Sign out, reopen the app, and confirm private pages require sign-in and the current device push token is unregistered.
 10. Configure Firebase for the build, sign in, open Trading > Market opportunity alerts, enable Android notifications, grant permission, and confirm a test FCM message appears while the app is backgrounded and fully closed.
 
-Automated CI compiles the Android debug APK. It does not emulate the target TECNO device, grant overlay permissions, validate OEM battery policies, or prove that voice/file handlers are available. Record those results separately from CI.
+Automated CI builds the Android debug APK and runs a hosted Android emulator launch smoke test (install, launch, process check, resumed-activity check, crash scan). The emulator job has a bounded runtime and uploads logcat/screenshot evidence even when the launch script fails. This hosted emulator is not the target TECNO device: it does not grant overlay permissions, validate OEM battery policies, or prove that voice/file handlers are available. Record those physical-device results separately from CI.
 
 
 ## Android market-alert push notifications (Firebase Cloud Messaging)

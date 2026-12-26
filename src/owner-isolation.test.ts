@@ -16,7 +16,7 @@ async function hash(token: string): Promise<string> {
     .replaceAll("=", "");
 }
 
-function mockDb(rows: Array<Record<string, unknown>>) {
+function mockDb(rows: Array<Record<string, unknown>>, auditRows: Array<Record<string, unknown>> = []) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const db = {
     prepare(sql: string) {
@@ -44,6 +44,9 @@ function mockDb(rows: Array<Record<string, unknown>>) {
             },
             all: async () => {
               calls.push({ sql, values });
+              if (sql.includes("FROM app_permission_audit")) {
+                return { results: auditRows.filter(row => row.owner_id === values[0]) };
+              }
               if (sql.includes("SELECT permission_id FROM app_permissions")) {
                 return { results: [] };
               }
@@ -54,10 +57,19 @@ function mockDb(rows: Array<Record<string, unknown>>) {
                   results: rows.filter((row) => row.owner_id === values[0]),
                 };
               }
+              if (sql.includes("FROM user_memory") && sql.includes("WHERE owner_id = ?")) {
+                return {
+                  results: rows.filter((row) => row.owner_id === values[0]),
+                };
+              }
               return { results: [] };
             },
             run: async () => {
               calls.push({ sql, values });
+              if (sql.startsWith("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?")) {
+                const owned = rows.some(row => row.memory_id === values[0] && row.owner_id === values[1]);
+                return { success: true, meta: { changes: owned ? 1 : 0 } };
+              }
               return { success: true, meta: { changes: 1 } };
             },
           };
@@ -139,6 +151,22 @@ describe("authenticated Worker owner isolation", () => {
     ).toBe(true);
   });
 
+  it("lists only the current owner's permission audit events", async () => {
+    const token = "owner-a-audit-session";
+    owners.set(await hash(token), "owner-a");
+    const { db, calls } = mockDb([], [
+      { audit_id: "audit-a", permission_id: "grant-a", owner_id: "owner-a", event: "approved", occurred_at: "2026-12-26T10:00:00.000Z", provider: "gmail", account_id: "a@test.invalid" },
+      { audit_id: "audit-b", permission_id: "grant-b", owner_id: "owner-b", event: "revoked", occurred_at: "2026-12-26T11:00:00.000Z", provider: "gmail", account_id: "b@test.invalid" }
+    ]);
+    const response = await worker.fetch(req("/api/app-permissions", token), { MEDIA_DB: db } as Env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { audit: Array<{ auditId: string; accountId: string }> };
+    expect(body.audit.map(event => event.auditId)).toEqual(["audit-a"]);
+    expect(body.audit.some(event => event.accountId === "b@test.invalid")).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM app_permission_audit") &&
+      call.sql.includes("WHERE a.owner_id = ?") && call.values[0] === "owner-a")).toBe(true);
+  });
+
   it.each(["approve", "deny", "revoke"] as const)(
     "cannot %s another owner's permission ID",
     async (action) => {
@@ -186,6 +214,39 @@ describe("authenticated Worker owner isolation", () => {
           call.values[5] === "owner-a",
       ),
     ).toBe(true);
+  });
+
+  it("lists only the current owner's saved memories", async () => {
+    const token = "owner-a-memory-list-session";
+    owners.set(await hash(token), "owner-a");
+    const { db, calls } = mockDb([
+      { memory_id: "memory-a", owner_id: "owner-a", category: "note", title: "A", content: "Private A" },
+      { memory_id: "memory-b", owner_id: "owner-b", category: "note", title: "B", content: "Private B" }
+    ]);
+
+    const response = await worker.fetch(req("/api/memory", token), { MEDIA_DB: db } as Env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { memories: Array<{ memory_id: string; content: string }> };
+    expect(body.memories.map(memory => memory.memory_id)).toEqual(["memory-a"]);
+    expect(body.memories.some(memory => memory.content === "Private B")).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM user_memory") &&
+      call.sql.includes("WHERE owner_id = ?") && call.values[0] === "owner-a")).toBe(true);
+  });
+
+  it("cannot delete another owner's saved memory", async () => {
+    const token = "owner-a-memory-delete-session";
+    const memoryId = "33333333-3333-4333-8333-333333333333";
+    owners.set(await hash(token), "owner-a");
+    const { db, calls } = mockDb([
+      { memory_id: memoryId, owner_id: "owner-b", category: "note", title: "B", content: "Private B" }
+    ]);
+
+    const response = await worker.fetch(req("/api/memory/" + memoryId, token, "DELETE"), { MEDIA_DB: db } as Env);
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({ error: "Memory item not found." });
+    expect(calls.some(call => call.sql.startsWith("DELETE FROM user_memory") &&
+      call.sql.includes("WHERE memory_id = ? AND owner_id = ?") &&
+      call.values[0] === memoryId && call.values[1] === "owner-a")).toBe(true);
   });
 
   it("rejects unauthenticated permission-list access", async () => {

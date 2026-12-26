@@ -12,10 +12,21 @@ function actionButton(label,kind,handler){
   const button=document.createElement("button");button.type="button";button.textContent=label;
   if(kind)button.className=kind;button.addEventListener("click",handler);return button;
 }
+let allMemories=[];
 function render(memories){
+  allMemories=Array.isArray(memories)?memories:[];
+  const query=(document.getElementById("memory-search")?.value||"").trim().toLocaleLowerCase();
+  const visible=globalThis.EplerMemorySearch.filterMemories(allMemories,query);
   items.replaceChildren();
-  if(!memories.length){const p=document.createElement("p");p.className="muted";p.textContent="No saved memories yet.";items.append(p);return}
-  for(const memory of memories){
+  if(!visible.length){
+    const p=document.createElement("p");p.className="muted";
+    p.textContent=query?"No saved memories match your search.":"No saved memories yet.";
+    items.append(p);
+    status(query?"No matching memories.":"No saved memories yet. Maximum 100.");
+    return;
+  }
+  status(query?visible.length+" matching memories out of "+allMemories.length+".":allMemories.length+" saved memories. Maximum 100.");
+  for(const memory of visible){
     const card=document.createElement("article");card.className="memory";
     const title=document.createElement("h3");title.textContent=memory.title;
     const category=document.createElement("small");category.className="muted";category.textContent=memory.category;
@@ -37,9 +48,10 @@ function render(memories){
   }
 }
 async function load(){
-  try{const data=await api("/api/memory");render(data.memories||[]);status((data.memories||[]).length+" saved memories. Maximum "+data.limit+".")}
+  try{const data=await api("/api/memory");render(data.memories||[])}
   catch(error){render([]);status(error.message)}
 }
+document.getElementById("memory-search").addEventListener("input",()=>render(allMemories));
 form.addEventListener("submit",async event=>{
   event.preventDefault();
   const payload={category:document.getElementById("category").value,title:document.getElementById("title").value,content:document.getElementById("content").value};
