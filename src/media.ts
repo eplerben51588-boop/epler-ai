@@ -46,19 +46,18 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     providerAdapterCount: providers.length,
     configuredProviderCount: configuredCount,
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
-    canSubmitGeneration: false, canRenderMedia: false, canGenerateImages: imageGenerationEnabled,
+    canSubmitGeneration: false, canRenderMedia: false, canComposeVideoLocally: true, canGenerateImages: imageGenerationEnabled,
     capabilities: [
       { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Bounded Cloudflare FLUX image generation is enabled under the free-plan gate." : "Cloudflare FLUX image generation is implemented but remains locked until the Free plan is confirmed, the owner enables the feature flag, and D1 quota storage is available." },
-      { kind: "video" as const, available: false, operations: ["text-to-video", "image-to-video", "queue-status", "result-retrieval", "cancellation"],
-        note: "Three video provider adapters are implemented. Generation remains disabled until approval, durable dispatch, cost limits, and storage are active." },
+      { kind: "video" as const, available: false, operations: ["local-storyboard-composition", "text-to-video", "image-to-video"],
+        note: "Free local storyboard-to-WebM composition is available in the browser. Hosted AI text-to-video is disabled: no reliable hosted provider with hard no-charge limits has been verified." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
     ],
     requiredNextSteps: [
-      "Configure FAL_API_KEY and FAL_VIDEO_MODEL, RUNWAY_API_KEY, and REPLICATE_API_TOKEN plus a reviewed model or version using Worker secrets/variables.",
-      "Provision D1 and a Queue/Workflow consumer with atomic job claiming and provider request persistence.",
-      "Implement authenticated owner-scoped campaign approval, cost estimates, quotas, and private R2 artifact storage.",
-      "Review each model's current input schema, output format, and pricing before allowing generation.",
-      "Enable dispatch only after the exact campaign, provider/model, target accounts, and maximum spend have user approval."
+      "Keep paid fal.ai, Runway, and Replicate dispatch disabled under the free-only policy.",
+      "Evaluate open-weight video models only against an available free compute runtime; do not assume a free model means free inference.",
+      "Retain local browser composition as the zero-provider fallback and test performance on the target Android phone.",
+      "Revisit hosted AI video only when a provider offers documented, enforceable no-charge limits and acceptable reliability."
     ]
   };
 }
