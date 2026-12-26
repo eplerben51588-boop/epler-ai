@@ -528,3 +528,9 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 
 - [x] Return the companion to idle after Android speech recognition succeeds or is cancelled, avoiding a stuck listening state.
 - [ ] Verify voice recognition, native TTS, 3D rendering, overlay permission flow, and background behavior on the owner's TECNO device. CI APK compilation is not a substitute for physical-device testing.
+
+
+## Physical Android acceptance checklist
+
+- [x] Add `docs/android-device-acceptance.md` covering installation provenance, sign-in/privacy, chat/offline recovery, voice, TTS, companion avatar states, floating overlay, Memory Vault, and Mission Commander approval/progress checks.
+- [ ] Execute the checklist on the owner's TECNO Camon 50 Ultra and record actual results. A CI APK build is not a substitute for device testing.
