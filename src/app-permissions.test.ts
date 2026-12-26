@@ -123,3 +123,52 @@ describe("financial permission category separation", () => {
     expect(isValidAppPermissionCategorySet("maya", null as unknown as string[])).toBe(false);
   });
 });
+
+describe("permission category allowlist hardening (30 cases)", () => {
+  it.each([
+    ["empty provider", "", ["profile"], false],
+    ["unknown provider", "unknown-service", ["profile"], false],
+    ["unknown category", "gmail", ["debug_dump"], false],
+    ["whitespace category", "gmail", [" inbox"], false],
+    ["duplicate category", "gmail", ["inbox", "inbox"], false],
+    ["empty categories", "gmail", [], false],
+    ["email profile", "gmail", ["profile"], true],
+    ["email inbox", "gmail", ["inbox"], true],
+    ["email messages", "outlook", ["messages"], true],
+    ["email contacts", "gmail", ["contacts"], true],
+    ["email files", "outlook", ["files"], true],
+    ["social media read", "instagram", ["media"], true],
+    ["social analytics read", "facebook", ["analytics"], true],
+    ["messaging read", "messenger", ["messages"], true],
+    ["unsupported send action", "messenger", ["send"], false],
+    ["unsupported publish action", "instagram", ["publish"], false],
+    ["unsupported trade action", "binance", ["trade"], false],
+    ["unsupported withdrawal action", "coinsph", ["withdrawals"], false],
+    ["unsupported transfer action", "gcash", ["transfers"], false],
+    ["financial balances on email", "gmail", ["balances"], false],
+    ["financial transactions on social", "facebook", ["transactions"], false],
+    ["financial positions on email", "outlook", ["positions"], false],
+    ["financial order history on social", "tiktok", ["order_history"], false],
+    ["financial market data on email", "gmail", ["market_data"], false],
+    ["Coins.ph balances", "coinsph", ["balances"], true],
+    ["Binance transactions", "binance", ["transactions"], true],
+    ["Bybit positions", "bybit", ["positions"], true],
+    ["Kraken order history", "kraken", ["order_history"], true],
+    ["eToro market data", "etoro", ["market_data"], true],
+    ["financial profile plus balance", "maya", ["profile", "balances"], true]
+  ] as const)("validates %s", (_label, provider, categories, expected) => {
+    expect(isValidAppPermissionCategorySet(provider, [...categories])).toBe(expected);
+  });
+
+  it("rejects a stored permission row containing an unsupported action category", async () => {
+    const polluted = { ...activeRow, data_categories_json: '["inbox","send"]' };
+    await expect(checkActiveAppPermission(fakeDb(polluted), scope, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+
+  it("rejects a stored permission row for an unknown provider", async () => {
+    const polluted = { ...activeRow, provider: "unknown-service", data_categories_json: '["inbox"]' };
+    await expect(checkActiveAppPermission(fakeDb(polluted), { ...scope, provider: "unknown-service" }, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+});
