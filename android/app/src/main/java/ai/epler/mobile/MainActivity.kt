@@ -11,6 +11,8 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import org.json.JSONObject
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -33,6 +35,9 @@ class MainActivity : Activity() {
     private var textToSpeech: TextToSpeech? = null
     private val trustedOrigin = Uri.parse(BuildConfig.EPLER_AI_URL)
     private val pushPermissionRequest = 4109
+    private val nativeMicPermissionRequest = 4110
+    private var pendingOnDeviceLanguage: String? = null
+    private var onDeviceRecognizer: SpeechRecognizer? = null
     private val pushTokenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
             val token = intent?.getStringExtra("token") ?: return
@@ -83,6 +88,115 @@ class MainActivity : Activity() {
             }
         }
     }
+    private fun publishNativeTranscriptionState(state: String, detail: String = "") {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            if (isTrustedPage()) {
+                webView.evaluateJavascript(
+                    "window.eplerNativeTranscriptionState && window.eplerNativeTranscriptionState(" +
+                        JSONObject.quote(state) + "," + JSONObject.quote(detail) + ")",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun publishNativeTranscriptionPartial(text: String) {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            if (isTrustedPage()) {
+                webView.evaluateJavascript(
+                    "window.eplerNativeTranscriptionPartial && window.eplerNativeTranscriptionPartial(" +
+                        JSONObject.quote(text) + ")",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun publishNativeTranscriptionResult(text: String) {
+        if (!::webView.isInitialized || text.isBlank()) return
+        runOnUiThread {
+            if (isTrustedPage()) {
+                webView.evaluateJavascript(
+                    "window.eplerNativeTranscriptionResult && window.eplerNativeTranscriptionResult(" +
+                        JSONObject.quote(text) + ")",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun startOnDeviceRecognition(languageTag: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            publishNativeTranscriptionState("unavailable", "This Android device does not provide an on-device speech recognition service.")
+            return
+        }
+        try {
+            onDeviceRecognizer?.destroy()
+            val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            onDeviceRecognizer = recognizer
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    publishNativeTranscriptionState("listening", "On-device recognizer is listening. Audio is processed by Android's local recognition service.")
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {
+                    publishNativeTranscriptionState("processing", "Finishing local transcription…")
+                }
+                override fun onError(error: Int) {
+                    onDeviceRecognizer?.destroy()
+                    onDeviceRecognizer = null
+                    publishNativeTranscriptionState("error", when (error) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This on-device recognizer does not support the selected language."
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "The selected offline language pack is not installed or available."
+                        SpeechRecognizer.ERROR_NO_MATCH -> "No clear speech was recognized. Try again."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech was detected. Try again."
+                        else -> "On-device recognition failed (code " + error + "). No network recognizer fallback was used."
+                    })
+                }
+                override fun onResults(results: Bundle?) {
+                    val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (transcript.isNotBlank()) publishNativeTranscriptionResult(transcript)
+                    onDeviceRecognizer?.destroy()
+                    onDeviceRecognizer = null
+                    publishNativeTranscriptionState("complete", if (transcript.isBlank()) "No speech was recognized." else "Offline transcription finished. Review the text and estimated caption timing.")
+                }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val transcript = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (transcript.isNotBlank()) publishNativeTranscriptionPartial(transcript)
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to EPLER AI offline")
+            }
+            recognizer.startListening(intent)
+        } catch (error: Exception) {
+            onDeviceRecognizer?.destroy()
+            onDeviceRecognizer = null
+            publishNativeTranscriptionState("error", "Could not start the on-device recognizer: " + (error.message ?: "unknown error"))
+        }
+    }
+
+    private fun stopOnDeviceRecognition() {
+        val recognizer = onDeviceRecognizer
+        onDeviceRecognizer = null
+        try { recognizer?.cancel() } catch (_: Exception) { }
+        try { recognizer?.destroy() } catch (_: Exception) { }
+        publishNativeTranscriptionState("stopped", "On-device transcription stopped.")
+    }
+
     private fun publishPushResult(token: String?, error: String? = null) {
         if (!::webView.isInitialized) return
         val script = "window.eplerNativePushToken && window.eplerNativePushToken(" +
@@ -177,6 +291,38 @@ class MainActivity : Activity() {
         fun requestMarketAlertPush(): Boolean {
             if (!isTrustedPage()) return false
             runOnUiThread { requestPushRegistration() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun isOnDeviceSpeechRecognitionAvailable(): Boolean {
+            return isTrustedPage() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun startOnDeviceTranscription(languageTag: String): Boolean {
+            if (!isTrustedPage() || languageTag.isBlank() || languageTag.length > 35) return false
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                !SpeechRecognizer.isOnDeviceRecognitionAvailable(this@MainActivity)) {
+                publishNativeTranscriptionState("unavailable", "Android on-device speech recognition is unavailable. No network fallback is enabled.")
+                return false
+            }
+            runOnUiThread {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingOnDeviceLanguage = languageTag
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), nativeMicPermissionRequest)
+                } else {
+                    startOnDeviceRecognition(languageTag)
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopOnDeviceTranscription(): Boolean {
+            if (!isTrustedPage()) return false
+            runOnUiThread { stopOnDeviceRecognition() }
             return true
         }
 
@@ -387,6 +533,14 @@ class MainActivity : Activity() {
         if (requestCode == pushPermissionRequest) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchPushToken()
             else publishPushResult(null, "Android notification permission was not granted.")
+        } else if (requestCode == nativeMicPermissionRequest) {
+            val languageTag = pendingOnDeviceLanguage
+            pendingOnDeviceLanguage = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && languageTag != null) {
+                startOnDeviceRecognition(languageTag)
+            } else {
+                publishNativeTranscriptionState("error", "Microphone permission was denied. Offline transcription did not start.")
+            }
         }
     }
 
@@ -435,6 +589,7 @@ class MainActivity : Activity() {
         try { unregisterReceiver(pushTokenReceiver) } catch (_: IllegalArgumentException) { }
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
+        stopOnDeviceRecognition()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
