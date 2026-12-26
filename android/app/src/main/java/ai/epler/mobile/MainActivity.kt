@@ -17,17 +17,28 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
+    companion object {
+        const val ACTION_PUSH_TOKEN_UPDATED = "ai.epler.mobile.PUSH_TOKEN_UPDATED"
+    }
     private lateinit var webView: WebView
     private var pendingFileChooser: android.webkit.ValueCallback<Array<Uri>>? = null
     private var textToSpeech: TextToSpeech? = null
     private val trustedOrigin = Uri.parse(BuildConfig.EPLER_AI_URL)
     private val pushPermissionRequest = 4109
+    private val pushTokenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            val token = intent?.getStringExtra("token") ?: return
+            if (token.isNotBlank() && isTrustedPage()) publishPushResult(token)
+        }
+    }
     private val appPackages = mapOf(
         "gmail" to "com.google.android.gm",
         "facebook" to "com.facebook.katana",
@@ -239,6 +250,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val pushFilter = IntentFilter(ACTION_PUSH_TOKEN_UPDATED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(pushTokenReceiver, pushFilter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(pushTokenReceiver, pushFilter)
+        }
         textToSpeech = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.let { engine ->
@@ -414,6 +432,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(pushTokenReceiver) } catch (_: IllegalArgumentException) { }
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
         textToSpeech?.stop()
