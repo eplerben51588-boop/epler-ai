@@ -192,9 +192,10 @@ export default {
         if (input instanceof Response) return input;
         const body = input as Record<string, unknown>;
         const mission = await env.MEDIA_DB.prepare(
-          "SELECT mission_id, steps_json, status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
-        ).bind(progressMatch[1], owner.ownerId).first<{ mission_id: string; steps_json: string; status: string }>();
+          "SELECT mission_id, steps_json, status, approval_status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(progressMatch[1], owner.ownerId).first<{ mission_id: string; steps_json: string; status: string; approval_status: string }>();
         if (!mission) return json({ error: "Mission not found." }, 404);
+        if (mission.approval_status !== "approved") return json({ error: "Approve the mission plan before recording progress." }, 409);
         if (mission.status === "cancelled" || mission.status === "failed") return json({ error: "Cancelled or failed missions cannot be updated." }, 409);
         const steps = parseScopes(mission.steps_json);
         const progress = validateMissionProgress(body.progress, steps.length);
