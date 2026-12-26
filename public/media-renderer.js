@@ -138,21 +138,25 @@
     start.disabled = true;
     download.disabled = true;
     status.textContent = "Preparing your local images and storyboard…";
+    let images = [];
+    let stream = null;
+    let recorder = null;
+    let stopped = null;
     try {
-      const images = await loadImages();
+      images = await loadImages();
       const canvas = document.createElement("canvas");
       canvas.width = WIDTH;
       canvas.height = HEIGHT;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas rendering is unavailable.");
 
-      const stream = canvas.captureStream(FPS);
+      stream = canvas.captureStream(FPS);
       const chunks = [];
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
       recorder.addEventListener("dataavailable", event => {
         if (event.data && event.data.size) chunks.push(event.data);
       });
-      const stopped = new Promise((resolve, reject) => {
+      stopped = new Promise((resolve, reject) => {
         recorder.addEventListener("stop", resolve, { once: true });
         recorder.addEventListener("error", () => reject(new Error("The browser could not encode this video.")), { once: true });
       });
@@ -171,8 +175,6 @@
       }
       recorder.stop();
       await stopped;
-      for (const track of stream.getTracks()) track.stop();
-      for (const image of images) image.close();
 
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error("The browser returned an empty video file.");
@@ -194,6 +196,23 @@
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Local video rendering failed.";
     } finally {
+      // Release camera-independent recording resources on both success and failure.
+      // This matters on Android, where a failed render can otherwise retain a canvas
+      // capture track and decoded image bitmaps until the page is closed.
+      if (recorder && recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+          if (stopped) await stopped.catch(() => {});
+        } catch {
+          // Cleanup must not hide the original rendering error.
+        }
+      }
+      if (stream) {
+        for (const track of stream.getTracks()) track.stop();
+      }
+      for (const image of images) {
+        try { image.close(); } catch { /* already released */ }
+      }
       start.disabled = false;
     }
   }
