@@ -6,6 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
+import { FREE_IMAGE_MODEL_ID, reserveDailyImageGeneration, validateImagePrompt } from "./media-image";
 import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
@@ -398,11 +399,50 @@ export default {
         note: "Future permission checks fail immediately. A provider request already accepted externally cannot be recalled by this service." });
     }
 
+    if (url.pathname === "/api/media/generate-image") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (env.MEDIA_FREE_PLAN_CONFIRMED !== "true" || env.MEDIA_IMAGE_GENERATION_ENABLED !== "true") {
+        return json({ error: "Free image generation is locked. Confirm the Cloudflare Workers Free plan and explicitly enable the image feature before use.", generationEnabled: false }, 503);
+      }
+      if (!env.MEDIA_DB) return json({ error: "Image quota storage is unavailable. No generation request was sent." }, 503);
+      const input = await readJsonBody(request, 8 * 1024);
+      if (input instanceof Response) return input;
+      const prompt = validateImagePrompt((input as Record<string, unknown>).prompt);
+      if (!prompt.ok) return json({ error: prompt.error }, 400);
+      let quota;
+      try {
+        quota = await reserveDailyImageGeneration(env.MEDIA_DB, owner.ownerId);
+      } catch (error) {
+        console.error("EPLER AI image quota reservation failed:", error);
+        return json({ error: "Image quota could not be verified. Generation is blocked for safety." }, 503);
+      }
+      if (!quota.allowed) return json({ error: "Daily free image-generation limit reached. Try again after the UTC daily reset.", quota }, 429);
+      try {
+        const generated = await env.AI.run(FREE_IMAGE_MODEL_ID, { prompt: prompt.prompt, steps: 4 }) as { image?: unknown };
+        if (typeof generated?.image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image) || generated.image.length > 8 * 1024 * 1024) {
+          return json({ error: "The image model returned an invalid or oversized result. The attempt remains counted against today's quota.", quota }, 502);
+        }
+        return json({
+          imageDataUri: "data:image/jpeg;base64," + generated.image,
+          mimeType: "image/jpeg",
+          model: FREE_IMAGE_MODEL_ID,
+          quota,
+          stored: false,
+          note: "Image returned for this session only. It was not saved to EPLER AI storage or uploaded to social accounts."
+        });
+      } catch (error) {
+        console.error("EPLER AI image generation failed:", error);
+        return json({ error: "Image generation failed. The attempt remains counted against today's quota; no paid-provider fallback was attempted.", quota }, 502);
+      }
+    }
+
     if (url.pathname === "/api/media/capabilities") {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
-      return json(getMediaReadiness(env));
+      return json(getMediaReadiness({ ...env, MEDIA_DB_CONFIGURED: Boolean(env.MEDIA_DB) }));
     }
 
     if (url.pathname === "/api/media/routing") {
