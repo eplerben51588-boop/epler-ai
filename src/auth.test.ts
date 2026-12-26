@@ -30,7 +30,7 @@ describe("EPLER logout push-token validation", () => {
     expect(isValidLogoutPushToken("a".repeat(20))).toBe(true);
     expect(isValidLogoutPushToken("short")).toBe(false);
     expect(isValidLogoutPushToken("a".repeat(4097))).toBe(false);
-    expect(isValidLogoutPushToken("a".repeat(20) + "\\n")).toBe(false);
+    expect(isValidLogoutPushToken("a".repeat(20) + "\n")).toBe(false);
     expect(isValidLogoutPushToken(null)).toBe(false);
   });
 });
