@@ -37,13 +37,13 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
 
   // Browser speech recognition provides actual words, unlike estimated script-only cues.
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  let recognition=null, recognitionStartedAt=0, recognitionCueIndex=0, recognitionFinalText="";
+  let recognition=null, recognitionStartedAt=0, recognitionCueIndex=0, recognitionFinalText="", recognitionLastEnd=0;
   if(Recognition){
     recognition=new Recognition();
     recognition.continuous=true;
     recognition.interimResults=true;
     recognition.maxAlternatives=1;
-    recognition.onstart=()=>{recognitionStartedAt=performance.now()/1000;recognitionCueIndex=0;recognitionFinalText="";$("start-transcription").disabled=true;$("stop-transcription").disabled=false;status("transcription-status","Listening. Speak clearly; recognized final phrases will be added to the narration script.");};
+    recognition.onstart=()=>{recognitionStartedAt=performance.now()/1000;recognitionCueIndex=0;recognitionFinalText="";recognitionLastEnd=0;cues=[];renderCues();$("download-srt").disabled=true;$("download-vtt").disabled=true;$("start-transcription").disabled=true;$("stop-transcription").disabled=false;status("transcription-status","Listening. Speak clearly; recognized final phrases will be added to the narration script.");};
     recognition.onresult=event=>{
       let interim="";
       for(let i=event.resultIndex;i<event.results.length;i++){
@@ -51,8 +51,9 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
         if(!text)continue;
         if(result.isFinal){
           const now=performance.now()/1000;
-          const start=Math.max(0,now-recognitionStartedAt-Math.max(1.2,text.split(/\s+/).length/2.7));
+          const start=Math.max(recognitionLastEnd,0,now-recognitionStartedAt-Math.max(1.2,text.split(/\s+/).length/2.7));
           const end=Math.max(start+.5,now-recognitionStartedAt);
+          recognitionLastEnd=end;
           recognitionCueIndex++;
           cues.push({index:recognitionCueIndex,start,end,text});
           recognitionFinalText+=(recognitionFinalText?" ":"")+text;
