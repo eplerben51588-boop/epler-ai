@@ -43,12 +43,19 @@ export async function generateFreeImage(
   }
   if (!quota) return { ok: false, status: 429, error: "Daily free image limit reached. Try again after the UTC daily reset." };
 
+  const releaseQuota = async () => {
+    await env.MEDIA_DB!.prepare(
+      "UPDATE media_usage_daily SET image_generations = CASE WHEN image_generations > 0 THEN image_generations - 1 ELSE 0 END WHERE owner_id = ? AND usage_date = ?"
+    ).bind(ownerId, day).run().catch(() => undefined);
+  };
+
   try {
     const output = await env.AI.run(FREE_IMAGE_MODEL, {
       prompt,
       steps: 4
     }) as { image?: unknown };
     if (typeof output?.image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(output.image) || output.image.length > 12_000_000) {
+      await releaseQuota();
       return { ok: false, status: 502, error: "The image model returned an invalid or oversized image. No file was saved." };
     }
     return { ok: true, result: {
@@ -58,6 +65,7 @@ export async function generateFreeImage(
       remainingToday: Math.max(0, DAILY_IMAGE_LIMIT - quota.image_generations)
     } };
   } catch (error) {
+    await releaseQuota();
     console.error("EPLER AI free image generation failed:", error);
     return { ok: false, status: 502, error: "Free image generation is temporarily unavailable or the free allocation is exhausted. No paid fallback was attempted." };
   }
