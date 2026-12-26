@@ -28,4 +28,4 @@ Cloudflare Workers AI's free allocation is account-wide and shared with other AI
 
 ## Video status
 
-The browser WebM composer remains a local storyboard editor, not generative AI video. No dependable hosted text-to-video provider with guaranteed no-charge unlimited inference has been verified. Do not claim unlimited AI video generation or bypass a provider's limits. Continue evaluating genuinely free local/on-device or owner-controlled compute options.
+The browser workflow can generate a still image for each storyboard scene through the gated FLUX route, then compose the ordered images into a local WebM with camera movement and scene copy. This is AI-image-assisted storyboard video, not model-generated moving footage or true text-to-video. No dependable hosted text-to-video provider with guaranteed no-charge inference has been verified. Do not bypass provider limits or use paid fallbacks.
