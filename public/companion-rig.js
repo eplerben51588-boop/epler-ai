@@ -141,7 +141,7 @@ function setState(state) {
 async function start() {
   const scene = new THREE.Scene();
   scene.background = null;
-  const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 50);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   camera.position.set(0, 0.02, 4.35);
   camera.lookAt(0, 0, 0);
 
@@ -219,7 +219,7 @@ async function start() {
       const open = currentState === "speaking"
         ? Math.max(0.22, Math.min(2.1, (parseFloat(getComputedStyle(stage).getPropertyValue("--speech-open")) || 8) / 8))
         : 0.22;
-      mouth.scale.y = open * 0.012;
+      mouth.scale.y = currentState === "speaking" ? 0.22 + (open / 2.1) * 0.78 : 0.22;
     }
     const blink = Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
     if (eyeLeft) eyeLeft.scale.y = blink;
