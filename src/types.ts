@@ -3,6 +3,10 @@ export interface Env {
   AI: Ai;
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   MEDIA_DB?: D1Database;
+  /** Explicit owner/operator confirmation that this Worker remains on Cloudflare Workers Free. Defaults off. */
+  MEDIA_FREE_PLAN_CONFIRMED?: string;
+  /** Explicit feature flag for the bounded Cloudflare-hosted free image path. Defaults off. */
+  MEDIA_IMAGE_GENERATION_ENABLED?: string;
   MEDIA_BUCKET?: R2Bucket;
   /** One-time first-owner setup secret; configure as a Worker secret before initial enrollment. */
   BOOTSTRAP_SETUP_KEY?: string;
