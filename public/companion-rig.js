@@ -22,6 +22,7 @@ let browLeft;
 let browRight;
 let bodyRoot;
 let bones = {};
+const handGroups = {};
 const restRotations = new Map();
 const boneAttachments = new Map();
 
@@ -101,6 +102,7 @@ function addHand(wrist) {
     addEllipsoid(hand, [0.009, length, 0.010], [x, -0.066 - length * 0.32, 0.006], palette.skinLight);
   }
   addEllipsoid(hand, [0.012, 0.034, 0.012], [-0.043, -0.025, 0.012], palette.skin, [0, 0, -0.68]);
+  return hand;
 }
 
 function addFace(neckJoint) {
@@ -200,7 +202,7 @@ function buildOriginalCharacter(gltfScene) {
     addCapsuleSegment(upperArm, elbow, 0.073, palette.jacket, 0.92);
     addCapsuleSegment(elbow, wrist, 0.052, palette.jacketEdge, 0.94);
     addEllipsoid(elbow, [0.057, 0.058, 0.057], [0, 0, 0], palette.jacket);
-    addHand(wrist);
+    handGroups[side] = addHand(wrist);
 
     const thigh = bones[`leg_joint_${side}_1`];
     const knee = bones[`leg_joint_${side}_2`];
@@ -253,6 +255,18 @@ function applyGesture(time) {
   rightLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
   leftUpper.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
   leftLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, currentState === "speaking" && !reducedMotion ? Math.sin(time * 0.002) * 0.04 : 0)));
+
+  for (const hand of Object.values(handGroups)) hand.rotation.set(0, 0, 0);
+  if (!reducedMotion) {
+    if (currentState === "speaking") {
+      handGroups.R.rotation.z = -0.1 + Math.sin(time * 0.0024) * 0.12;
+      handGroups.R.rotation.x = 0.08 + Math.max(0, wave) * 0.08;
+      handGroups.L.rotation.z = Math.sin(time * 0.002) * 0.06;
+    } else if (currentState === "thinking") {
+      handGroups.R.rotation.z = -0.16;
+      handGroups.R.rotation.x = 0.12;
+    }
+  }
 }
 
 async function start() {
@@ -332,7 +346,7 @@ async function start() {
       mouth.scale.y = currentState === "speaking" ? 0.004 + amount * 0.004 : 0.004;
       mouthCavity.scale.y = currentState === "speaking" ? 0.006 + amount * 0.004 : 0.006;
     }
-    const blink = Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
+    const blink = !reducedMotion && Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
     if (eyeLeft) eyeLeft.scale.y = blink;
     if (eyeRight) eyeRight.scale.y = blink;
     if (pupilLeft && pupilRight) {
