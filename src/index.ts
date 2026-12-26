@@ -186,7 +186,7 @@ export default {
         return json({ missionId: approvalMatch[1], approvalStatus: decision, executionStarted: false,
           note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
       }
-      const progressMatch = url.pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/progress$/i);
+      const progressMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/progress$/i);
       if (progressMatch && request.method === "POST") {
         const input = await readJsonBody(request, 12 * 1024);
         if (input instanceof Response) return input;
