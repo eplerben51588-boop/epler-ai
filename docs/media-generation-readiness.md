@@ -58,13 +58,7 @@ The strict free-only policy was checked against current official provider docume
 
 ### Current supported video path
 
-The Media Studio local composer now supports:
-- vertical 9:16, landscape 16:9, and square 1:1 output;
-- 2–8 seconds per storyboard scene;
-- subtle pan/zoom movement across supplied reference images;
-- local browser rendering to WebM and download, without uploading source assets.
-
-This is still **storyboard animation/composition**, not AI text-to-video or generative image-to-video. The browser renderer does not synthesize new moving scenes, speech, or music. Hosted AI video remains disabled until an official provider can guarantee a usable free tier with enforceable no-charge limits, acceptable queue reliability, and an integration path compatible with owner-scoped security.
+The Media Studio supports an AI-image-assisted storyboard workflow: generate a still image for each storyboard scene through the gated FLUX route, then render those images, scene copy, and camera movement into a WebM locally in the browser. It supports vertical 9:16, landscape 16:9, and square 1:1 output, with 2–8 seconds per scene. This creates an AI-assisted video artifact, but it is **not** true AI-generated moving footage or text-to-video; the model generates still frames only.
 
 References:
 - Cloudflare Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
