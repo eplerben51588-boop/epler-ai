@@ -10,6 +10,22 @@ describe("media provider readiness", () => {
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
   });
+  it("keeps free image generation locked unless every gate is explicitly satisfied", () => {
+    expect(getMediaReadiness().canGenerateImages).toBe(false);
+    expect(getMediaReadiness({
+      MEDIA_IMAGE_GENERATION_ENABLED: "true",
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_DB_CONFIGURED: false
+    }).canGenerateImages).toBe(false);
+    const ready = getMediaReadiness({
+      MEDIA_IMAGE_GENERATION_ENABLED: "true",
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_DB_CONFIGURED: true
+    });
+    expect(ready.canGenerateImages).toBe(true);
+    expect(ready.capabilities.find(capability => capability.kind === "image")?.available).toBe(true);
+    expect(ready.canSubmitGeneration).toBe(false);
+  });
   it("reports configured providers without unlocking paid dispatch", () => {
     const readiness = getMediaReadiness({
       FAL_API_KEY: "fal-secret", FAL_VIDEO_MODEL: "fal-ai/model/video",
