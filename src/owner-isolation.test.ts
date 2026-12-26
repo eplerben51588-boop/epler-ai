@@ -11,9 +11,9 @@ async function hash(token: string): Promise<string> {
   let raw = "";
   for (const byte of bytes) raw += String.fromCharCode(byte);
   return btoa(raw)
-    .replace(/\\+/g, "-")
-    .replace(/\\//g, "_")
-    .replace(/=+$/g, "");
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
 }
 
 function mockDb(rows: Array<Record<string, unknown>>) {
@@ -155,7 +155,6 @@ describe("authenticated Worker owner isolation", () => {
     const response = await worker.fetch(
       req(`/api/app-permissions/${permissionId}/deny`, token, "POST"),
       { MEDIA_DB: db } as Env,
-      {} as ExecutionContext,
     );
     expect(response.status).toBe(404);
     expect(
@@ -175,7 +174,6 @@ describe("authenticated Worker owner isolation", () => {
     const response = await worker.fetch(
       req("/api/app-permissions"),
       { MEDIA_DB: db } as Env,
-      {} as ExecutionContext,
     );
     expect(response.status).toBe(401);
   });
