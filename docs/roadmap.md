@@ -601,16 +601,18 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [x] Add device/browser speech synthesis narration preview with selectable installed voices and speed control; availability depends on installed Android/browser voices.
 - [x] Add script-to-subtitle cue generation with estimated timings and SRT/WebVTT export.
 - [x] Add locally synthesized original instrumental background music and simple sound-effect WAV generation using Web Audio; no external provider, upload, or paid API.
-- [ ] Add audio mixing and mux generated music plus captured narration into slideshow/video exports; preserve original video audio and allow track gain/fade controls.
+- [x] Add local Web Audio mixing of a user-selected narration recording and generated background music into slideshow WebM exports, with separate voice/music gain controls.
+- [ ] Add gain automation/fades and integrate the same audio mixer into corrected source-video exports while preserving original audio.
 - [ ] Add genuine speech-to-text transcription for uploaded audio/video, with an offline-first model evaluation and explicit disclosure if a browser/cloud recognizer is used.
-- [ ] Add subtitle timing alignment against actual speech, editing, line wrapping, style presets, and burned-in captions.
+- [x] Add subtitle burn-in for the current cue timeline on locally rendered slideshow exports, with bounded two-line caption layout.
+- [ ] Add editable per-cue timing controls and validate recognition timing accuracy and caption readability on Android.
 - [ ] Add subtitle translation using a verified free local/offline model; do not enable metered or paid translation services.
 - [ ] Add multilingual voice selection and verify speech playback on Android.
 - [ ] Add automated audio/subtitle tests for WAV validity, long scripts, Unicode, SRT/WebVTT timing, and MediaRecorder audio-track behavior.
 - [ ] Validate generated audio playback, memory use, export sync, and subtitle readability on the TECNO Camon 50 Ultra.
 - [ ] Keep AI voice cloning, paid TTS, paid music generation, and paid transcription providers disabled under the owner's free-only policy.
 
-This stage provides browser-device voice playback, estimated script captions, and simple original generated audio assets. It does not yet embed speech synthesis or music in video exports, transcribe uploaded recordings, translate captions, or guarantee caption timing against spoken audio.
+This stage provides browser-device voice preview, optional browser speech recognition, estimated cue timing, local music/SFX synthesis, local narration-file mixing into slideshow WebM, and caption burn-in for current cues. It does not record browser speech synthesis into the video, guarantee offline recognition, translate captions, or guarantee recognition timing; review all captions before publishing.
 
 
 ### Live speech transcription increment — 2026-12-27
