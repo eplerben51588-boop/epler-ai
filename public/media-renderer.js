@@ -35,7 +35,7 @@
   }
 
   async function loadImages() {
-    const files = Array.from(assets.files || []).filter(file => file.type.startsWith("image/")).slice(0, 8);
+    const files = Array.from(assets.files || []).filter(file => file.type.startsWith("image/"));
     const images = [];
     for (const file of files) {
       try {
@@ -43,6 +43,17 @@
         images.push(bitmap);
       } catch {
         // An unsupported or malformed image is skipped; it is never uploaded.
+      }
+    }
+    const generated = Array.from(document.querySelectorAll("#generated-scene-images img"));
+    for (const element of generated) {
+      try {
+        const response = await fetch(element.src);
+        if (!response.ok) continue;
+        const bitmap = await createImageBitmap(await response.blob());
+        images.push(bitmap);
+      } catch {
+        // A generated scene that cannot be decoded is skipped.
       }
     }
     return images;
