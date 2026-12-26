@@ -75,6 +75,7 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
       catch(error){status("transcription-status","Could not start speech recognition: "+(error.message||"try again after stopping the current session."));}
     });
     $("stop-transcription").addEventListener("click",()=>recognition.stop());
+  window.eplerGetSubtitleCues=()=>cues.slice();
   }else{
     $("start-transcription").disabled=true;
     $("stop-transcription").disabled=true;
