@@ -6,7 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
-import { generateFreeImage } from "./media-generation";
+import { generateFreeImage, editFreeImage } from "./media-generation";
 import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
@@ -407,6 +407,16 @@ export default {
       if (input instanceof Response) return input;
       const generated = await generateFreeImage(env, owner.ownerId, input);
       return generated.ok ? json(generated.result) : json({ error: generated.error }, generated.status);
+    }
+
+    if (url.pathname === "/api/media/edit-image") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const input = await readJsonBody(request, 900 * 1024);
+      if (input instanceof Response) return input;
+      const edited = await editFreeImage(env, owner.ownerId, input);
+      return edited.ok ? json(edited.result) : json({ error: edited.error }, edited.status);
     }
 
     if (url.pathname === "/api/media/capabilities") {
