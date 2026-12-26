@@ -35,6 +35,52 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
   $("download-srt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatSrt(cues)],{type:"application/x-subrip;charset=utf-8"}),"epler-subtitles.srt");});
   $("download-vtt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatVtt(cues)],{type:"text/vtt;charset=utf-8"}),"epler-subtitles.vtt");});
 
+  // Browser speech recognition provides actual words, unlike estimated script-only cues.
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let recognition=null, recognitionStartedAt=0, recognitionCueIndex=0, recognitionFinalText="";
+  if(Recognition){
+    recognition=new Recognition();
+    recognition.continuous=true;
+    recognition.interimResults=true;
+    recognition.maxAlternatives=1;
+    recognition.onstart=()=>{recognitionStartedAt=performance.now()/1000;recognitionCueIndex=0;recognitionFinalText="";$("start-transcription").disabled=true;$("stop-transcription").disabled=false;status("transcription-status","Listening. Speak clearly; recognized final phrases will be added to the narration script.");};
+    recognition.onresult=event=>{
+      let interim="";
+      for(let i=event.resultIndex;i<event.results.length;i++){
+        const result=event.results[i],text=result[0]?.transcript?.trim()||"";
+        if(!text)continue;
+        if(result.isFinal){
+          const now=performance.now()/1000;
+          const start=Math.max(0,now-recognitionStartedAt-Math.max(1.2,text.split(/\s+/).length/2.7));
+          const end=Math.max(start+.5,now-recognitionStartedAt);
+          recognitionCueIndex++;
+          cues.push({index:recognitionCueIndex,start,end,text});
+          recognitionFinalText+=(recognitionFinalText?" ":"")+text;
+          const script=$("narration-script");
+          script.value=(script.value.trim()?script.value.trim()+" ":"")+text;
+          renderCues();
+          $("download-srt").disabled=false;$("download-vtt").disabled=false;
+        }else interim+=text;
+      }
+      if(interim)status("transcription-status","Recognizing: "+interim);
+      else status("transcription-status","Recognized "+recognitionCueIndex+" phrase(s). Captions use browser result timing estimates; review before publishing.");
+    };
+    recognition.onerror=event=>status("transcription-status","Speech recognition error: "+event.error+". Check microphone permission, language support, and network availability.");
+    recognition.onend=()=>{
+      $("start-transcription").disabled=false;$("stop-transcription").disabled=true;
+      if(recognitionFinalText)status("transcription-status","Transcription stopped. "+recognitionCueIndex+" phrase(s) were added to your script. Review timing, then download SRT or WebVTT.");
+    };
+    $("start-transcription").addEventListener("click",()=>{
+      try{recognition.lang=$("transcription-language").value;recognition.start();}
+      catch(error){status("transcription-status","Could not start speech recognition: "+(error.message||"try again after stopping the current session."));}
+    });
+    $("stop-transcription").addEventListener("click",()=>recognition.stop());
+  }else{
+    $("start-transcription").disabled=true;
+    $("stop-transcription").disabled=true;
+    status("transcription-status","This browser does not expose SpeechRecognition. Use a supported browser or enter the script manually; no cloud transcription fallback is enabled.");
+  }
+
   function loadVoices(){
     const select=$("narration-voice"),voices=window.speechSynthesis?.getVoices?.()||[];
     select.replaceChildren();
