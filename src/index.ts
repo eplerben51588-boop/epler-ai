@@ -30,6 +30,7 @@ import { handleTradingAuthorizationRoutes } from "./trading-authorizations";
 import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { parseMissionApprovalDecision } from "./mission-approval";
+import { buildSavedMemoryContext } from "./chat-memory";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -867,10 +868,30 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       return json({ error: "At least one user message is required." }, 400);
     }
 
+    // Only explicitly saved, owner-scoped Memory Vault records are recalled.
+    // If the optional memory table is not yet migrated, chat remains available
+    // without memory; no other owner's records can be queried.
+    let savedMemoryContext: string | null = null;
+    if (env.MEDIA_DB) {
+      try {
+        const saved = await env.MEDIA_DB.prepare(
+          "SELECT category, title, content FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 20"
+        ).bind(owner.ownerId).all();
+        savedMemoryContext = buildSavedMemoryContext(saved.results || []);
+      } catch (memoryError) {
+        console.warn("EPLER AI saved memory is unavailable; continuing without memory:", memoryError);
+      }
+    }
+
+    const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
+    if (savedMemoryContext) {
+      systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\\n" + savedMemoryContext });
+    }
+
     const stream = await env.AI.run(
       MODEL_ID,
       {
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        messages: [...systemMessages, ...messages],
         max_tokens: 1536,
         stream: true
       }
