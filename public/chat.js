@@ -454,6 +454,11 @@ function clearConversation() {
 
 async function checkConnection() {
   if (!statusIndicator) return;
+  if (navigator.onLine === false) {
+    statusIndicator.textContent = "OFFLINE — CHAT UNAVAILABLE";
+    statusIndicator.dataset.state = "error";
+    return;
+  }
   try {
     const health = await fetch("/api/health", { cache: "no-store" });
     if (!health.ok) throw new Error("API unavailable");
@@ -484,6 +489,14 @@ async function checkConnection() {
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message || isProcessing) return;
+  if (navigator.onLine === false) {
+    if (statusIndicator) {
+      statusIndicator.textContent = "OFFLINE — MESSAGE NOT SENT";
+      statusIndicator.dataset.state = "error";
+    }
+    setCompanionState("idle", "You're offline. Your message is still here; reconnect and try again.");
+    return;
+  }
   if (handleExplicitAppCommand(message)) {
     renderMessage("user", message);
     userInput.value = "";
@@ -608,6 +621,14 @@ function consumeSseEvents(input, flush = false) {
 
 renderMessage("assistant", welcomeMessage);
 checkConnection();
+window.addEventListener("online", checkConnection);
+window.addEventListener("offline", () => {
+  if (statusIndicator) {
+    statusIndicator.textContent = "OFFLINE — CHAT UNAVAILABLE";
+    statusIndicator.dataset.state = "error";
+  }
+  setCompanionState("idle", "You're offline. I'll be ready when your connection returns.");
+});
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {
