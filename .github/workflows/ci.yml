@@ -29,6 +29,10 @@ jobs:
         run: |
           node --check public/sw.js
           node --check public/chat.js
+          node --input-type=module --check < public/companion-rig.js
+          node --input-type=module --check < public/vendor/three/three.module.min.js
+          node --input-type=module --check < public/vendor/three/examples/jsm/loaders/GLTFLoader.js
+          node --input-type=module --check < public/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
           node --check public/media-studio.js
           node --check public/permissions.js
           node --check public/memory.js
