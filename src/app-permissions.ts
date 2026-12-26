@@ -23,7 +23,7 @@ const nonEmpty = (value: unknown): value is string =>
 function validScope(scope: AppPermissionScope): boolean {
   const values = scope && [scope.permissionId, scope.ownerId, scope.provider, scope.accountId, scope.dataCategory];
   return !!values && values.every(value =>
-    nonEmpty(value) && value === value.trim() && !/[\\u0000-\\u001f\\u007f]/.test(value));
+    nonEmpty(value) && value === value.trim() && !/[\u0000-\u001f\u007f]/.test(value));
 }
 
 function validVersion(version: unknown): version is number {
