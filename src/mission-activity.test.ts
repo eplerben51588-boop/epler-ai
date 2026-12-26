@@ -118,7 +118,7 @@ describe("Mission Commander activity history", () => {
     expect(progressResponse.status).toBe(200);
     const progressEvent = progressFixture.calls.find(call => call.sql.includes("INSERT INTO mission_events"));
     expect(progressEvent?.values[2]).toBe("owner-a");
-    expect(progressEvent?.values[3]).toMatchObject({ completed: 1, skipped: 0, total: 2 });
+    expect(JSON.parse(String(progressEvent?.values[3]))).toMatchObject({ completed: 1, skipped: 0, total: 2 });
 
     const cancelFixture = fixture();
     const cancelResponse = await worker.fetch(request("/api/missions/11111111-1111-4111-8111-111111111111/cancel", cancelFixture.token, "POST"), {
