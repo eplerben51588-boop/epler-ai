@@ -33,7 +33,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [ ] Structured request/response schemas and versioned API.
 - [ ] Redacted audit events and operational health metrics.
 - [ ] Error classification, retries, timeouts, and cancellation.
-- [ ] Remediate vulnerable development dependencies reported by the CI npm audit; the Cloudflare test-pool dependency requires a compatibility-aware upgrade/removal plan.
+- [x] Remove the unused Cloudflare test-pool dependency, update Wrangler and Vitest, refresh the lockfile, and reach zero reported npm audit advisories in CI (verified 2026-12-26).
 - [ ] Secrets and environment configuration review.
 
 ## Phase 2 — Mission Commander
