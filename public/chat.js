@@ -108,10 +108,21 @@ function initCompanionWebGL() {
   function scale(x,y,z){const m=identity();m[0]=x;m[5]=y;m[10]=z;return m;}
   function rotateX(a){const c=Math.cos(a),s=Math.sin(a),m=identity();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m;}
   function rotateY(a){const c=Math.cos(a),s=Math.sin(a),m=identity();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m;}
+  function rotateZ(a){const c=Math.cos(a),s=Math.sin(a),m=identity();m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m;}
   function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far),m=new Float32Array(16);m[0]=f/aspect;m[5]=f;m[10]=(far+near)*nf;m[11]=-1;m[14]=2*far*near*nf;return m;}
-  const view=translate(0,0,-5.15);
+  const view=translate(0,0,-7.35);
+  let avatarRoot=translate(0,0.94,0);
   function drawPart(projection,x,y,z,sx,sy,sz,color,rx=0,ry=0){
-    const model=multiply(multiply(multiply(translate(x,y,z),rotateY(ry)),rotateX(rx)),scale(sx,sy,sz));
+    const local=multiply(multiply(multiply(translate(x,y,z),rotateY(ry)),rotateX(rx)),scale(sx,sy,sz));
+    const model=multiply(avatarRoot,local);
+    gl.uniformMatrix4fv(uModel,false,model);gl.uniformMatrix4fv(uMVP,false,multiply(multiply(projection,view),model));
+    gl.uniform3fv(uColor,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+  }
+  function drawBone(projection,a,b,radius,depth,color){
+    const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(0.001,Math.hypot(dx,dy));
+    const angle=Math.atan2(-dx,dy);
+    const local=multiply(multiply(multiply(translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),rotateZ(angle)),scale(radius,length/2+radius*0.42,depth)),identity());
+    const model=multiply(avatarRoot,local);
     gl.uniformMatrix4fv(uModel,false,model);gl.uniformMatrix4fv(uMVP,false,multiply(multiply(projection,view),model));
     gl.uniform3fv(uColor,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
   }
@@ -128,6 +139,7 @@ function initCompanionWebGL() {
     gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const projection=perspective(0.66,cw/ch,0.1,30),t=reducedMotion?0:time*0.001,state=companion?.dataset.state||"idle";
     const bob=reducedMotion?0:Math.sin(t*1.5)*0.035,yaw=reducedMotion?0:(state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055),tilt=reducedMotion?0:(state==="thinking"?-0.12:Math.sin(t*0.8)*0.025);
+    avatarRoot=multiply(translate(0,0.94+bob,0),rotateY(yaw*0.18));
     // Layered jacket, shoulders and sleeves give the procedural bust a clearer upper-body silhouette.
     drawPart(projection,0,-1.15,0,0.94,0.58,0.48,shirt,-0.08,yaw*0.25);
     drawPart(projection,-0.76,-1.12,0.015,0.34,0.49,0.39,shirt,-0.18,yaw*0.2);
@@ -138,6 +150,34 @@ function initCompanionWebGL() {
     drawPart(projection,0,-0.91,0.39,0.43,0.22,0.11,collar);
     drawPart(projection,-0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,-0.18);
     drawPart(projection,0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,0.18);
+    // Bone-driven full-body rig: torso, pelvis, paired legs and articulated arms share joint endpoints.
+    const pants=[0.035,0.075,0.13],pantsLight=[0.075,0.14,0.22],boot=[0.025,0.045,0.075],skinTone=skin;
+    drawPart(projection,0,-1.66,0,0.53,0.36,0.34,shirt);
+    drawPart(projection,0,-1.98,0.015,0.51,0.31,0.34,pants);
+    drawPart(projection,0,-1.78,0.34,0.52,0.075,0.055,collar);
+    const gait=reducedMotion?0:Math.sin(t*2.1)*0.035;
+    const hipL={x:-0.27,y:-2.08+gait,z:0.02},kneeL={x:-0.31,y:-2.79+gait,z:0.035},ankleL={x:-0.32,y:-3.43+gait,z:0.07};
+    const hipR={x:0.27,y:-2.08-gait,z:0.02},kneeR={x:0.31,y:-2.79-gait,z:0.035},ankleR={x:0.32,y:-3.43-gait,z:0.07};
+    drawBone(projection,hipL,kneeL,0.205,0.245,pants);
+    drawBone(projection,kneeL,ankleL,0.145,0.18,pantsLight);
+    drawBone(projection,hipR,kneeR,0.205,0.245,pants);
+    drawBone(projection,kneeR,ankleR,0.145,0.18,pantsLight);
+    drawPart(projection,-0.32,-3.48+gait,0.22,0.19,0.13,0.31,boot,-0.12);
+    drawPart(projection,0.32,-3.48-gait,0.22,0.19,0.13,0.31,boot,-0.12);
+    const armSwing=reducedMotion?0:Math.sin(t*1.35)*0.055;
+    const shoulderL={x:-0.76,y:-0.83,z:0.02},elbowL={x:-0.92-armSwing,y:-1.47,z:0.14},wristL={x:-0.86-armSwing,y:-2.05,z:0.22};
+    let shoulderR={x:0.76,y:-0.83,z:0.02},elbowR={x:0.92+armSwing,y:-1.47,z:0.14},wristR={x:0.86+armSwing,y:-2.05,z:0.22};
+    if(state==="thinking"){elbowR={x:0.98,y:-1.26,z:0.28};wristR={x:0.54,y:0.02,z:0.49};}
+    if(state==="speaking"&&!reducedMotion){elbowR={x:1.02+Math.sin(t*3)*0.06,y:-1.32,z:0.22};wristR={x:1.06+Math.sin(t*3)*0.12,y:-0.78+Math.sin(t*3)*0.08,z:0.31};}
+    drawBone(projection,shoulderL,elbowL,0.145,0.17,shirt);
+    drawBone(projection,elbowL,wristL,0.105,0.13,shirt);
+    drawBone(projection,shoulderR,elbowR,0.145,0.17,shirt);
+    drawBone(projection,elbowR,wristR,0.105,0.13,shirt);
+    drawPart(projection,shoulderL.x,-0.84,0.06,0.19,0.19,0.18,shirt);
+    drawPart(projection,shoulderR.x,-0.84,0.06,0.19,0.19,0.18,shirt);
+    drawPart(projection,wristL.x,wristL.y-0.07,wristL.z+0.025,0.105,0.14,0.105,skinTone);
+    drawPart(projection,wristR.x,wristR.y-0.07,wristR.z+0.025,0.105,0.14,0.105,skinTone);
+    // Neck, head and facial features remain on the same animated root as the new body rig.
     // Small luminous chest insignia anchors the companion's visual identity.
     drawPart(projection,0,-1.28,0.49,0.105,0.105,0.035,[0.08,0.35,0.49]);
     drawPart(projection,0,-1.28,0.53,0.052,0.052,0.018,[0.58,0.91,0.98]);
