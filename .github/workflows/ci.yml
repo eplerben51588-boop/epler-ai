@@ -144,18 +144,25 @@ jobs:
           path: app
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
+      - name: Grant the runner access to KVM
+        shell: bash
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "KVM device is unavailable on this runner."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
       - name: Run app launch smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub's Ubuntu runner may not expose KVM; explicitly allow the emulator's TCG fallback.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-metrics
           script: |
             set -euo pipefail
             adb install -r app/app-debug.apk
