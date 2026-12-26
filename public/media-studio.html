@@ -110,6 +110,12 @@
           </div>
           <p id="transcription-status" class="media-status" role="status">Speech recognition availability depends on the browser, device, language, and network. No paid EPLER provider is used.</p>
         </div>
+        <div class="scene" style="margin-top:12px">
+          <h4>Android on-device speech recognition · offline-first</h4>
+          <p class="muted">In the Android app, use the operating system's on-device recognizer. Recognition stays on the device when an offline recognizer and the selected language pack are available. The first language-pack download may require internet. If unavailable, EPLER AI will not fall back to a network recognizer.</p>
+          <div class="actions"><button id="start-native-transcription" type="button">Start offline transcription</button><button id="stop-native-transcription" type="button" class="secondary" disabled>Stop offline transcription</button></div>
+          <p id="native-transcription-status" class="media-status" role="status">Checking Android on-device speech recognition support… This option is available only inside the Android app on supported devices.</p>
+        </div>
         <label for="subtitle-import">Import existing subtitles (SRT or WebVTT)</label>
         <input id="subtitle-import" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip">
         <p class="muted">Edit each cue's start/end time and text below, remove unwanted cues, then export SRT/WebVTT.</p>
