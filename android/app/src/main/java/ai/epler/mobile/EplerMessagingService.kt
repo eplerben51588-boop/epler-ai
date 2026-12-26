@@ -16,6 +16,11 @@ class EplerMessagingService : FirebaseMessagingService() {
             .edit()
             .putString("fcm_token", token)
             .apply()
+        // If EPLER is open, immediately refresh the owner-scoped server registration.
+        // If it is closed, MainActivity will publish the stored token on the next launch.
+        sendBroadcast(Intent(MainActivity.ACTION_PUSH_TOKEN_UPDATED)
+            .setPackage(packageName)
+            .putExtra("token", token))
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
