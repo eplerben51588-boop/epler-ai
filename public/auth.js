@@ -12,13 +12,18 @@ $("logout-button").addEventListener("click",async()=>{
  const button=$("logout-button");button.disabled=true;
  try{
   const token=window.EplerNative?.getStoredPushToken?.();
+  let pushTokenForLogout=token||null;
   if(token){
    try{
     const response=await fetch("/api/market-alerts/push-token",{method:"DELETE",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({token})});
-    if(response.ok)window.EplerNative?.clearStoredPushToken?.();
+    if(response.ok){
+     window.EplerNative?.clearStoredPushToken?.();
+     pushTokenForLogout=null;
+    }
    }catch{}
   }
-  await request("/api/auth/logout",{});
+  const logout=await request("/api/auth/logout",{pushToken:pushTokenForLogout});
+  if(logout.pushTokenUnregistered)window.EplerNative?.clearStoredPushToken?.();
   try{sessionStorage.removeItem("epler-ai-chat-session-v1")}catch{}
   location.assign("/auth.html")
  }catch(error){showError(error.message);button.disabled=false}
