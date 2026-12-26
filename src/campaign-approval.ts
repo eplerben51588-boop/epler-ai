@@ -55,6 +55,8 @@ export async function validateCampaignApproval(input: {
   const reject = (reason: string): ApprovalCheck => ({ ok:false, reason });
   if (!ownerId || !actorId || ownerId !== actorId) return reject("Authenticated actor does not own this campaign.");
   if (!plan.campaignId || !plan.revision || !["fal.ai","Runway","Replicate"].includes(plan.provider) || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
+  // These catalog providers use metered or paid APIs. Do not create campaign approvals until a provider has independently verified zero-charge access and hard no-overage behavior.
+  if (["fal.ai", "Runway", "Replicate"].includes(plan.provider)) return reject("Campaign approval is disabled: the selected video provider is paid or metered. A verified zero-charge provider with no overage risk is required.");
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
   const validDate = (value: string) => {
