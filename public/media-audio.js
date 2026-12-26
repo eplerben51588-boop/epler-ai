@@ -140,7 +140,7 @@ import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile } from "./me
   };
   window.eplerNativeTranscriptionResult=text=>{
     const transcript=String(text||"").trim();if(!transcript)return;
-    const now=Math.max(0,performance.now()/1000-nativeSessionStart),words=transcript.split(/\\s+/).filter(Boolean).length;
+    const now=Math.max(0,performance.now()/1000-nativeSessionStart),words=transcript.split(/\s+/).filter(Boolean).length;
     const end=Math.max(nativeLastEnd+.5,now),start=Math.max(nativeLastEnd,end-Math.max(.8,words/2.7));
     nativeLastEnd=end;cues.push({index:cues.length+1,start,end,text:transcript});
     const script=$("narration-script");script.value=(script.value.trim()?script.value.trim()+" ":"")+transcript;
