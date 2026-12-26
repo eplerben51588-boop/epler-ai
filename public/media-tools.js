@@ -142,10 +142,18 @@
     if(!video.src||!video.videoWidth){setStatus("video-status","Choose a video and wait for its preview to load.");return;}
     if(!supportsRecorder()){setStatus("video-status","This browser does not support local WebM recording.");return;}
     const button=byId("enhance-video");button.disabled=true;
+    let sourceStream=null,stream=null,hadAudio=false;
     try{
       const maxW=1280,scale=Math.min(1,maxW/video.videoWidth);
       videoCanvas.width=Math.max(2,Math.round(video.videoWidth*scale));videoCanvas.height=Math.max(2,Math.round(video.videoHeight*scale));
-      const stream=videoCanvas.captureStream(30),mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+      if(byId("video-include-audio").checked&&typeof video.captureStream==="function"){
+        sourceStream=video.captureStream();
+        const audioTracks=sourceStream.getAudioTracks();
+        hadAudio=audioTracks.length>0;
+      }
+      stream=videoCanvas.captureStream(30);
+      if(hadAudio)sourceStream.getAudioTracks().forEach(track=>stream.addTrack(track));
+      const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mime)throw new Error("This browser does not support WebM encoding.");
       const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000}),chunks=[];
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
@@ -154,14 +162,15 @@
         videoCtx.filter="brightness("+byId("video-brightness").value+"%) contrast("+byId("video-contrast").value+"%) saturate("+byId("video-saturation").value+"%)";
         videoCtx.drawImage(video,video.videoWidth*crop,video.videoHeight*crop,video.videoWidth*(1-2*crop),video.videoHeight*(1-2*crop),0,0,w,h);videoCtx.filter="none";};
       video.pause();video.currentTime=0;await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.onloadeddata=()=>resolve();});
+      if(hadAudio)video.muted=false;
       recorder.start(500);await video.play();
       await new Promise(resolve=>{const frame=()=>{draw();if(!video.ended&&!video.paused)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
-      draw();recorder.stop();await stopped;stream.getTracks().forEach(track=>track.stop());
+      draw();recorder.stop();await stopped;
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
       makeDownload(blob,"epler-video-enhanced.webm",byId("download-video"));
-      setStatus("video-status","Created a corrected silent WebM copy ("+Math.round(blob.size/1024)+" KB). A fixed 3.5% center crop is applied. This does not provide AI deblur, temporal denoise, or true motion stabilization.");
+      setStatus("video-status","Created a corrected WebM copy ("+Math.round(blob.size/1024)+" KB). "+(hadAudio?"Original audio was included.":"Export is silent; no capturable audio track was available or audio was not selected.")+" A fixed 3.5% center crop is applied. This does not provide AI deblur, temporal denoise, or true motion stabilization.");
     }catch(error){setStatus("video-status",error instanceof Error?error.message:"Could not process this video.");}
-    finally{video.pause();button.disabled=false;}
+    finally{video.pause();video.muted=true;if(stream)stream.getTracks().forEach(track=>track.stop());if(sourceStream)sourceStream.getTracks().forEach(track=>track.stop());button.disabled=false;}
   });
 
   fetch("/api/media/capabilities",{headers:{accept:"application/json"}}).then(r=>r.json()).then(data=>{
