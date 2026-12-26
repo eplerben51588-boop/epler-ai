@@ -8,6 +8,13 @@ on:
     branches:
       - main
       - epler-ai-foundation
+  workflow_run:
+    workflows:
+      - Refresh dependency lockfile
+    types:
+      - completed
+    branches:
+      - epler-ai-foundation
 
 permissions:
   contents: read
@@ -18,6 +25,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'refs/heads/epler-ai-foundation' || github.ref }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
