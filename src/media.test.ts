@@ -23,3 +23,14 @@ describe("media provider readiness", () => {
     expect(readiness.canSubmitGeneration).toBe(false);
   });
 });
+
+it("reports image generation only when both owner gates and quota storage are present", () => {
+  const readiness = getMediaReadiness({
+    MEDIA_FREE_PLAN_CONFIRMED: "true",
+    MEDIA_GENERATION_ENABLED: "true",
+    MEDIA_DB: {} as D1Database
+  });
+  expect(readiness.canGenerateImages).toBe(true);
+  expect(readiness.capabilities.find(item => item.kind === "image")?.available).toBe(true);
+  expect(readiness.canRenderMedia).toBe(false);
+});
