@@ -128,8 +128,22 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     if (!env.BOOTSTRAP_SETUP_KEY || env.BOOTSTRAP_SETUP_KEY.length < 32 || env.BOOTSTRAP_SETUP_KEY.length > 256) {
       return reply({ error: "First-owner setup is locked until the owner configures a strong one-time bootstrap secret in Worker settings." }, 503);
     }
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = await digest("bootstrap-ip:" + ip);
+    const now = new Date(), windowStart = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE window_started_at<=?").bind(windowStart).run();
+    const limit = await env.MEDIA_DB.prepare("SELECT failures, window_started_at FROM auth_login_limits WHERE ip_hash=?")
+      .bind(ipHash).first<{ failures: number; window_started_at: string }>();
+    if (limit && limit.window_started_at > windowStart && limit.failures >= 8) {
+      return reply({ error: "Too many setup attempts. Wait 15 minutes and try again." }, 429);
+    }
     const supplied = request.headers.get("x-epler-setup-key") || "";
-    if (supplied.length > 256 || !constantTimeEqual(supplied, env.BOOTSTRAP_SETUP_KEY)) return reply({ error: "Setup authorization failed." }, 403);
+    if (supplied.length > 256 || !constantTimeEqual(supplied, env.BOOTSTRAP_SETUP_KEY)) {
+      await env.MEDIA_DB.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
+        .bind(ipHash, now.toISOString(), now.toISOString(), windowStart, windowStart).run();
+      return reply({ error: "Setup authorization failed." }, 403);
+    }
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash=?").bind(ipHash).run();
     const body = await readBody(request);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
