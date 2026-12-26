@@ -51,6 +51,7 @@ A Firebase registration token is unique to a device installation and may be refr
 
 - Push is opt-in; the app must request Android notification permission on Android 13+.
 - Device tokens are associated with the authenticated owner and are removed on sign-out.
+- The delivery worker rechecks the current device-owner relationship in its outbox query and prunes stale cross-owner pending rows before sending; invalid-token cleanup is scoped to the alert owner.
 - Invalid/unregistered tokens are removed only when FCM explicitly reports `UNREGISTERED`.
 - Delivery is retried with bounded backoff and alerts expire after 24 hours.
 - Push content is a watch alert and explicitly states that no trade was placed.
