@@ -22,7 +22,7 @@ export interface MediaProviderConfig {
   FAL_API_KEY?: string; FAL_VIDEO_MODEL?: string;
   RUNWAY_API_KEY?: string;
   REPLICATE_API_TOKEN?: string; REPLICATE_VIDEO_MODEL?: string; REPLICATE_VIDEO_VERSION?: string;
-  MEDIA_IMAGE_GENERATION_ENABLED?: string; MEDIA_FREE_PLAN_CONFIRMED?: string; MEDIA_DB_CONFIGURED?: boolean;
+  MEDIA_IMAGE_GENERATION_ENABLED?: string; MEDIA_FREE_PLAN_CONFIRMED?: string;
 }
 export function getMediaReadiness(config: MediaProviderConfig = {}) {
   const falConfigured = Boolean(config.FAL_API_KEY?.trim() && config.FAL_VIDEO_MODEL?.trim());
@@ -32,7 +32,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
   void new RunwayVideoProvider({ apiKey: config.RUNWAY_API_KEY });
   void new ReplicateVideoProvider({ apiToken: config.REPLICATE_API_TOKEN, model: config.REPLICATE_VIDEO_MODEL, version: config.REPLICATE_VIDEO_VERSION });
   const imageGenerationEnabled = config.MEDIA_IMAGE_GENERATION_ENABLED === "true" &&
-    config.MEDIA_FREE_PLAN_CONFIRMED === "true" && config.MEDIA_DB_CONFIGURED === true;
+    config.MEDIA_FREE_PLAN_CONFIRMED === "true";
   const providers = [
     { id: "fal.ai", implemented: true, configured: falConfigured, operations: ["submit", "queue-status", "result-retrieval", "cancellation"] },
     { id: "Runway", implemented: true, configured: runwayConfigured, operations: ["text-to-video", "image-to-video", "video-to-video", "task-status", "cancellation"] },
@@ -48,7 +48,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
     canSubmitGeneration: false, canRenderMedia: false, canComposeVideoLocally: true, canGenerateImages: imageGenerationEnabled,
     capabilities: [
-      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Bounded Cloudflare FLUX image generation is enabled under the free-plan gate." : "Cloudflare FLUX image generation is implemented but remains locked until the Free plan is confirmed, the owner enables the feature flag, and D1 quota storage is available." },
+      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Cloudflare FLUX image generation is enabled; no EPLER AI daily quota is applied, but provider/account limits still apply." : "Cloudflare FLUX image generation is implemented but remains locked until the owner verifies the no-charge account configuration and enables the feature flag." },
       { kind: "video" as const, available: false, operations: ["local-storyboard-composition", "text-to-video", "image-to-video"],
         note: "Free local storyboard-to-WebM composition is available in the browser. Hosted AI text-to-video is disabled: no reliable hosted provider with hard no-charge limits has been verified." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
