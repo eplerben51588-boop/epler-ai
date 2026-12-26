@@ -3,10 +3,14 @@ export interface Env {
   AI: Ai;
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   MEDIA_DB?: D1Database;
+  /** Owner confirmation that billing is configured to prevent unintended charges. Defaults off. */
+  MEDIA_FREE_PLAN_CONFIRMED?: string;
+  /** Explicit owner-controlled feature flag for Cloudflare-hosted image generation. Defaults off. */
+  MEDIA_IMAGE_GENERATION_ENABLED?: string;
   MEDIA_BUCKET?: R2Bucket;
   /** One-time first-owner setup secret; configure as a Worker secret before initial enrollment. */
   BOOTSTRAP_SETUP_KEY?: string;
-  /** Configure as a Cloudflare Worker secret, never as a plain variable. */
+  /** Configure as a Worker secret, never as a plain variable. */
   FAL_API_KEY?: string;
   /** Reviewed fal.ai model ID; configure as a non-secret Worker variable. */
   FAL_VIDEO_MODEL?: string;

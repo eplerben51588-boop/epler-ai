@@ -6,6 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
+import { FREE_IMAGE_MODEL_ID, validateImagePrompt } from "./media-image";
 import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
@@ -396,6 +397,35 @@ export default {
       ]);
       return json({ revoked: true, permissionId, status: "revoked", cancelledRegisteredTasks: true,
         note: "Future permission checks fail immediately. A provider request already accepted externally cannot be recalled by this service." });
+    }
+
+    if (url.pathname === "/api/media/generate-image") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (env.MEDIA_FREE_PLAN_CONFIRMED !== "true" || env.MEDIA_IMAGE_GENERATION_ENABLED !== "true") {
+        return json({ error: "Image generation is disabled until the owner verifies the account's no-charge configuration and enables the feature.", generationEnabled: false }, 503);
+      }
+      const input = await readJsonBody(request, 8 * 1024);
+      if (input instanceof Response) return input;
+      const prompt = validateImagePrompt((input as Record<string, unknown>).prompt);
+      if (!prompt.ok) return json({ error: prompt.error }, 400);
+      try {
+        const generated = await env.AI.run(FREE_IMAGE_MODEL_ID, { prompt: prompt.prompt, steps: 4 }) as { image?: unknown };
+        if (typeof generated?.image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image) || generated.image.length > 8 * 1024 * 1024) {
+          return json({ error: "The image model returned an invalid or oversized result." }, 502);
+        }
+        return json({
+          imageDataUri: "data:image/jpeg;base64," + generated.image,
+          mimeType: "image/jpeg",
+          model: FREE_IMAGE_MODEL_ID,
+          stored: false,
+          note: "Image returned for this session only. No EPLER AI daily quota is applied; provider/account usage limits still apply. It was not saved to EPLER AI storage or uploaded to social accounts."
+        });
+      } catch (error) {
+        console.error("EPLER AI image generation failed:", error);
+        return json({ error: "Image generation failed or the provider's available allowance is exhausted. No paid-provider fallback or charge was attempted." }, 502);
+      }
     }
 
     if (url.pathname === "/api/media/capabilities") {

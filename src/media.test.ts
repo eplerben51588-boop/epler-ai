@@ -9,6 +9,20 @@ describe("media provider readiness", () => {
     expect(readiness.providers.map(p => p.id)).toEqual(["fal.ai", "Runway", "Replicate"]);
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
+    expect(readiness.canComposeVideoLocally).toBe(true);
+    expect(readiness.capabilities.find(capability => capability.kind === "video")?.available).toBe(false);
+  });
+  it("keeps image generation locked unless the owner confirms no-charge configuration and enables it", () => {
+    expect(getMediaReadiness().canGenerateImages).toBe(false);
+    expect(getMediaReadiness({ MEDIA_IMAGE_GENERATION_ENABLED: "true" }).canGenerateImages).toBe(false);
+    expect(getMediaReadiness({ MEDIA_FREE_PLAN_CONFIRMED: "true" }).canGenerateImages).toBe(false);
+    const ready = getMediaReadiness({
+      MEDIA_IMAGE_GENERATION_ENABLED: "true",
+      MEDIA_FREE_PLAN_CONFIRMED: "true"
+    });
+    expect(ready.canGenerateImages).toBe(true);
+    expect(ready.capabilities.find(capability => capability.kind === "image")?.available).toBe(true);
+    expect(ready.canSubmitGeneration).toBe(false);
   });
   it("reports configured providers without unlocking paid dispatch", () => {
     const readiness = getMediaReadiness({
