@@ -611,3 +611,13 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [ ] Keep AI voice cloning, paid TTS, paid music generation, and paid transcription providers disabled under the owner's free-only policy.
 
 This stage provides browser-device voice playback, estimated script captions, and simple original generated audio assets. It does not yet embed speech synthesis or music in video exports, transcribe uploaded recordings, translate captions, or guarantee caption timing against spoken audio.
+
+
+### Live speech transcription increment — 2026-12-27
+
+- [x] Add optional microphone-based speech transcription using the browser's native SpeechRecognition API when available.
+- [x] Support English, Filipino, Japanese, Arabic, Korean, and Spanish recognition locale selection.
+- [x] Append recognized final phrases to the narration script and generate downloadable SRT/WebVTT caption cues.
+- [x] Make browser/provider limitations explicit: speech recognition may transmit microphone audio to the browser vendor's recognition service and is not guaranteed offline; no paid EPLER provider or paid fallback is configured.
+- [ ] Add editable per-cue timing controls and validate transcription accuracy and locale support on Android browsers.
+- [ ] Implement an offline speech-to-text model only after a free, redistributable, Android-compatible model and its device resource requirements are verified.
