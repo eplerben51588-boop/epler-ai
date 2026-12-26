@@ -224,12 +224,15 @@ function setState(state) {
   currentState = state || "idle";
 }
 
+let lastGestureTime = 0;
+
 function applyGesture(time) {
   const wave = reducedMotion ? 0 : Math.sin(time * 0.003);
-  for (const [name, bone] of Object.entries(bones)) {
-    const rest = restRotations.get(name);
-    if (rest) bone.quaternion.copy(rest);
-  }
+  const elapsed = lastGestureTime ? Math.min(100, time - lastGestureTime) : 1000 / 24;
+  lastGestureTime = time;
+  const blend = 1 - Math.exp(-elapsed / 95);
+  const targets = new Map();
+
   const rightUpper = bones.arm_joint_R_1;
   const rightLower = bones.arm_joint_R_2;
   const leftUpper = bones.arm_joint_L_1;
@@ -251,22 +254,32 @@ function applyGesture(time) {
     rightElbow -= 0.22 + (reducedMotion ? 0 : Math.max(0, wave) * 0.16);
     leftShoulder += reducedMotion ? 0 : Math.sin(time * 0.0022) * 0.07;
   }
-  rightUpper.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightShoulder)));
-  rightLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
-  leftUpper.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
-  leftLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, currentState === "speaking" && !reducedMotion ? Math.sin(time * 0.002) * 0.04 : 0)));
+  targets.set("arm_joint_R_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightShoulder)));
+  targets.set("arm_joint_R_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
+  targets.set("arm_joint_L_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
+  targets.set("arm_joint_L_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, currentState === "speaking" && !reducedMotion ? Math.sin(time * 0.002) * 0.04 : 0)));
 
-  for (const hand of Object.values(handGroups)) hand.rotation.set(0, 0, 0);
-  if (!reducedMotion) {
-    if (currentState === "speaking") {
-      handGroups.R.rotation.z = -0.1 + Math.sin(time * 0.0024) * 0.12;
-      handGroups.R.rotation.x = 0.08 + Math.max(0, wave) * 0.08;
-      handGroups.L.rotation.z = Math.sin(time * 0.002) * 0.06;
-    } else if (currentState === "thinking") {
-      handGroups.R.rotation.z = -0.16;
-      handGroups.R.rotation.x = 0.12;
-    }
+  // Ease every joint back toward its rest pose when an interaction ends.
+  for (const [name, bone] of Object.entries(bones)) {
+    const rest = restRotations.get(name);
+    if (!rest) continue;
+    const target = rest.clone();
+    const delta = targets.get(name);
+    if (delta) target.multiply(delta);
+    bone.quaternion.slerp(target, blend);
   }
+
+  const handTargets = {
+    L: new THREE.Quaternion(),
+    R: new THREE.Quaternion()
+  };
+  if (!reducedMotion && currentState === "speaking") {
+    handTargets.R.setFromEuler(new THREE.Euler(0.08 + Math.max(0, wave) * 0.08, 0, -0.1 + Math.sin(time * 0.0024) * 0.12));
+    handTargets.L.setFromEuler(new THREE.Euler(0, 0, Math.sin(time * 0.002) * 0.06));
+  } else if (!reducedMotion && currentState === "thinking") {
+    handTargets.R.setFromEuler(new THREE.Euler(0.12, 0, -0.16));
+  }
+  for (const [side, hand] of Object.entries(handGroups)) hand.quaternion.slerp(handTargets[side], blend);
 }
 
 async function start() {
@@ -333,8 +346,12 @@ async function start() {
       bodyRoot.position.y = -0.99 + Math.sin(time * 0.0014) * 0.012 * idle;
       bodyRoot.rotation.y = Math.sin(time * 0.00055) * (currentState === "listening" ? 0.09 : 0.025);
       if (headPivot) {
-        headPivot.rotation.z = currentState === "thinking" ? -0.075 : Math.sin(time * 0.001) * 0.018;
-        headPivot.rotation.y = currentState === "listening" ? Math.sin(time * 0.0015) * 0.055 : 0;
+        const headTarget = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          0,
+          currentState === "listening" ? Math.sin(time * 0.0015) * 0.055 : 0,
+          currentState === "thinking" ? -0.075 : Math.sin(time * 0.001) * 0.018
+        ));
+        headPivot.quaternion.slerp(headTarget, 0.16);
       }
     } else {
       applyGesture(time);
