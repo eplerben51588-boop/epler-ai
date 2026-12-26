@@ -31,13 +31,34 @@ window.eplerNativeSpeechState = (state) => {
 };
 
 function updateCompanionLipSync(start, end, text = lastAssistantReply) {
-  if (!companion || companion.dataset.state !== "speaking") return;
-  const segment = text.slice(Math.max(0, start), Math.max(start, end)).toLowerCase();
-  const vowelCount = (segment.match(/[aeiouy]/g) || []).length;
-  const opening = Math.min(13, 3 + vowelCount * 1.7 + Math.min(segment.length, 5) * 0.45);
+  if (!companion || companion.dataset.state !== "speaking" || typeof text !== "string") return;
+  const from = Number.isFinite(start) ? Math.max(0, Math.min(text.length, Math.floor(start))) : 0;
+  const to = Number.isFinite(end) ? Math.max(from, Math.min(text.length, Math.floor(end))) : from + 1;
+  const segment = text.slice(from, to).toLowerCase();
+  if (!segment) return;
+
+  // A lightweight mouth-shape estimate: open vowels widen the jaw, closed
+  // consonants narrow it, and punctuation creates a brief rest. This is a
+  // visual approximation, not phoneme-accurate facial animation.
+  const weights = [...segment].map((character) => {
+    if (/[ao]/.test(character)) return 11;
+    if (/[e]/.test(character)) return 8.5;
+    if (/[iuy]/.test(character)) return 6;
+    if (/[bmp]/.test(character)) return 2.5;
+    if (/[fv]/.test(character)) return 3.5;
+    if (/[.,!?;:]/.test(character)) return 1.8;
+    if (/\\s/.test(character)) return 3;
+    return 5;
+  });
+  const peak = Math.max(...weights);
+  const average = weights.reduce((sum, value) => sum + value, 0) / weights.length;
+  const opening = Math.max(2, Math.min(13, peak * 0.62 + average * 0.38));
   companion.style.setProperty("--speech-open", opening.toFixed(1) + "px");
 }
-window.eplerNativeSpeechProgress = (start, end) => updateCompanionLipSync(start, end);
+window.eplerNativeSpeechProgress = (start, end) => {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || end < start) return;
+  updateCompanionLipSync(start, end);
+};
 const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 let speechRecognition = null;
 let lastAssistantReply = "";
