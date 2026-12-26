@@ -43,6 +43,10 @@ For a future approved deployment, secrets can be added through Cloudflare's dash
 5. After the Worker sender secrets and the D1 push migration are configured in the target environment, create a harmless test alert and verify a notification arrives while the app is backgrounded.
 6. Sign out and verify the device token is removed from that owner's server registration. Revoke notification permission in Android settings and confirm the OS suppresses notifications.
 
+## Device ownership changes
+
+A Firebase registration token is unique to a device installation and may be refreshed or re-registered after a sign-in change. Registration therefore performs an atomic D1 batch: it first removes queued deliveries whose alert belongs to a different owner, then upserts the token under the currently authenticated owner. This prevents a pending notification created for a previous account from being delivered after the same installation signs into another account. The browser never supplies an owner ID; the Worker derives it from the authenticated session.
+
 ## 5. Operational safeguards
 
 - Push is opt-in; the app must request Android notification permission on Android 13+.
