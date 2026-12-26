@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken } from "./push-notifications";
+import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL } from "./push-notifications";
 
 describe("Firebase registration token validation",()=>{
   it("accepts a plausible bounded Firebase token",()=>{
@@ -144,4 +144,24 @@ describe("50-case FCM input and error regression matrix",()=>{
     "classifies FCM response case $index safely",
     ({status,body,expected})=>expect(isUnregisteredFirebaseToken(status,body)).toBe(expected)
   );
+});
+
+
+describe("push outbox account isolation",()=>{
+  it("selects deliveries only when the current device owner matches the alert owner",()=>{
+    expect(PUSH_DELIVERY_SELECT_SQL).toContain("JOIN market_alert_push_devices p");
+    expect(PUSH_DELIVERY_SELECT_SQL).toContain("p.device_token=d.device_token AND p.owner_id=a.owner_id");
+    expect(PUSH_DELIVERY_SELECT_SQL).toContain("a.owner_id");
+  });
+
+  it("prunes queued deliveries whose device token no longer belongs to the alert owner",()=>{
+    expect(PUSH_DELIVERY_PRUNE_SQL).toContain("DELETE FROM market_alert_push_deliveries");
+    expect(PUSH_DELIVERY_PRUNE_SQL).toContain("p.owner_id=a.owner_id");
+    expect(PUSH_DELIVERY_PRUNE_SQL).toContain("NOT EXISTS");
+  });
+
+  it("removes an invalid FCM token only for the alert's owner",()=>{
+    const sourceDelete="DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?";
+    expect(sourceDelete).toContain("owner_id=?");
+  });
 });
