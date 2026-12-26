@@ -490,7 +490,7 @@ describe("EPLER authentication route and session lifecycle", () => {
     expect(bootstrap.headers.get("set-cookie")).toContain("__Host-epler_session=");
     expect(bootstrap.headers.get("set-cookie")).toContain("Secure; HttpOnly; SameSite=Strict");
     expect(state.user?.email).toBe("owner@example.com");
-    expect(state.user?.password_hash).toMatch(/^pbkdf2-sha256\\$100000\\$/);
+    expect(state.user?.password_hash).toMatch(/^pbkdf2-sha256\$100000\$/);
     expect(state.user?.password_hash).not.toContain(password);
     expect(state.sessions).toHaveLength(1);
 
