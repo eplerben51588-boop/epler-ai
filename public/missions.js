@@ -56,6 +56,7 @@ function render(rows) {
     meta.textContent = "Status: " + mission.status + " · Approval: " + mission.approvalStatus;
     const steps = document.createElement("ol");
     const savedProgress = Array.isArray(mission.progress) ? mission.progress : [];
+    const canTrackProgress = mission.approvalStatus === "approved" && !["cancelled", "failed"].includes(mission.status);
     const progress = (mission.steps || []).map((_, index) => {
       const saved = savedProgress[index];
       return saved && saved.index === index && ["pending", "in_progress", "completed", "skipped"].includes(saved.state)
@@ -76,6 +77,7 @@ function render(rows) {
         select.append(option);
       }
       select.value = progress[index].state;
+      select.disabled = !canTrackProgress;
       select.addEventListener("change", () => { progress[index].state = select.value; });
       selectors.push(select);
       item.append(label, select);
@@ -85,7 +87,7 @@ function render(rows) {
 
     const actions = document.createElement("div");
     actions.className = "actions";
-    if ((mission.steps || []).length && !["cancelled", "failed"].includes(mission.status)) {
+    if ((mission.steps || []).length && canTrackProgress) {
       actions.append(makeAction("Save progress", "secondary", async () => {
         const result = await api("/api/missions/" + mission.missionId + "/progress", {
           method: "POST",
