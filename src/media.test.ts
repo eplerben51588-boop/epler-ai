@@ -7,6 +7,9 @@ describe("media provider readiness", () => {
     expect(readiness.providerAdapterCount).toBe(3);
     expect(readiness.configuredProviderCount).toBe(0);
     expect(readiness.providers.map(p => p.id)).toEqual(["fal.ai", "Runway", "Replicate"]);
+    expect(readiness.canGenerateImages).toBe(false);
+    expect(readiness.canCreateLocalVideo).toBe(true);
+    expect(readiness.canEnhanceLocalMedia).toBe(true);
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
   });
