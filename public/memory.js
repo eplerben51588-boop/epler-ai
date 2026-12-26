@@ -16,12 +16,7 @@ let allMemories=[];
 function render(memories){
   allMemories=Array.isArray(memories)?memories:[];
   const query=(document.getElementById("memory-search")?.value||"").trim().toLocaleLowerCase();
-  const visible=allMemories.filter(memory=>{
-    if(!query)return true;
-    return [memory.title,memory.category,memory.content].some(value=>
-      String(value||"").toLocaleLowerCase().includes(query)
-    );
-  });
+  const visible=globalThis.EplerMemorySearch.filterMemories(allMemories,query);
   items.replaceChildren();
   if(!visible.length){
     const p=document.createElement("p");p.className="muted";
