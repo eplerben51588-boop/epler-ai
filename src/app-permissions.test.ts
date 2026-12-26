@@ -160,6 +160,31 @@ describe("permission category allowlist hardening (30 cases)", () => {
     expect(isValidAppPermissionCategorySet(provider, [...categories])).toBe(expected);
   });
 
+
+  it("does not register a task for a category outside the active grant", async () => {
+    const narrower = { ...activeRow, data_categories_json: '["profile"]' };
+    await expect(registerPermissionTask(fakeDb(narrower), "task-out-of-scope", scope, 3, now)).resolves.toBe(false);
+  });
+  it("rejects non-canonical expiry timestamps", async () => {
+    await expect(checkActiveAppPermission(fakeDb({ ...activeRow, expires_at: "2030-01-01" }), scope, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+  it("rejects control characters and padded scope identifiers", async () => {
+    await expect(checkActiveAppPermission(fakeDb(activeRow), { ...scope, accountId: " account@example.test" }, now))
+      .resolves.toMatchObject({ allowed: false });
+    await expect(checkActiveAppPermission(fakeDb(activeRow), { ...scope, dataCategory: "inbox\\n" }, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+  it("rejects oversized stored category JSON", async () => {
+    await expect(checkActiveAppPermission(fakeDb({ ...activeRow, data_categories_json: "x".repeat(2049) }), scope, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+  it("rejects more than twelve stored categories", async () => {
+    const many = JSON.stringify(["profile","inbox","messages","media","analytics","contacts","files","balances","transactions","positions","order_history","market_data","extra"]);
+    await expect(checkActiveAppPermission(fakeDb({ ...activeRow, data_categories_json: many }), scope, now))
+      .resolves.toMatchObject({ allowed: false });
+  });
+
   it("rejects a stored permission row containing an unsupported action category", async () => {
     const polluted = { ...activeRow, data_categories_json: '["inbox","send"]' };
     await expect(checkActiveAppPermission(fakeDb(polluted), scope, now))
