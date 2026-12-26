@@ -113,7 +113,18 @@
       <p class="muted" id="export-status" role="status">No campaign generated yet.</p><div class="notice" id="provider-status" role="status">Checking media generation readiness…</div>
     </section>
   </div>
+  <section class="panel" id="local-video-composer" style="margin-top:15px">
+    <h2>03 · Free local video composer</h2>
+    <div class="notice">Creates a downloadable WebM from your storyboard and optional reference images directly in this browser. No provider, upload, subscription, or publishing is used. This is a video editor, not AI-generated moving scenes.</div>
+    <div class="actions">
+      <button type="button" id="render-local-video">Render storyboard video</button>
+      <button type="button" class="secondary" id="download-local-video" disabled>Download WebM video</button>
+    </div>
+    <p class="muted" id="local-video-status" role="status">Create a campaign storyboard first. Rendering runs locally on this device.</p>
+    <video id="local-video-preview" controls playsinline hidden style="width:100%;max-height:520px;border-radius:12px;background:#080d18"></video>
+  </section>
   <p class="footer">EPLER AI · Campaign planning MVP · Projects are kept in this page until exported. No automatic upload or publishing.</p>
 </main>
 <script src="media-studio.js" defer></script>
+<script src="media-renderer.js" defer></script>
 </body></html>
