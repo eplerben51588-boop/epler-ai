@@ -16,7 +16,7 @@ async function hash(token: string): Promise<string> {
     .replaceAll("=", "");
 }
 
-function mockDb(rows: Array<Record<string, unknown>>) {
+function mockDb(rows: Array<Record<string, unknown>>, auditRows: Array<Record<string, unknown>> = []) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const db = {
     prepare(sql: string) {
@@ -44,6 +44,9 @@ function mockDb(rows: Array<Record<string, unknown>>) {
             },
             all: async () => {
               calls.push({ sql, values });
+              if (sql.includes("FROM app_permission_audit")) {
+                return { results: auditRows.filter(row => row.owner_id === values[0]) };
+              }
               if (sql.includes("SELECT permission_id FROM app_permissions")) {
                 return { results: [] };
               }
@@ -146,6 +149,22 @@ describe("authenticated Worker owner isolation", () => {
           call.values[0] === "owner-a",
       ),
     ).toBe(true);
+  });
+
+  it("lists only the current owner's permission audit events", async () => {
+    const token = "owner-a-audit-session";
+    owners.set(await hash(token), "owner-a");
+    const { db, calls } = mockDb([], [
+      { audit_id: "audit-a", permission_id: "grant-a", owner_id: "owner-a", event: "approved", occurred_at: "2026-12-26T10:00:00.000Z", provider: "gmail", account_id: "a@test.invalid" },
+      { audit_id: "audit-b", permission_id: "grant-b", owner_id: "owner-b", event: "revoked", occurred_at: "2026-12-26T11:00:00.000Z", provider: "gmail", account_id: "b@test.invalid" }
+    ]);
+    const response = await worker.fetch(req("/api/app-permissions", token), { MEDIA_DB: db } as Env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { audit: Array<{ auditId: string; accountId: string }> };
+    expect(body.audit.map(event => event.auditId)).toEqual(["audit-a"]);
+    expect(body.audit.some(event => event.accountId === "b@test.invalid")).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM app_permission_audit") &&
+      call.sql.includes("WHERE a.owner_id = ?") && call.values[0] === "owner-a")).toBe(true);
   });
 
   it.each(["approve", "deny", "revoke"] as const)(
