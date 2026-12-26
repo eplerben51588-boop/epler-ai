@@ -77,6 +77,16 @@
         <div class="actions"><button id="create-slideshow" type="button">Create local video</button><a id="download-slideshow" class="linkbtn secondary hidden" download="epler-slideshow.webm">Download WebM</a></div>
         <p id="slideshow-status" class="media-status" role="status">Creates a silent WebM video from your photos. No cloud video provider or paid service is used.</p>
       </section>
+      <section class="scene" id="script-storyboard-studio">
+        <h3>Script-to-Storyboard Planner · local draft</h3>
+        <p class="muted">Turn a short script into editable scene cards with estimated durations, shot suggestions, visual directions, and transition notes. This is a deterministic rule-based helper, not generative AI; no text is sent to a server.</p>
+        <label for="storyboard-script">Video script</label>
+        <textarea id="storyboard-script" maxlength="5000" placeholder="Paste a short video script. Each sentence becomes a scene draft."></textarea>
+        <div class="actions"><button id="storyboard-generate" type="button">Create scene draft</button><button id="storyboard-export-json" type="button" class="secondary" disabled>Export storyboard JSON</button><button id="storyboard-export-csv" type="button" class="secondary" disabled>Export storyboard CSV</button></div>
+        <p id="storyboard-count" class="media-status">No scenes created.</p>
+        <p id="storyboard-status" class="media-status" role="status">Review and edit every generated scene before production.</p>
+        <div id="storyboard-scenes"></div>
+      </section>
       <section class="scene" id="audio-subtitle-studio">
         <h3>AI Audio & Subtitle Studio · free on-device tools</h3>
         <p class="muted">Use browser voices for narration, generate synchronized draft captions from your script, and create original instrumental music and sound effects locally. No audio is uploaded.</p>
@@ -248,4 +258,5 @@
 <script src="media-studio.js" defer></script>
 <script src="media-tools.js" defer></script>
 <script type="module" src="media-audio.js"></script>
+<script type="module" src="media-storyboard.js"></script>
 </body></html>
