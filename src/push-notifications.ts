@@ -4,6 +4,7 @@ import { requireSessionOwner } from "./auth";
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 type DeliveryRow={alert_id:string;device_token:string;owner_id:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
 type GoogleToken={access_token:string;expires_in:number;token_type:string};
+export const PUSH_DELIVERY_SELECT_SQL = "SELECT d.alert_id,d.device_token,a.owner_id,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id JOIN market_alert_push_devices p ON p.device_token=d.device_token AND p.owner_id=a.owner_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30";
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
 export function isUnregisteredFirebaseToken(status:number,responseBody:string):boolean{
  if(status!==400&&status!==404)return false;
@@ -76,7 +77,7 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
  const expiredBefore=new Date(now.getTime()-24*60*60_000).toISOString();
  await env.MEDIA_DB.prepare("UPDATE market_alert_push_deliveries SET status='failed',last_error='Alert expired before push delivery' WHERE status='pending' AND alert_id IN (SELECT alert_id FROM market_alert_events WHERE created_at<?)")
   .bind(expiredBefore).run();
- const due=await env.MEDIA_DB.prepare("SELECT d.alert_id,d.device_token,a.owner_id,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id JOIN market_alert_push_devices p ON p.device_token=d.device_token AND p.owner_id=a.owner_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30")
+ const due=await env.MEDIA_DB.prepare(PUSH_DELIVERY_SELECT_SQL)
   .bind(now.toISOString(),expiredBefore).all<DeliveryRow>();
  let sent=0,failed=0,pending=0,accessToken:string;
  try{accessToken=await googleAccessToken(env)}catch{return{sent:0,failed:0,pending:(due.results||[]).length}}
