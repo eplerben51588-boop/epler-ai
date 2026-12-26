@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL } from "./push-notifications";
+import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL, DELETE_INVALID_TOKEN_SQL } from "./push-notifications";
 
 describe("Firebase registration token validation",()=>{
   it("accepts a plausible bounded Firebase token",()=>{
@@ -161,7 +161,6 @@ describe("push outbox account isolation",()=>{
   });
 
   it("removes an invalid FCM token only for the alert's owner",()=>{
-    const sourceDelete="DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?";
-    expect(sourceDelete).toContain("owner_id=?");
+    expect(DELETE_INVALID_TOKEN_SQL).toBe("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?");
   });
 });
