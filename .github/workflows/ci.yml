@@ -203,7 +203,7 @@ jobs:
           base="https://epler-ai-preview.eplerben51588.workers.dev"
           curl --fail --silent --show-error "$base/api/media/capabilities" -o /tmp/epler-media-capabilities.json
           node -e 'const x=require("/tmp/epler-media-capabilities.json"); const image=x.capabilities?.find(c=>c.kind==="image"); if(x.canGenerateImages!==false || image?.available!==false) { console.error("Image generation unexpectedly enabled in preview."); process.exit(1); } console.log("Preview image generation correctly remains locked.");'
-          status="$(curl --silent --output /tmp/epler-image-auth.json --write-out "%{http_code}" --request POST "$base/api/media/generate-image" --header "content-type: application/json" --data '{"prompt":"CI lock test; do not generate"}')"
+          status="$(curl --silent --output /tmp/epler-image-auth.json --write-out "%{http_code}" --request POST "$base/api/media/generate-image" --header "content-type: application/json" --header "Origin: $base" --data '{"prompt":"CI lock test; do not generate"}')"
           if [ "$status" != "401" ]; then
             echo "Expected unauthenticated image-generation request to return 401, got $status"
             cat /tmp/epler-image-auth.json
