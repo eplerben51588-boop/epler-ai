@@ -170,6 +170,9 @@ export default {
         await env.MEDIA_DB.prepare(
           "INSERT INTO mission_tasks (mission_id, owner_id, goal, steps_json, status, approval_status, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', 'pending', ?, ?)"
         ).bind(missionId, owner.ownerId, goal, JSON.stringify(steps.map((step: string) => step.trim())), now, now).run();
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_events (event_id, mission_id, owner_id, event_type, details_json, created_at) VALUES (?, ?, ?, 'mission_created', ?, ?)"
+        ).bind(crypto.randomUUID(), missionId, owner.ownerId, JSON.stringify({ stepCount: steps.length }), now).run();
         return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
           note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
       }
@@ -184,6 +187,9 @@ export default {
           "UPDATE mission_tasks SET approval_status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status = 'draft' AND approval_status = 'pending'"
         ).bind(decision, now, approvalMatch[1], owner.ownerId).run();
         if (!result.meta.changes) return json({ error: "Mission not found or its approval has already been decided." }, 409);
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_events (event_id, mission_id, owner_id, event_type, details_json, created_at) VALUES (?, ?, ?, ?, '{}', ?)"
+        ).bind(crypto.randomUUID(), approvalMatch[1], owner.ownerId, decision, now).run();
         return json({ missionId: approvalMatch[1], approvalStatus: decision, executionStarted: false,
           note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
       }
@@ -211,6 +217,13 @@ export default {
             "UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status NOT IN ('cancelled','failed')"
           ).bind(nextStatus, now, mission.mission_id, owner.ownerId)
         ]);
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_events (event_id, mission_id, owner_id, event_type, details_json, created_at) VALUES (?, ?, ?, 'progress_updated', ?, ?)"
+        ).bind(crypto.randomUUID(), mission.mission_id, owner.ownerId, JSON.stringify({
+          completed: progress.filter((step) => step.state === "completed").length,
+          skipped: progress.filter((step) => step.state === "skipped").length,
+          total: progress.length
+        }), now).run();
         return json({ missionId: mission.mission_id, status: nextStatus, progress, executionStarted: false,
           note: "Progress was recorded manually. No steps, external actions, or connected accounts were executed." });
       }
@@ -221,7 +234,25 @@ export default {
           "UPDATE mission_tasks SET status = 'cancelled', updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status IN ('draft','queued','running')"
         ).bind(now, cancelMatch[1], owner.ownerId).run();
         if (!result.meta.changes) return json({ error: "Mission not found or no longer cancellable." }, 409);
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_events (event_id, mission_id, owner_id, event_type, details_json, created_at) VALUES (?, ?, ?, 'cancelled', '{}', ?)"
+        ).bind(crypto.randomUUID(), cancelMatch[1], owner.ownerId, now).run();
         return json({ cancelled: true, missionId: cancelMatch[1] });
+      }
+      const eventsMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/events$/i);
+      if (eventsMatch && request.method === "GET") {
+        const mission = await env.MEDIA_DB.prepare(
+          "SELECT mission_id FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(eventsMatch[1], owner.ownerId).first();
+        if (!mission) return json({ error: "Mission not found." }, 404);
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT event_id, event_type, details_json, created_at FROM mission_events WHERE mission_id = ? AND owner_id = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(eventsMatch[1], owner.ownerId).all();
+        return json({ events: (rows.results || []).map((row: Record<string, unknown>) => ({
+          eventId: row.event_id, type: row.event_type,
+          details: (() => { try { return JSON.parse(String(row.details_json || "{}")); } catch { return {}; } })(),
+          createdAt: row.created_at
+        })) });
       }
       return json({ error: "Mission route not found." }, 404);
     }
