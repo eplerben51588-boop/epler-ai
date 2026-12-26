@@ -74,6 +74,8 @@ jobs:
           node --check public/media-tools.js
           node --input-type=module --check < public/media-audio.js
           node --input-type=module --check < public/media-audio-core.js
+          node --input-type=module --check < public/media-storyboard.js
+          node --input-type=module --check < public/media-storyboard-core.js
           node --check public/permissions.js
           node --check public/memory.js
           node --check public/missions.js
