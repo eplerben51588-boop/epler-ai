@@ -625,3 +625,25 @@ This stage provides browser-device voice preview, optional browser speech recogn
 - [ ] Implement an offline speech-to-text model only after a free, redistributable, Android-compatible model and its device resource requirements are verified.
 
 - [x] Add unit coverage for subtitle sentence splitting, monotonic cue timing, Unicode text, SRT/WebVTT formatting, and empty input.
+
+
+### Media Studio continuation — 2026-12-27
+
+- [x] Harden the local audio mixer: detect Web Audio support, avoid constructing an AudioContext when no mix sources are selected, bound gain values, and provide idempotent cleanup.
+- [x] Add optional source-video audio capture to corrected WebM exports when the browser exposes a capturable media-element audio track.
+- [x] Add optional separate narration/music mixing to corrected source-video exports; original audio remains a separate opt-in track.
+- [x] Add optional current-cue subtitle burn-in to corrected source-video exports, in addition to slideshow caption burn-in.
+- [x] Add editable subtitle cue start/end times and text, cue removal, and SRT/WebVTT file import.
+- [x] Extract SRT/WebVTT parsing into a pure module and add tests for timestamp precision, cue identifiers, Unicode, malformed cues, and reversed intervals.
+- [x] Add a local script-to-storyboard planner with editable scene narration, visual direction, shot type, duration, transition notes, reordering, removal, and JSON/CSV export.
+- [x] Label the storyboard planner accurately as a deterministic rule-based draft, not generative AI; scripts remain in the browser.
+- [x] Add unit tests for storyboard sentence splitting, shot suggestions, duration bounds, scene cap, and CSV escaping.
+- [ ] Add browser-level tests with synthetic audio/video streams to verify actual MediaRecorder output tracks, source-audio preservation, audio mixing, and subtitle rendering.
+- [ ] Verify WebM codec/Opus track behavior across supported Android browsers and test the audio mixer on the TECNO Camon 50 Ultra.
+- [ ] Add gain automation/fades and investigate safe synchronization when narration is shorter or longer than the video.
+- [ ] Evaluate a free, redistributable offline speech-to-text model for Android; do not claim offline recognition until model, licensing, size, and device performance are validated.
+- [ ] Add subtitle translation only after a free, redistributable local/offline model is selected and tested.
+- [ ] Verify all media editing workflows on a physical TECNO device. CI syntax/unit/emulator results are not hardware media acceptance.
+- [ ] Keep genuine text-to-video/image-to-video generation unavailable unless a no-card, genuinely free provider or performant local model is verified; do not route to paid trials or metered fallbacks.
+
+Implementation note: source-video audio capture and mixed-track export depend on browser captureStream, Web Audio, and MediaRecorder support. When unsupported, the UI reports that audio could not be captured; no upload or paid service is used. This code is not yet verified by browser integration tests or on the physical phone.
