@@ -53,9 +53,11 @@
         <div class="range-row"><label for="photo-brightness">Brightness</label><output id="photo-brightness-value">100%</output><input id="photo-brightness" type="range" min="50" max="160" value="100"></div>
         <div class="range-row"><label for="photo-contrast">Contrast</label><output id="photo-contrast-value">100%</output><input id="photo-contrast" type="range" min="50" max="180" value="100"></div>
         <div class="range-row"><label for="photo-saturation">Saturation</label><output id="photo-saturation-value">100%</output><input id="photo-saturation" type="range" min="0" max="180" value="100"></div>
+        <div class="range-row"><label for="photo-sharpness">Sharpening</label><output id="photo-sharpness-value">0%</output><input id="photo-sharpness" type="range" min="0" max="100" value="0"></div>
+        <div class="range-row"><label for="photo-denoise">Noise smoothing</label><output id="photo-denoise-value">0%</output><input id="photo-denoise" type="range" min="0" max="50" value="0"></div>
         <canvas id="photo-canvas" class="media-output" width="720" height="480" aria-label="Enhanced photo preview"></canvas>
         <div class="actions"><button id="download-photo" type="button" class="secondary" disabled>Export enhanced photo</button></div>
-        <p id="photo-status" class="media-status" role="status">Adjustments are reversible and processed on this device. This is conventional image correction, not AI deblurring or recovery of missing detail.</p>
+        <p id="photo-status" class="media-status" role="status">Brightness, contrast, saturation, light spatial noise smoothing, and unsharp-mask sharpening run locally. These are basic filters, not AI restoration; they cannot recover missing detail.</p>
       </section>
       <section class="scene">
         <h3>Slideshow video creator · on-device</h3>
