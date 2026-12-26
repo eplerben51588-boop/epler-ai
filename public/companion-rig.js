@@ -273,7 +273,7 @@ function applyGesture(time) {
   // Gentle chest motion follows a slow breathing rhythm, with a slight forward
   // attention lean while listening and a restrained upright pose while speaking.
   const breath = reducedMotion ? 0 : Math.sin(time * 0.0018) * 0.008;
-  const attentionLean = currentState === "listening" ? 0.012 : currentState === "thinking" ? -0.006 : 0;
+  const attentionLean = reducedMotion ? 0 : currentState === "listening" ? 0.012 : currentState === "thinking" ? -0.006 : 0;
   if (bones.torso_joint_2) {
     targets.set("torso_joint_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(breath + attentionLean, 0, 0)));
   }
@@ -383,7 +383,11 @@ async function start() {
         headPivot.quaternion.slerp(headTarget, 0.16);
       }
     } else {
+      // Restore a neutral, motion-free pose immediately when reduced motion is enabled.
       applyGesture(time);
+      bodyRoot.position.y = -0.99;
+      bodyRoot.rotation.set(0, 0, 0);
+      if (headPivot) headPivot.quaternion.identity();
     }
     if (mouth) {
       const amount = currentState === "speaking"
