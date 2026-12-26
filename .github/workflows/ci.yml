@@ -72,6 +72,7 @@ jobs:
           node --input-type=module --check < public/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
           node --check public/media-studio.js
           node --check public/media-image-generator.js
+          node --check public/media-renderer.js
           node --check public/permissions.js
           node --check public/memory.js
           node --check public/missions.js
