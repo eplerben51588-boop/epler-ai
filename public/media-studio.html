@@ -78,8 +78,9 @@
         <div class="range-row"><label for="video-contrast">Contrast</label><output id="video-contrast-value">100%</output><input id="video-contrast" type="range" min="60" max="170" value="100"></div>
         <div class="range-row"><label for="video-saturation">Saturation</label><output id="video-saturation-value">100%</output><input id="video-saturation" type="range" min="0" max="170" value="100"></div>
         <video id="video-preview" class="media-output" controls playsinline muted></video>
+        <label class="platforms"><input id="video-include-audio" type="checkbox"> Include original audio (the video will play sound during export)</label>
         <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
-        <p id="video-status" class="media-status" role="status">Applies basic color correction and a fixed center crop. Audio is not included in the export. Advanced AI restoration and motion-tracking stabilization are not yet implemented.</p>
+        <p id="video-status" class="media-status" role="status">Applies basic color correction and a fixed center crop. Original audio can be included by explicit opt-in when this browser exposes an audio track. Advanced AI restoration and motion-tracking stabilization are not yet implemented.</p>
       </section>
     </div>
   </section>
