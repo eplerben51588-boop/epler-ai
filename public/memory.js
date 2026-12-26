@@ -1,6 +1,7 @@
 const form=document.getElementById("memory-form");
 const statusBox=document.getElementById("status");
 const items=document.getElementById("items");
+const deletedItems=document.getElementById("deleted-items");
 function status(message){statusBox.textContent=message}
 async function api(path,options={}){
   const response=await fetch(path,{...options,headers:{"content-type":"application/json",...(options.headers||{})},cache:"no-store"});
@@ -69,9 +70,27 @@ function render(memories){
     card.append(title,category,body,edit,history,remove,historyPanel);items.append(card);
   }
 }
+function renderRecoverable(memories){
+  deletedItems.replaceChildren();
+  if(!memories.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No recoverable deleted memories.";deletedItems.append(empty);return}
+  for(const memory of memories){
+    const card=document.createElement("article");card.className="memory";
+    const title=document.createElement("h3");title.textContent=memory.title;
+    const body=document.createElement("p");body.textContent=memory.content;
+    const date=document.createElement("small");date.className="muted";date.textContent="Deleted version saved: "+memory.created_at;
+    const restore=actionButton("Restore deleted memory","secondary",async()=>{
+      if(!confirm("Restore this deleted memory to your Memory Vault?"))return;
+      try{await api("/api/memory/"+memory.memory_id+"/restore/"+memory.revision_id,{method:"POST",body:"{}"});await load();status("Deleted memory restored.");}
+      catch(error){status(error.message)}
+    });
+    card.append(title,body,date,restore);deletedItems.append(card);
+  }
+}
 async function load(){
-  try{const data=await api("/api/memory");render(data.memories||[])}
-  catch(error){render([]);status(error.message)}
+  try{
+    const [data,recoverable]=await Promise.all([api("/api/memory"),api("/api/memory/recoverable")]);
+    render(data.memories||[]);renderRecoverable(recoverable.memories||[]);
+  }catch(error){render([]);renderRecoverable([]);status(error.message)}
 }
 async function loadSettings(){
   try{const data=await api("/api/memory/settings");document.getElementById("revision-limit").value=String(data.revisionLimit);document.getElementById("retention-days").value=String(data.retentionDays)}
@@ -114,5 +133,4 @@ document.getElementById("save-retention").addEventListener("click",async()=>{
   try{await api("/api/memory/settings",{method:"PUT",body:JSON.stringify({revisionLimit,retentionDays})});status("Version history retention policy saved.");}
   catch(error){status(error.message)}
 });
-document.getElementById("refresh").addEventListener("click",load);
 load();loadSettings();
