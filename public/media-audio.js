@@ -81,6 +81,33 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
     status("transcription-status","This browser does not expose SpeechRecognition. Use a supported browser or enter the script manually; no cloud transcription fallback is enabled.");
   }
 
+  let narrationAudioUrl="";
+  $("narration-audio-input").addEventListener("change",()=>{
+    const file=$("narration-audio-input").files?.[0];if(!file)return;
+    if(file.size>80*1024*1024){status("audio-mix-status","Choose a narration file smaller than 80 MB for phone memory safety.");$("narration-audio-input").value="";return;}
+    if(!file.type.startsWith("audio/")){status("audio-mix-status","Choose a supported audio file.");return;}
+    if(narrationAudioUrl)URL.revokeObjectURL(narrationAudioUrl);
+    narrationAudioUrl=URL.createObjectURL(file);
+    const player=$("narration-audio-preview");player.src=narrationAudioUrl;player.hidden=false;player.load();
+    status("audio-mix-status","Narration recording loaded locally. It can be mixed with generated music into a slideshow export.");
+  });
+  // Shared local audio mixer used by the slideshow exporter. Sources are cloned so each export gets a fresh AudioContext.
+  window.eplerCreateAudioMix=async(duration)=>{
+    const context=new AudioContext(),destination=context.createMediaStreamDestination(),sources=[];
+    for(const [id,gainId,loop] of [["music-preview","mix-music-gain",true],["narration-audio-preview","mix-voice-gain",false]]){
+      const original=$(id);if(!original||!original.src)continue;
+      const clone=new Audio(original.src);clone.loop=loop;clone.preload="auto";
+      const source=context.createMediaElementSource(clone),gain=context.createGain();
+      gain.gain.value=Number($(gainId).value)/100;
+      source.connect(gain);gain.connect(destination);sources.push({clone,gain});
+    }
+    if(!sources.length){await context.close();return null;}
+    return {
+      stream:destination.stream,
+      async start(){await context.resume();await Promise.all(sources.map(({clone})=>{clone.currentTime=0;return clone.play();}));},
+      async stop(){sources.forEach(({clone})=>{clone.pause();clone.src="";});destination.stream.getTracks().forEach(track=>track.stop());await context.close();}
+    };
+  };
   function loadVoices(){
     const select=$("narration-voice"),voices=window.speechSynthesis?.getVoices?.()||[];
     select.replaceChildren();
