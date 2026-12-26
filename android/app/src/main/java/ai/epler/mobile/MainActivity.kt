@@ -43,20 +43,30 @@ class MainActivity : Activity() {
         return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
     }
 
-    private fun publishNativeSpeechState(state: String) {
+    @Volatile private var activeSpeechUtteranceId: String? = null
+
+    private fun publishNativeSpeechState(state: String, utteranceId: String) {
         if (!::webView.isInitialized) return
         runOnUiThread {
-            if (isTrustedPage()) {
-                webView.evaluateJavascript("window.eplerNativeSpeechState && window.eplerNativeSpeechState(" + JSONObject.quote(state) + ")", null)
+            if (isTrustedPage() && activeSpeechUtteranceId == utteranceId) {
+                webView.evaluateJavascript(
+                    "window.eplerNativeSpeechState && window.eplerNativeSpeechState(" +
+                        JSONObject.quote(state) + "," + JSONObject.quote(utteranceId) + ")",
+                    null
+                )
             }
         }
     }
 
-    private fun publishNativeSpeechProgress(start: Int, end: Int) {
+    private fun publishNativeSpeechProgress(start: Int, end: Int, utteranceId: String) {
         if (!::webView.isInitialized || start < 0 || end < start) return
         runOnUiThread {
-            if (isTrustedPage()) {
-                webView.evaluateJavascript("window.eplerNativeSpeechProgress && window.eplerNativeSpeechProgress($start,$end)", null)
+            if (isTrustedPage() && activeSpeechUtteranceId == utteranceId) {
+                webView.evaluateJavascript(
+                    "window.eplerNativeSpeechProgress && window.eplerNativeSpeechProgress($start,$end," +
+                        JSONObject.quote(utteranceId) + ")",
+                    null
+                )
             }
         }
     }
@@ -168,17 +178,28 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun speak(text: String): Boolean {
-            if (!isTrustedPage() || text.isBlank() || text.length > 4000) return false
+        fun speak(text: String, utteranceId: String): Boolean {
+            if (!isTrustedPage() || text.isBlank() || text.length > 4000 ||
+                utteranceId.isBlank() || utteranceId.length > 64) return false
             return try {
                 val engine = textToSpeech ?: return false
-                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "epler-ai-reply") != TextToSpeech.ERROR
-            } catch (_: Exception) { false }
+                activeSpeechUtteranceId = utteranceId
+                val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                if (result == TextToSpeech.ERROR && activeSpeechUtteranceId == utteranceId) {
+                    activeSpeechUtteranceId = null
+                }
+                result != TextToSpeech.ERROR
+            } catch (_: Exception) {
+                if (activeSpeechUtteranceId == utteranceId) activeSpeechUtteranceId = null
+                false
+            }
         }
 
         @JavascriptInterface
         fun stopSpeech(): Boolean {
             if (!isTrustedPage()) return false
+            // Invalidate first so delayed callbacks cannot reset a newer utterance.
+            activeSpeechUtteranceId = null
             textToSpeech?.stop()
             return true
         }
@@ -223,14 +244,37 @@ class MainActivity : Activity() {
                     engine.setPitch(0.92f)
                     engine.setSpeechRate(0.96f)
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) = publishNativeSpeechState("speaking")
-                        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                            publishNativeSpeechProgress(start, end)
+                        override fun onStart(utteranceId: String?) {
+                            utteranceId?.let { publishNativeSpeechState("speaking", it) }
                         }
-                        override fun onDone(utteranceId: String?) = publishNativeSpeechState("idle")
-                        override fun onStop(utteranceId: String?, interrupted: Boolean) = publishNativeSpeechState("idle")
+                        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                            utteranceId?.let { publishNativeSpeechProgress(start, end, it) }
+                        }
+                        override fun onDone(utteranceId: String?) {
+                            utteranceId?.let {
+                                if (activeSpeechUtteranceId == it) {
+                                    activeSpeechUtteranceId = null
+                                    publishNativeSpeechState("idle", it)
+                                }
+                            }
+                        }
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            utteranceId?.let {
+                                if (activeSpeechUtteranceId == it) {
+                                    activeSpeechUtteranceId = null
+                                    publishNativeSpeechState("idle", it)
+                                }
+                            }
+                        }
                         @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) = publishNativeSpeechState("idle")
+                        override fun onError(utteranceId: String?) {
+                            utteranceId?.let {
+                                if (activeSpeechUtteranceId == it) {
+                                    activeSpeechUtteranceId = null
+                                    publishNativeSpeechState("idle", it)
+                                }
+                            }
+                        }
                     })
                 }
             }
