@@ -100,6 +100,9 @@
           </div>
           <p id="transcription-status" class="media-status" role="status">Speech recognition availability depends on the browser, device, language, and network. No paid EPLER provider is used.</p>
         </div>
+        <label for="subtitle-import">Import existing subtitles (SRT or WebVTT)</label>
+        <input id="subtitle-import" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip">
+        <p class="muted">Edit each cue's start/end time and text below, remove unwanted cues, then export SRT/WebVTT.</p>
         <div id="subtitle-preview" class="plan-result" aria-live="polite">Your timed subtitle preview will appear here.</div>
         <div class="actions">
           <button id="make-subtitles" type="button" class="secondary">Generate timed subtitles</button>
@@ -149,8 +152,10 @@
         <div class="range-row"><label for="video-denoise">Spatial noise smoothing</label><output id="video-denoise-value">0%</output><input id="video-denoise" type="range" min="0" max="40" value="0"></div>
         <video id="video-preview" class="media-output" controls playsinline muted></video>
         <label class="platforms"><input id="video-include-audio" type="checkbox"> Include original audio (the video will play sound during export)</label>
+        <label class="platforms"><input id="video-mix-audio" type="checkbox"> Mix selected narration recording and background music into this video</label>
+        <label class="platforms"><input id="video-burn-captions" type="checkbox"> Burn current subtitle cues into this video export</label>
         <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
-        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, and a fixed center crop. Export is capped at 960px wide and 24fps to reduce phone load. Original audio is opt-in. This is not temporal denoising, AI deblur, or motion stabilization.</p>
+        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, and a fixed center crop. Export is capped at 960px wide and 24fps to reduce phone load. Original audio, additional narration/music, and subtitle burn-in are optional. This is not temporal denoising, AI deblur, or motion stabilization.</p>
       </section>
     </div>
   </section>
