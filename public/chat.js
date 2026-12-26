@@ -291,6 +291,55 @@ function trimChatHistory() {
   if (chatHistory[0]?.role === "assistant") chatHistory.shift();
 }
 
+const CHAT_SESSION_STORAGE_KEY = "epler-ai-chat-session-v1";
+
+function persistChatHistory() {
+  try {
+    const safeHistory = chatHistory
+      .filter((item) => item && (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" && item.content.trim())
+      .slice(-MAX_CHAT_HISTORY_MESSAGES)
+      .map((item) => ({ role: item.role, content: item.content.slice(0, 12_000) }));
+    sessionStorage.setItem(CHAT_SESSION_STORAGE_KEY, JSON.stringify(safeHistory));
+  } catch (error) {
+    // Storage can be disabled or full; chat must remain usable without it.
+    console.warn("EPLER AI could not preserve this tab's conversation:", error);
+  }
+}
+
+function restoreChatHistory() {
+  try {
+    const raw = sessionStorage.getItem(CHAT_SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("Invalid saved conversation");
+    chatHistory = parsed
+      .filter((item) => item && typeof item === "object" &&
+        (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" && item.content.trim().length > 0)
+      .slice(-MAX_CHAT_HISTORY_MESSAGES)
+      .map((item) => ({ role: item.role, content: item.content.slice(0, 12_000) }));
+    trimChatHistory();
+    if (!chatHistory.length) {
+      sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
+      return;
+    }
+    chatMessages.replaceChildren();
+    for (const item of chatHistory) renderMessage(item.role, item.content);
+    const lastAssistant = [...chatHistory].reverse().find((item) => item.role === "assistant");
+    lastAssistantReply = lastAssistant?.content || "";
+  } catch (error) {
+    chatHistory = [];
+    try { sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY); } catch {}
+    console.warn("EPLER AI discarded an invalid saved conversation:", error);
+  }
+}
+
+function discardChatHistory() {
+  chatHistory = [];
+  try { sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY); } catch {}
+}
+
 userInput.addEventListener("input", () => {
   userInput.style.height = "auto";
   userInput.style.height = Math.min(userInput.scrollHeight, 180) + "px";
@@ -446,7 +495,7 @@ function clearConversation() {
   stopCompanionSpeech("A fresh conversation. I'm ready.");
   lastAssistantReply = "";
   if (isProcessing) return;
-  chatHistory = [];
+  discardChatHistory();
   chatMessages.replaceChildren();
   renderMessage("assistant", welcomeMessage);
   userInput.focus();
@@ -472,12 +521,14 @@ async function checkConnection() {
     if (!sessionResponse.ok) throw new Error("Session check unavailable");
     const session = await sessionResponse.json();
     if (session.authenticated !== true) {
+      discardChatHistory();
       statusIndicator.textContent = "SIGN IN REQUIRED";
       statusIndicator.dataset.state = "error";
       window.location.replace("/auth.html");
       return;
     }
 
+    restoreChatHistory();
     statusIndicator.textContent = "SYSTEM READY";
     statusIndicator.dataset.state = "ready";
   } catch {
@@ -586,6 +637,7 @@ async function sendMessage() {
     } else {
       chatHistory.push({ role: "assistant", content: responseText });
       trimChatHistory();
+      persistChatHistory();
       lastAssistantReply = responseText;
     }
   } catch (error) {
