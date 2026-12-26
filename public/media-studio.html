@@ -18,6 +18,12 @@
     .footer{color:#7185a3;text-align:center;font-size:.72rem;margin:18px 0}.hidden{display:none!important}
     .platforms{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}.platforms label{display:flex;align-items:center;gap:6px;margin:0}.platforms input{width:auto}
     .plan-result{margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:13px;background:#0a1529;line-height:1.55;font-size:.86rem;white-space:pre-wrap}
+    .media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:15px}
+    .media-output{display:block;width:100%;max-height:430px;object-fit:contain;background:#07101f;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+    .range-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.range-row input{padding:0}.range-row output{color:var(--cyan);font-size:.75rem}
+    .media-status{font-size:.8rem;line-height:1.45;color:var(--muted);margin-top:10px;white-space:pre-wrap}
+    @media(max-width:760px){.media-grid{grid-template-columns:1fr}}
+
     @media(max-width:760px){.layout{grid-template-columns:1fr}.top{align-items:flex-start}.pill{white-space:nowrap}}@media(max-width:420px){.two{grid-template-columns:1fr}.panel{padding:14px}}
   </style>
 </head>
@@ -29,6 +35,52 @@
   </header>
   <h1>Product Advertisement Studio</h1>
   <p class="intro">Build an ad campaign brief, create a scene-by-scene storyboard, and export an editable project package. This first studio release creates production-ready planning assets; video rendering and AI media-provider connections are not yet enabled.</p>
+  <section class="panel" style="margin-bottom:15px" id="media-tools">
+    <h2>AI Image & Local Video Studio</h2>
+    <div class="notice">Free-only mode. AI image generation uses the Cloudflare Workers Free allocation with a two-image daily app limit. It stays disabled until the owner explicitly confirms the account is on Workers Free and enables the feature. Photo enhancement and video creation below run locally in this browser; files are not uploaded.</div>
+    <div class="media-grid">
+      <section class="scene">
+        <h3>AI image generation</h3>
+        <label for="image-prompt">Describe the image</label>
+        <textarea id="image-prompt" maxlength="1200" placeholder="A premium studio product photograph of..."></textarea>
+        <div class="actions"><button id="generate-image" type="button">Generate image</button><button id="download-generated-image" type="button" class="secondary" disabled>Download image</button></div>
+        <img id="generated-image" class="media-output" alt="Generated image preview" hidden>
+        <p id="image-generation-status" class="media-status" role="status">Sign in and enable the free-plan feature before generation is available.</p>
+      </section>
+      <section class="scene">
+        <h3>Photo enhancement · on-device</h3>
+        <label for="photo-input">Choose a photo</label><input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="range-row"><label for="photo-brightness">Brightness</label><output id="photo-brightness-value">100%</output><input id="photo-brightness" type="range" min="50" max="160" value="100"></div>
+        <div class="range-row"><label for="photo-contrast">Contrast</label><output id="photo-contrast-value">100%</output><input id="photo-contrast" type="range" min="50" max="180" value="100"></div>
+        <div class="range-row"><label for="photo-saturation">Saturation</label><output id="photo-saturation-value">100%</output><input id="photo-saturation" type="range" min="0" max="180" value="100"></div>
+        <canvas id="photo-canvas" class="media-output" width="720" height="480" aria-label="Enhanced photo preview"></canvas>
+        <div class="actions"><button id="download-photo" type="button" class="secondary" disabled>Export enhanced photo</button></div>
+        <p id="photo-status" class="media-status" role="status">Adjustments are reversible and processed on this device. This is conventional image correction, not AI deblurring or recovery of missing detail.</p>
+      </section>
+      <section class="scene">
+        <h3>Slideshow video creator · on-device</h3>
+        <label for="slideshow-images">Choose 2–12 photos</label><input id="slideshow-images" type="file" accept="image/*" multiple>
+        <div class="two">
+          <div><label for="slideshow-format">Video format</label><select id="slideshow-format"><option value="portrait">Portrait 9:16</option><option value="square">Square 1:1</option><option value="landscape">Landscape 16:9</option></select></div>
+          <div><label for="slideshow-seconds">Seconds per photo</label><select id="slideshow-seconds"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="4">4 seconds</option><option value="5">5 seconds</option></select></div>
+        </div>
+        <label for="slideshow-title">Opening title (optional)</label><input id="slideshow-title" maxlength="90" placeholder="Your campaign headline">
+        <canvas id="slideshow-canvas" class="media-output" width="720" height="1280" aria-label="Slideshow video frame preview"></canvas>
+        <div class="actions"><button id="create-slideshow" type="button">Create local video</button><a id="download-slideshow" class="linkbtn secondary hidden" download="epler-slideshow.webm">Download WebM</a></div>
+        <p id="slideshow-status" class="media-status" role="status">Creates a silent WebM video from your photos. No cloud video provider or paid service is used.</p>
+      </section>
+      <section class="scene">
+        <h3>Basic video enhancement · on-device</h3>
+        <label for="video-input">Choose a video</label><input id="video-input" type="file" accept="video/mp4,video/webm,video/quicktime">
+        <div class="range-row"><label for="video-brightness">Brightness</label><output id="video-brightness-value">100%</output><input id="video-brightness" type="range" min="60" max="150" value="100"></div>
+        <div class="range-row"><label for="video-contrast">Contrast</label><output id="video-contrast-value">100%</output><input id="video-contrast" type="range" min="60" max="170" value="100"></div>
+        <div class="range-row"><label for="video-saturation">Saturation</label><output id="video-saturation-value">100%</output><input id="video-saturation" type="range" min="0" max="170" value="100"></div>
+        <video id="video-preview" class="media-output" controls playsinline muted></video>
+        <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
+        <p id="video-status" class="media-status" role="status">Applies basic color correction and a fixed center crop. Audio is not included in the export. Advanced AI restoration and motion-tracking stabilization are not yet implemented.</p>
+      </section>
+    </div>
+  </section>
   <section class="panel" style="margin-bottom:15px">
     <h2>00 · Recurring social video campaign planner</h2>
     <div class="notice">Choose any duration. EPLER AI calculates three video posts per day. This creates a schedule preview only; it does not generate or publish videos.</div>
@@ -116,4 +168,5 @@
   <p class="footer">EPLER AI · Campaign planning MVP · Projects are kept in this page until exported. No automatic upload or publishing.</p>
 </main>
 <script src="media-studio.js" defer></script>
+<script src="media-tools.js" defer></script>
 </body></html>
