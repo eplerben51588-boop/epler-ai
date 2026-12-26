@@ -387,3 +387,82 @@ describe("EPLER session expiry enforcement", () => {
     expect(query).toContain("s.expires_at>?");
   });
 });
+
+describe("EPLER registration and sign-in input validation", () => {
+  it("rejects invalid first-owner details before writing an account", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            return { run: async () => ({ success: true }) };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "k".repeat(48) } as Env;
+    const request = new Request("https://epler.example/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "x-epler-setup-key": "k".repeat(48),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ email: "not-an-email", password: "short" })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    expect(statements.some(sql => sql.startsWith("INSERT INTO auth_users"))).toBe(false);
+    await expect(response.json()).resolves.toEqual({
+      error: "Use a valid email and a password of 12–128 characters."
+    });
+  });
+
+  it("rejects missing and oversized sign-in credentials before database access", async () => {
+    const db = {
+      prepare() {
+        throw new Error("Database must not be queried for invalid credentials.");
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const cases = [
+      { email: "", password: "valid-password-123" },
+      { email: "owner@example.com", password: "x".repeat(129) }
+    ];
+
+    for (const credentials of cases) {
+      const request = new Request("https://epler.example/api/auth/login", {
+        method: "POST",
+        headers: { origin: "https://epler.example", "content-type": "application/json" },
+        body: JSON.stringify(credentials)
+      });
+      const response = await handleAuthRoutes(request, env, new URL(request.url));
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+    }
+  });
+
+  it("rejects oversized declared authentication request bodies", async () => {
+    const db = {
+      prepare() {
+        throw new Error("Database must not be queried for an oversized body.");
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "content-type": "application/json",
+        "content-length": "4097"
+      },
+      body: "{}"
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+  });
+});
