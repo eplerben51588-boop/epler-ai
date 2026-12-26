@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 import worker from "./index";
 import type { Env } from "./types";
 
-async function tokenHash(token: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
-  let raw = "";
-  for (const byte of bytes) raw += String.fromCharCode(byte);
-  return btoa(raw).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
 function fixture(ownerId = "owner-a", missionOwner = ownerId) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const token = "mission-activity-session";
@@ -58,11 +51,8 @@ describe("Mission Commander activity history", () => {
 
   it("does not reveal whether another owner's mission has events", async () => {
     const f = fixture("owner-a", "owner-b");
-    const token = await tokenHash(f.token);
     const response = await worker.fetch(request("/api/missions/11111111-1111-4111-8111-111111111111/events", f.token), {
-      MEDIA_DB: f.db,
-      // Test session lookup returns the authenticated owner without creating real credentials.
-      AUTH_TEST_SESSION_HASH: token
+      MEDIA_DB: f.db
     } as Env);
     expect(response.status).toBe(404);
     expect(f.calls.some(call => call.sql.includes("FROM mission_events"))).toBe(false);
