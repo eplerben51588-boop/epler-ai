@@ -76,7 +76,11 @@ class MainActivity : Activity() {
         if (!::webView.isInitialized) return
         val script = "window.eplerNativePushToken && window.eplerNativePushToken(" +
             JSONObject.quote(token ?: "") + "," + JSONObject.quote(error ?: "") + ")"
-        runOnUiThread { webView.evaluateJavascript(script, null) }
+        runOnUiThread {
+            // A token request can finish after navigation. Never expose the device token
+            // to a page outside the configured EPLER AI origin.
+            if (isTrustedPage()) webView.evaluateJavascript(script, null)
+        }
     }
 
     private fun fetchPushToken() {
@@ -374,7 +378,9 @@ class MainActivity : Activity() {
         if (requestCode == voiceRequest) {
             if (resultCode == RESULT_OK && data != null) {
                 val transcript = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                if (!transcript.isNullOrBlank() && ::webView.isInitialized) {
+                if (!transcript.isNullOrBlank() && ::webView.isInitialized && isTrustedPage()) {
+                    // Speech recognition can return after the WebView has navigated.
+                    // Keep recognized private speech scoped to the trusted app origin.
                     webView.evaluateJavascript("window.eplerNativeVoiceResult && window.eplerNativeVoiceResult(" + JSONObject.quote(transcript) + ")", null)
                 }
             }
