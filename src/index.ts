@@ -150,7 +150,7 @@ export default {
         return json({ missions: (rows.results || []).map((row: Record<string, unknown>) => ({
           missionId: row.mission_id, goal: row.goal, steps: parseScopes(row.steps_json),
           status: row.status, approvalStatus: row.approval_status,
-          progress: row.progress_json ? parseScopes(row.progress_json) : null,
+          progress: row.progress_json ? parseMissionProgress(row.progress_json) : null,
           progressUpdatedAt: row.progress_updated_at || null,
           createdAt: row.created_at, updatedAt: row.updated_at
         })) });
@@ -700,6 +700,16 @@ async function requireCampaignOwner(request: Request, env: Env): Promise<{ owner
 function parseScopes(value: unknown): string[] {
   try { const parsed = JSON.parse(String(value || "[]")); return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []; }
   catch { return []; }
+}
+
+function parseMissionProgress(value: unknown): Array<{ index: number; state: string; note?: string }> | null {
+  try {
+    const parsed: unknown = JSON.parse(String(value || "null"));
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter((item): item is { index: number; state: string; note?: string } =>
+      !!item && typeof item === "object" && Number.isInteger((item as Record<string, unknown>).index) &&
+      typeof (item as Record<string, unknown>).state === "string");
+  } catch { return null; }
 }
 async function readJsonBody(request: Request, maximumBytes: number): Promise<unknown | Response> {
   const declared = Number(request.headers.get("content-length") || "0");
