@@ -11,136 +11,237 @@ let animationFrame = 0;
 let stopped = false;
 let lastFrame = 0;
 let currentState = stage.dataset.state || "idle";
-let mixer;
-let gestureAction;
-let headBone;
+let headPivot;
 let mouth;
+let mouthCavity;
 let eyeLeft;
 let eyeRight;
-let headPivot;
+let pupilLeft;
+let pupilRight;
+let browLeft;
+let browRight;
 let bodyRoot;
+let bones = {};
+const restRotations = new Map();
 
-function makeMaterial(color, roughness = 0.72, metalness = 0.04) {
+function material(color, roughness = 0.7, metalness = 0.03) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-function addFace(headJoint) {
-  const skin = makeMaterial(0xc98f6d, 0.76);
-  const skinShadow = makeMaterial(0x9d634d, 0.8);
-  const hair = makeMaterial(0x111d2d, 0.48);
-  const eyeWhite = makeMaterial(0xf4e9dc, 0.34);
-  const iris = makeMaterial(0x263d50, 0.35);
-  const dark = makeMaterial(0x382a2a, 0.7);
-  const lips = makeMaterial(0x874d4c, 0.55);
+const palette = {
+  skin: material(0xc98f6d, 0.76),
+  skinLight: material(0xe0ad89, 0.74),
+  skinShade: material(0x995f4a, 0.8),
+  hair: material(0x101b2b, 0.48),
+  hairLight: material(0x233b52, 0.5),
+  eyes: material(0xf7eee4, 0.32),
+  iris: material(0x36728b, 0.34, 0.08),
+  pupil: material(0x101a26, 0.24),
+  brow: material(0x1a2736, 0.7),
+  beard: material(0x26303a, 0.82),
+  beardLight: material(0x394654, 0.8),
+  jacket: material(0x173c5c, 0.52, 0.12),
+  jacketEdge: material(0x2d6387, 0.48, 0.16),
+  shirt: material(0xd7e5ed, 0.56),
+  pants: material(0x172b43, 0.76),
+  pantsLight: material(0x223b56, 0.7),
+  shoe: material(0x101a28, 0.48, 0.14),
+  sole: material(0x4b7188, 0.62, 0.12),
+  gold: material(0x75e8f4, 0.3, 0.45)
+};
+
+function addEllipsoid(parent, size, position, mat, rotation = null) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), mat);
+  mesh.scale.set(size[0], size[1], size[2]);
+  mesh.position.set(position[0], position[1], position[2]);
+  if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addCapsuleSegment(parent, child, radius, mat, depthScale = 1) {
+  const end = child.position.clone();
+  const length = Math.max(0.001, end.length());
+  const geometry = new THREE.CapsuleGeometry(radius, Math.max(0.001, length - radius * 2), 5, 10);
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.position.copy(end).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().normalize());
+  mesh.scale.z = depthScale;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addHand(wrist) {
+  const hand = new THREE.Group();
+  hand.position.set(0, 0.018, 0.006);
+  wrist.add(hand);
+  addEllipsoid(hand, [0.044, 0.064, 0.033], [0, -0.008, 0.004], palette.skin);
+  for (let i = 0; i < 4; i += 1) {
+    const x = (i - 1.5) * 0.019;
+    const length = 0.046 - Math.abs(i - 1.5) * 0.006;
+    addEllipsoid(hand, [0.009, length, 0.010], [x, -0.066 - length * 0.32, 0.006], palette.skinLight);
+  }
+  addEllipsoid(hand, [0.012, 0.034, 0.012], [-0.043, -0.025, 0.012], palette.skin, [0, 0, -0.68]);
+}
+
+function addFace(neckJoint) {
   headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.065, 0.012);
-  headJoint.add(headPivot);
+  headPivot.position.set(0, 0.075, 0.015);
+  neckJoint.add(headPivot);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 18), skin);
-  head.scale.set(0.92, 1.16, 0.92);
-  headPivot.add(head);
+  addEllipsoid(headPivot, [0.112, 0.143, 0.103], [0, 0, 0], palette.skin);
+  addEllipsoid(headPivot, [0.084, 0.064, 0.083], [0, -0.078, 0.016], palette.skinLight);
+  addEllipsoid(headPivot, [0.043, 0.038, 0.025], [-0.064, -0.027, 0.058], palette.skinLight);
+  addEllipsoid(headPivot, [0.043, 0.038, 0.025], [0.064, -0.027, 0.058], palette.skinLight);
 
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 16), hair);
-  hairCap.scale.set(1.02, 0.52, 1.03);
-  hairCap.position.set(0, 0.092, -0.004);
-  headPivot.add(hairCap);
+  // A layered swept hairstyle gives the companion a recognizable, original silhouette.
+  addEllipsoid(headPivot, [0.119, 0.073, 0.108], [0, 0.091, -0.012], palette.hair);
+  addEllipsoid(headPivot, [0.078, 0.034, 0.067], [-0.045, 0.119, 0.046], palette.hairLight, [0, 0, -0.25]);
+  addEllipsoid(headPivot, [0.073, 0.031, 0.061], [0.025, 0.126, 0.052], palette.hair, [0, 0, 0.16]);
+  addEllipsoid(headPivot, [0.048, 0.047, 0.071], [-0.091, 0.043, 0.004], palette.hair);
+  addEllipsoid(headPivot, [0.045, 0.042, 0.067], [0.091, 0.045, 0.004], palette.hair);
 
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 12), hair);
-  fringe.scale.set(1.1, 0.35, 0.62);
-  fringe.position.set(-0.014, 0.065, 0.075);
-  headPivot.add(fringe);
+  // Short, neat beard and moustache.
+  addEllipsoid(headPivot, [0.088, 0.054, 0.078], [0, -0.083, 0.035], palette.beard);
+  addEllipsoid(headPivot, [0.043, 0.015, 0.025], [-0.023, -0.047, 0.094], palette.beardLight);
+  addEllipsoid(headPivot, [0.043, 0.015, 0.025], [0.023, -0.047, 0.094], palette.beardLight);
 
   function addEye(x) {
     const eye = new THREE.Group();
-    eye.position.set(x, 0.022, 0.102);
+    eye.position.set(x, 0.022, 0.094);
     headPivot.add(eye);
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), eyeWhite);
-    white.scale.set(1.35, 0.62, 0.42);
-    eye.add(white);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 10), iris);
-    pupil.position.set(0, 0, 0.007);
-    eye.add(pupil);
-    const brow = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 8), hair);
-    brow.scale.set(1.2, 0.18, 0.28);
-    brow.position.set(0, 0.025, -0.002);
-    eye.add(brow);
-    return eye;
+    addEllipsoid(eye, [0.025, 0.015, 0.012], [0, 0, 0], palette.eyes);
+    const iris = addEllipsoid(eye, [0.009, 0.010, 0.007], [0, 0, 0.011], palette.iris);
+    const pupil = addEllipsoid(eye, [0.0048, 0.0065, 0.004], [0, 0, 0.016], palette.pupil);
+    addEllipsoid(eye, [0.0024, 0.0024, 0.0018], [-0.002, 0.003, 0.020], palette.eyes);
+    const brow = addEllipsoid(eye, [0.031, 0.008, 0.009], [0, 0.029, -0.002], palette.brow, [0, 0, x < 0 ? 0.08 : -0.08]);
+    return { eye, iris, pupil, brow };
   }
-  eyeLeft = addEye(-0.044);
-  eyeRight = addEye(0.044);
+  const left = addEye(-0.043);
+  const right = addEye(0.043);
+  eyeLeft = left.eye;
+  eyeRight = right.eye;
+  pupilLeft = left.pupil;
+  pupilRight = right.pupil;
+  browLeft = left.brow;
+  browRight = right.brow;
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 14, 10), skinShadow);
-  nose.scale.set(0.72, 1.25, 0.85);
-  nose.position.set(0, -0.004, 0.112);
-  headPivot.add(nose);
-
-  mouth = new THREE.Mesh(new THREE.SphereGeometry(0.019, 16, 10), lips);
-  mouth.scale.set(1.25, 0.22, 0.28);
-  mouth.position.set(0, -0.046, 0.105);
-  headPivot.add(mouth);
-
-  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 10), skin);
-  earL.scale.set(0.48, 0.8, 0.5);
-  earL.position.set(-0.112, 0.0, 0.0);
-  headPivot.add(earL);
-  const earR = earL.clone();
-  earR.position.x = 0.112;
-  headPivot.add(earR);
+  addEllipsoid(headPivot, [0.014, 0.029, 0.018], [0, -0.009, 0.111], palette.skinShade);
+  addEllipsoid(headPivot, [0.022, 0.016, 0.022], [0, -0.027, 0.113], palette.skinLight);
+  mouthCavity = addEllipsoid(headPivot, [0.026, 0.009, 0.008], [0, -0.058, 0.102], palette.beard);
+  mouth = addEllipsoid(headPivot, [0.026, 0.004, 0.009], [0, -0.057, 0.111], material(0x985d5c, 0.52));
+  addEllipsoid(headPivot, [0.112, 0.032, 0.031], [-0.112, -0.012, 0.002], palette.skin, [0, 0, -0.08]);
+  addEllipsoid(headPivot, [0.112, 0.032, 0.031], [0.112, -0.012, 0.002], palette.skin, [0, 0, 0.08]);
 }
 
-function decorateBody(gltfScene) {
+function buildOriginalCharacter(gltfScene) {
   let skinned = null;
   gltfScene.traverse((object) => {
     if (object.isSkinnedMesh) {
       skinned = object;
-      object.material = makeMaterial(0x17334f, 0.58, 0.12);
+      object.visible = false;
       object.frustumCulled = false;
     }
   });
-  if (!skinned) throw new Error("The bundled avatar does not contain a skinned mesh.");
+  if (!skinned) throw new Error("The bundled avatar skeleton is missing.");
 
-  const bones = {};
-  skinned.skeleton.bones.forEach((bone) => { bones[bone.name] = bone; });
-  headBone = bones.neck_joint_2 || bones.neck_joint_1;
-  if (headBone) addFace(headBone);
+  bones = {};
+  skinned.skeleton.bones.forEach((bone) => {
+    bones[bone.name] = bone;
+    restRotations.set(bone.name, bone.quaternion.clone());
+  });
 
-  const handMaterial = makeMaterial(0xc98f6d, 0.76);
-  for (const name of ["arm_joint_R_3", "arm_joint_L_3"]) {
-    const wrist = bones[name];
-    if (!wrist) continue;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), handMaterial);
-    hand.scale.set(0.72, 1.18, 0.72);
-    hand.position.set(0, 0.025, 0.005);
-    wrist.add(hand);
+  // Build EPLER's own clothing and silhouette on the sample's reusable 19-joint rig.
+  addEllipsoid(bones.torso_joint_1, [0.175, 0.12, 0.125], [0, 0, 0.01], palette.pants);
+  addCapsuleSegment(bones.torso_joint_1, bones.torso_joint_2, 0.132, palette.jacket, 0.9);
+  addCapsuleSegment(bones.torso_joint_2, bones.torso_joint_3, 0.185, palette.jacket, 0.88);
+  addCapsuleSegment(bones.torso_joint_3, bones.neck_joint_1, 0.073, palette.shirt, 0.86);
+
+  // Tailored front panels, collar and the luminous EPLER chest badge.
+  addEllipsoid(bones.torso_joint_2, [0.072, 0.145, 0.025], [0, 0.105, 0.145], palette.shirt);
+  addEllipsoid(bones.torso_joint_2, [0.026, 0.135, 0.022], [-0.052, 0.11, 0.158], palette.jacketEdge, [0, 0, -0.2]);
+  addEllipsoid(bones.torso_joint_2, [0.026, 0.135, 0.022], [0.052, 0.11, 0.158], palette.jacketEdge, [0, 0, 0.2]);
+  addEllipsoid(bones.torso_joint_2, [0.057, 0.023, 0.018], [0, 0.205, 0.13], palette.shirt);
+  const badge = new THREE.Group();
+  badge.position.set(0, 0.12, 0.177);
+  bones.torso_joint_2.add(badge);
+  const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 7, 28), palette.gold);
+  badge.add(badgeRing);
+  addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 32), palette.jacketEdge);
+  belt.rotation.x = Math.PI / 2;
+  belt.position.set(0, -0.035, 0.01);
+  bones.torso_joint_1.add(belt);
+
+  for (const side of ["L", "R"]) {
+    const upperArm = bones[`arm_joint_${side}_1`];
+    const elbow = bones[`arm_joint_${side}_2`];
+    const wrist = bones[`arm_joint_${side}_3`];
+    addEllipsoid(upperArm, [0.09, 0.09, 0.09], [0, 0, 0], palette.jacket);
+    addCapsuleSegment(upperArm, elbow, 0.073, palette.jacket, 0.92);
+    addCapsuleSegment(elbow, wrist, 0.052, palette.jacketEdge, 0.94);
+    addEllipsoid(elbow, [0.057, 0.058, 0.057], [0, 0, 0], palette.jacket);
+    addHand(wrist);
+
+    const thigh = bones[`leg_joint_${side}_1`];
+    const knee = bones[`leg_joint_${side}_2`];
+    const ankle = bones[`leg_joint_${side}_3`];
+    const foot = bones[`leg_joint_${side}_5`];
+    addEllipsoid(thigh, [0.105, 0.13, 0.105], [0, 0, 0], palette.pants);
+    addCapsuleSegment(thigh, knee, 0.092, palette.pants, 0.92);
+    addCapsuleSegment(knee, ankle, 0.064, palette.pantsLight, 0.94);
+    addEllipsoid(knee, [0.068, 0.067, 0.066], [0, 0, 0], palette.pantsLight);
+    addEllipsoid(foot, [0.092, 0.052, 0.14], [0, -0.012, 0.065], palette.shoe);
+    addEllipsoid(foot, [0.095, 0.018, 0.145], [0, -0.054, 0.065], palette.sole);
+    addEllipsoid(foot, [0.061, 0.012, 0.025], [0, 0.014, 0.16], palette.jacketEdge);
   }
 
-  const jacket = new THREE.Mesh(
-    new THREE.SphereGeometry(0.5, 24, 16),
-    makeMaterial(0x245477, 0.48, 0.16)
-  );
-  jacket.scale.set(0.31, 0.31, 0.12);
-  jacket.position.set(0, 0.01, 0.045);
-  (bones.torso_joint_2 || bones.torso_joint_1)?.add(jacket);
-
-  const emblem = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045, 18, 12),
-    new THREE.MeshStandardMaterial({ color: 0x70e5f5, emissive: 0x147c9b, emissiveIntensity: 0.65, metalness: 0.35, roughness: 0.3 })
-  );
-  emblem.scale.set(0.7, 0.9, 0.22);
-  emblem.position.set(0, 0.01, 0.17);
-  (bones.torso_joint_2 || bones.torso_joint_1)?.add(emblem);
+  addFace(bones.neck_joint_2);
 }
 
 function setState(state) {
   currentState = state || "idle";
-  if (gestureAction) {
-    gestureAction.timeScale = currentState === "thinking" ? 0.12 : currentState === "speaking" ? 0.48 : currentState === "listening" ? 0.34 : 0.22;
+}
+
+function applyGesture(time) {
+  const wave = reducedMotion ? 0 : Math.sin(time * 0.003);
+  for (const [name, bone] of Object.entries(bones)) {
+    const rest = restRotations.get(name);
+    if (rest) bone.quaternion.copy(rest);
   }
+  const rightUpper = bones.arm_joint_R_1;
+  const rightLower = bones.arm_joint_R_2;
+  const leftUpper = bones.arm_joint_L_1;
+  const leftLower = bones.arm_joint_L_2;
+  if (!rightUpper || !rightLower || !leftUpper || !leftLower) return;
+
+  let rightShoulder = reducedMotion ? 0 : Math.sin(time * 0.0012) * 0.025;
+  let rightElbow = 0;
+  let leftShoulder = reducedMotion ? 0 : Math.sin(time * 0.0012 + 1.1) * 0.018;
+  if (currentState === "listening") {
+    rightShoulder -= 0.08;
+    rightElbow -= 0.1;
+  } else if (currentState === "thinking") {
+    rightShoulder -= 0.48;
+    rightElbow -= 0.95;
+    leftShoulder += 0.04;
+  } else if (currentState === "speaking") {
+    rightShoulder -= 0.2 + (reducedMotion ? 0 : Math.max(0, wave) * 0.12);
+    rightElbow -= 0.22 + (reducedMotion ? 0 : Math.max(0, wave) * 0.16);
+    leftShoulder += reducedMotion ? 0 : Math.sin(time * 0.0022) * 0.07;
+  }
+  rightUpper.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightShoulder)));
+  rightLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
+  leftUpper.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
+  leftLower.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, currentState === "speaking" && !reducedMotion ? Math.sin(time * 0.002) * 0.04 : 0)));
 }
 
 async function start() {
   const scene = new THREE.Scene();
-  scene.background = null;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   camera.position.set(0, 0.02, 4.35);
   camera.lookAt(0, 0, 0);
@@ -160,8 +261,7 @@ async function start() {
   renderer.domElement.setAttribute("aria-hidden", "true");
   portrait.appendChild(renderer.domElement);
 
-  const ambient = new THREE.HemisphereLight(0xc8e9ff, 0x14253a, 2.0);
-  scene.add(ambient);
+  scene.add(new THREE.HemisphereLight(0xc8e9ff, 0x14253a, 2.0));
   const key = new THREE.DirectionalLight(0xffdfc5, 2.2);
   key.position.set(-2.5, 3.5, 4);
   scene.add(key);
@@ -175,16 +275,8 @@ async function start() {
   bodyRoot.scale.setScalar(1.36);
   bodyRoot.position.y = -0.99;
   scene.add(bodyRoot);
-  decorateBody(gltf.scene);
+  buildOriginalCharacter(gltf.scene);
   bodyRoot.add(gltf.scene);
-
-  mixer = new THREE.AnimationMixer(gltf.scene);
-  if (gltf.animations?.length) {
-    gestureAction = mixer.clipAction(gltf.animations[0]);
-    gestureAction.setLoop(THREE.LoopPingPong, Infinity);
-    gestureAction.timeScale = reducedMotion ? 0 : 0.22;
-    gestureAction.play();
-  }
 
   const resize = () => {
     const width = Math.max(1, portrait.clientWidth);
@@ -196,34 +288,47 @@ async function start() {
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(portrait);
-
   const stateObserver = new MutationObserver(() => setState(stage.dataset.state));
   stateObserver.observe(stage, { attributes: true, attributeFilter: ["data-state"] });
   setState(stage.dataset.state);
 
-  const clock = new THREE.Clock();
   const render = (time) => {
     if (stopped || document.hidden) return;
     animationFrame = requestAnimationFrame(render);
     if (time - lastFrame < 1000 / 24) return;
     lastFrame = time;
-    const delta = Math.min(clock.getDelta(), 0.06);
     if (!reducedMotion) {
-      mixer?.update(delta);
-      const idle = currentState === "thinking" ? 0.18 : currentState === "listening" ? 0.65 : 1;
+      applyGesture(time);
+      const idle = currentState === "thinking" ? 0.18 : currentState === "listening" ? 0.55 : 1;
       bodyRoot.position.y = -0.99 + Math.sin(time * 0.0014) * 0.012 * idle;
       bodyRoot.rotation.y = Math.sin(time * 0.00055) * (currentState === "listening" ? 0.09 : 0.025);
-      if (headPivot) headPivot.rotation.z = currentState === "thinking" ? -0.07 : Math.sin(time * 0.001) * 0.018;
+      if (headPivot) {
+        headPivot.rotation.z = currentState === "thinking" ? -0.075 : Math.sin(time * 0.001) * 0.018;
+        headPivot.rotation.y = currentState === "listening" ? Math.sin(time * 0.0015) * 0.055 : 0;
+      }
+    } else {
+      applyGesture(time);
     }
     if (mouth) {
-      const open = currentState === "speaking"
-        ? Math.max(0.22, Math.min(2.1, (parseFloat(getComputedStyle(stage).getPropertyValue("--speech-open")) || 8) / 8))
-        : 0.22;
-      mouth.scale.y = currentState === "speaking" ? 0.22 + (open / 2.1) * 0.78 : 0.22;
+      const amount = currentState === "speaking"
+        ? Math.max(0.18, Math.min(2.2, (parseFloat(getComputedStyle(stage).getPropertyValue("--speech-open")) || 8) / 8))
+        : 0.18;
+      mouth.scale.y = currentState === "speaking" ? 0.004 + amount * 0.004 : 0.004;
+      mouthCavity.scale.y = currentState === "speaking" ? 0.006 + amount * 0.004 : 0.006;
     }
     const blink = Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
     if (eyeLeft) eyeLeft.scale.y = blink;
     if (eyeRight) eyeRight.scale.y = blink;
+    if (pupilLeft && pupilRight) {
+      const gaze = currentState === "listening" && !reducedMotion ? Math.sin(time * 0.0018) * 0.003 : 0;
+      pupilLeft.position.x = gaze;
+      pupilRight.position.x = gaze;
+    }
+    if (browLeft && browRight) {
+      const lift = currentState === "thinking" ? 0.12 : currentState === "listening" ? 0.04 : 0;
+      browLeft.position.y = 0.029 + lift;
+      browRight.position.y = 0.029 + lift;
+    }
     renderer.render(scene, camera);
   };
 
@@ -247,7 +352,7 @@ async function start() {
 }
 
 start().catch((error) => {
-  console.warn("EPLER rigged avatar unavailable; keeping the local CSS companion fallback.", error);
+  console.warn("EPLER custom character unavailable; keeping the local CSS companion fallback.", error);
   portrait.querySelector(".companion-rig-canvas")?.remove();
   portrait.querySelector(".companion-body")?.removeAttribute("hidden");
   portrait.classList.remove("has-rigged-avatar");
