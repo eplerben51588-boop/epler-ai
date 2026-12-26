@@ -6,6 +6,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { getMediaReadiness } from "./media";
+import { generateFreeImage } from "./media-generation";
 import { requireSessionOwner, handleAuthRoutes } from "./auth";
 import { buildCampaignPlan } from "./campaign";
 import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
@@ -396,6 +397,16 @@ export default {
       ]);
       return json({ revoked: true, permissionId, status: "revoked", cancelledRegisteredTasks: true,
         note: "Future permission checks fail immediately. A provider request already accepted externally cannot be recalled by this service." });
+    }
+
+    if (url.pathname === "/api/media/generate-image") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      const input = await readJsonBody(request, 4 * 1024);
+      if (input instanceof Response) return input;
+      const generated = await generateFreeImage(env, owner.ownerId, input);
+      return generated.ok ? json(generated.result) : json({ error: generated.error }, generated.status);
     }
 
     if (url.pathname === "/api/media/capabilities") {
