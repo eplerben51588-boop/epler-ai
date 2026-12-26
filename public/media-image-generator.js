@@ -1,4 +1,4 @@
-/* EPLER AI — gated image generation UI. The server enforces owner auth, quota, and free-plan gates. */
+/* EPLER AI — gated image generation UI. The server enforces owner authentication and explicit no-charge configuration. */
 (() => {
   "use strict";
   const prompt = document.getElementById("image-prompt");
@@ -14,7 +14,7 @@
       const data = await response.json();
       button.disabled = data.canGenerateImages !== true;
       status.textContent = data.canGenerateImages === true
-        ? "Ready · FLUX.1 schnell · Up to 5 generation attempts per day."
+        ? "Ready · FLUX.1 schnell · No EPLER AI daily quota; provider limits still apply."
         : "Locked by the free-only safety gate. Image generation has not been activated on this Worker.";
     } catch {
       button.disabled = true;
@@ -53,7 +53,7 @@
       download.style.display = "inline-block";
       download.style.marginTop = "10px";
       result.append(image, download);
-      status.textContent = "Image generated. " + data.quota.used + " of " + data.quota.limit + " daily attempts used. Download it to keep a copy; EPLER AI did not store it.";
+      status.textContent = "Image generated. Download it to keep a copy; EPLER AI did not store it. Provider/account limits still apply.";
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Image generation failed.";
     } finally {
