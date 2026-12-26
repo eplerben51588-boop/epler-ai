@@ -9,6 +9,8 @@ describe("media provider readiness", () => {
     expect(readiness.providers.map(p => p.id)).toEqual(["fal.ai", "Runway", "Replicate"]);
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
+    expect(readiness.canComposeVideoLocally).toBe(true);
+    expect(readiness.capabilities.find(capability => capability.kind === "video")?.available).toBe(false);
   });
   it("keeps free image generation locked unless every gate is explicitly satisfied", () => {
     expect(getMediaReadiness().canGenerateImages).toBe(false);
