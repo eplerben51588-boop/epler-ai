@@ -130,15 +130,17 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     let pushTokenUnregistered = false;
     if (token) {
       const tokenHash = await digest(token);
-      const session = await env.MEDIA_DB.prepare("SELECT owner_id FROM auth_sessions WHERE token_hash=? LIMIT 1")
-        .bind(tokenHash).first<{ owner_id: string }>();
-      if (pushToken && session?.owner_id) {
-        // Push cleanup is best-effort: a missing push migration or transient storage
-        // error must never prevent the owner from revoking the login session.
+      if (pushToken) {
+        // Push cleanup is best-effort: lookup or deletion failures must never
+        // prevent the owner from revoking the login session.
         try {
-          await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?")
-            .bind(pushToken, session.owner_id).run();
-          pushTokenUnregistered = true;
+          const session = await env.MEDIA_DB.prepare("SELECT owner_id FROM auth_sessions WHERE token_hash=? LIMIT 1")
+            .bind(tokenHash).first<{ owner_id: string }>();
+          if (session?.owner_id) {
+            await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?")
+              .bind(pushToken, session.owner_id).run();
+            pushTokenUnregistered = true;
+          }
         } catch { /* Session revocation must still proceed. */ }
       }
       await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(tokenHash).run();
