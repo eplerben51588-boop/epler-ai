@@ -35,11 +35,13 @@ const requiredOrder = [
   "0021_coinsph_order_intents.sql",
   "0022_market_alerts.sql",
   "0023_market_alert_push.sql",
-  "0024_mission_progress.sql"
+  "0024_mission_progress.sql",
+  "0025_memory_vault_history.sql",
+  "0026_mission_activity.sql"
 ];
-const actualOrder = migrations.slice(14, 24).map(({ file }) => file);
+const actualOrder = migrations.slice(14, 26).map(({ file }) => file);
 if (JSON.stringify(actualOrder) !== JSON.stringify(requiredOrder)) {
-  throw new Error("Migrations 0015–0024 do not match the reviewed dependency order.");
+  throw new Error("Migrations 0015–0026 do not match the reviewed dependency order.");
 }
 
 console.log(`Migration check passed: ${migrations.length} unique, sequential SQL migrations.`);

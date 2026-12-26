@@ -72,12 +72,24 @@ jobs:
           node --input-type=module --check < public/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
           node --check public/media-studio.js
           node --check public/permissions.js
+          node --check public/memory-search.js
           node --check public/memory.js
           node --check public/missions.js
           node --check public/connections.js
           node --check public/auth.js
           node --check public/bybit-testnet.js
           node --check public/trading.js
+      - name: Validate static asset security headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers="public/_headers"
+          test -s "$headers"
+          grep -qi 'X-Content-Type-Options: nosniff' "$headers"
+          grep -qi 'X-Frame-Options: DENY' "$headers"
+          grep -qi 'Referrer-Policy: strict-origin-when-cross-origin' "$headers"
+          grep -qi 'camera=(self), microphone=(self)' "$headers"
+          grep -qi 'geolocation=(), payment=(), usb=(), display-capture=()' "$headers"
       - name: Type-check and validate Worker bundle
         run: npm run check
       - name: Validate D1 migration sequence
@@ -135,6 +147,7 @@ jobs:
 
   android-emulator-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: android-debug-apk
     steps:
       - name: Download debug APK
@@ -144,8 +157,14 @@ jobs:
           path: app
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
+      - name: Enable KVM for hardware-accelerated Android emulation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Run app launch smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 20
         with:
           api-level: 35
           target: google_apis
@@ -153,8 +172,12 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 600
           script: |
             set -euo pipefail
+            # Preserve diagnostics even when install or launch fails.
+            trap 'adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt 2>/dev/null || true; adb exec-out screencap -p > /tmp/epler-android-smoke.png 2>/dev/null || true' EXIT
             adb install -r app/app-debug.apk
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
@@ -162,10 +185,7 @@ jobs:
             adb shell pidof ai.epler.mobile
             adb shell dumpsys activity activities | grep -E 'ai.epler.mobile/.MainActivity|mResumedActivity'
             adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt
-            if grep -E 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt; then
-              echo "Android app crashed during launch smoke test."
-              exit 1
-            fi
+            grep -Eq 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt && { echo "Android app crashed during launch smoke test."; exit 1; } || true
             adb exec-out screencap -p > /tmp/epler-android-smoke.png
       - name: Upload emulator smoke evidence
         if: always()

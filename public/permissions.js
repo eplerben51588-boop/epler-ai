@@ -1,6 +1,7 @@
 const list=document.getElementById("permissions");
 const form=document.getElementById("permission-form");
 const statusLine=document.getElementById("form-status");
+const auditList=document.getElementById("permission-audit");
 const FINANCIAL_PROVIDERS=new Set(["coinsph","maya","gcash","binance","bybit","okx","kraken","coinbase","interactive-brokers","etoro"]);
 function updateCategoryOptions(){
   const financial=FINANCIAL_PROVIDERS.has(document.getElementById("provider").value);
@@ -23,7 +24,7 @@ function button(label,action,kind="") {
 async function loadPermissions() {
   list.replaceChildren();const loading=document.createElement("p");loading.className="muted";loading.textContent="Checking saved permissions…";list.append(loading);
   try {
-    const data=await api("/api/app-permissions");list.replaceChildren();
+    const data=await api("/api/app-permissions");list.replaceChildren();renderAudit(data.audit||[]);
     if(!data.permissions?.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No permission requests yet.";list.append(empty);return;}
     for(const item of data.permissions){
       const card=document.createElement("article");card.className="item";
@@ -38,11 +39,30 @@ async function loadPermissions() {
       }
       card.append(actions);list.append(card);
     }
-  } catch(error) {list.replaceChildren();const p=document.createElement("p");p.className="muted";p.textContent=error.message;list.append(p);}
+  } catch(error) {list.replaceChildren();const p=document.createElement("p");p.className="muted";p.textContent=error.message;list.append(p);if(auditList){auditList.replaceChildren();const a=document.createElement("p");a.className="muted";a.textContent="Audit history is unavailable until permission records can be loaded.";auditList.append(a);}}
+}
+function renderAudit(events) {
+  if(!auditList)return;
+  auditList.replaceChildren();
+  if(!events.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No permission events recorded yet.";auditList.append(empty);return;}
+  for(const event of events){
+    const row=document.createElement("article");row.className="item";
+    const title=document.createElement("strong");title.textContent=(event.provider||"Service")+" · "+(event.accountId||"Account")+" — "+String(event.event||"event").toUpperCase();
+    const detail=document.createElement("p");detail.className="muted";
+    const time=event.occurredAt?new Date(event.occurredAt):null;
+    detail.textContent=(time&&!Number.isNaN(time.getTime())?time.toLocaleString():"Time unavailable")+" · Permission "+String(event.permissionId||"");
+    row.append(title,detail);auditList.append(row);
+  }
 }
 async function act(id,action) {
-  try {await api("/api/app-permissions/"+id+"/"+action,{method:"POST",body:"{}"});await loadPermissions();}
-  catch(error){statusLine.textContent=error.message;}
+  if(action==="deny"&&!confirm("Deny this permission request? It will remain recorded as denied."))return;
+  if(action==="revoke"&&!confirm("Revoke this access immediately? Any registered running task will be cancelled."))return;
+  try {
+    statusLine.textContent=action==="revoke"?"Revoking access…":action==="deny"?"Denying request…":"Approving read-only access…";
+    await api("/api/app-permissions/"+id+"/"+action,{method:"POST",body:"{}"});
+    statusLine.textContent=action==="revoke"?"Access revoked.":action==="deny"?"Request denied.":"Read-only access approved.";
+    await loadPermissions();
+  } catch(error){statusLine.textContent=error.message;}
 }
 form.addEventListener("submit",async event=>{
   event.preventDefault();statusLine.textContent="Submitting request…";
