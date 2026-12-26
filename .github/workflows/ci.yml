@@ -177,3 +177,20 @@ jobs:
             /tmp/epler-android-smoke.png
           if-no-files-found: warn
 
+  preview-http-smoke:
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Verify Preview Worker health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://epler-ai-preview.eplerben51588.workers.dev"
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 "$base/api/health" | tee /tmp/epler-health.json
+          node -e 'const x=require("/tmp/epler-health.json"); if(x.ok!==true || x.service!=="EPLER AI API") process.exit(1); console.log("Preview API health verified:",x.service,x.model)'
+      - name: Verify Preview serves EPLER AI interface
+        run: |
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 "https://epler-ai-preview.eplerben51588.workers.dev/" -o /tmp/epler-preview.html
+          grep -q "EPLER AI — Personal AI" /tmp/epler-preview.html
+          grep -q "epler-companion" /tmp/epler-preview.html
+          echo "EPLER AI interface HTML verified."
