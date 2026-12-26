@@ -322,7 +322,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun stopOnDeviceTranscription(): Boolean {
             if (!isTrustedPage()) return false
-            runOnUiThread { stopOnDeviceRecognition() }
+            runOnUiThread {
+                pendingOnDeviceLanguage = null
+                stopOnDeviceRecognition()
+            }
             return true
         }
 
