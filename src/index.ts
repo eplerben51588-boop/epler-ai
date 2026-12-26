@@ -234,9 +234,114 @@ export default {
 
       if (url.pathname === "/api/memory/export" && request.method === "GET") {
         const rows = await env.MEDIA_DB.prepare(
-          "SELECT memory_id, category, title, content, created_at, updated_at FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 500"
+          "SELECT memory_id, category, title, content, created_at, updated_at FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100"
         ).bind(owner.ownerId).all();
-        return json({ exportedAt: new Date().toISOString(), memories: rows.results || [] });
+        return json({ schema: "epler-ai.memory-vault", version: 1, exportedAt: new Date().toISOString(), memories: rows.results || [] });
+      }
+      if (url.pathname === "/api/memory/import" && request.method === "POST") {
+        const input = await readJsonBody(request, 512 * 1024);
+        if (input instanceof Response) return input;
+        const body = input as Record<string, unknown>;
+        const legacy = body.schema === undefined && body.version === undefined;
+        if (!(legacy || (body.schema === "epler-ai.memory-vault" && body.version === 1)) ||
+            !Array.isArray(body.memories) || body.memories.length < 1 || body.memories.length > 100) {
+          return json({ error: "Choose a supported EPLER AI Memory Vault backup containing 1 to 100 memories." }, 400);
+        }
+        const imported: Array<{ memory_id: string; category: string; title: string; content: string; created_at: string; updated_at: string }> = [];
+        const seen = new Set<string>();
+        for (const item of body.memories) {
+          if (!item || typeof item !== "object" || Array.isArray(item)) return json({ error: "Every backup memory must be an object." }, 400);
+          const row = item as Record<string, unknown>;
+          const category = typeof row.category === "string" ? row.category : "";
+          const title = typeof row.title === "string" ? row.title.trim() : "";
+          const content = typeof row.content === "string" ? row.content.trim() : "";
+          if (!["profile", "preference", "project", "note"].includes(category) ||
+              !title || title.length > 120 || !content || content.length > 4000) {
+            return json({ error: "A backup item has an invalid category, title, or content length. Nothing was imported." }, 400);
+          }
+          const key = category + "\u0000" + title.toLocaleLowerCase() + "\u0000" + content;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          imported.push({ memory_id: crypto.randomUUID(), category, title, content, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+        }
+        const existing = await env.MEDIA_DB.prepare(
+          "SELECT category, title, content FROM user_memory WHERE owner_id = ? LIMIT 100"
+        ).bind(owner.ownerId).all();
+        const existingKeys = new Set((existing.results || []).map((item: Record<string, unknown>) =>
+          String(item.category) + "\u0000" + String(item.title).toLocaleLowerCase() + "\u0000" + String(item.content)));
+        const unique = imported.filter(item => !existingKeys.has(item.category + "\u0000" + item.title.toLocaleLowerCase() + "\u0000" + item.content));
+        const skippedDuplicates = body.memories.length - unique.length;
+        if (!unique.length) return json({ imported: 0, skippedDuplicates, limit: 100 });
+        if ((existing.results || []).length + unique.length > 100) {
+          return json({ error: "Import would exceed the 100-memory limit. Nothing was imported.", availableSlots: Math.max(0, 100 - (existing.results || []).length) }, 409);
+        }
+        const payload = JSON.stringify(unique);
+        const saved = await env.MEDIA_DB.prepare(
+          "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) " +
+          "SELECT json_extract(value, '$.memory_id'), ?, json_extract(value, '$.category'), json_extract(value, '$.title'), json_extract(value, '$.content'), json_extract(value, '$.created_at'), json_extract(value, '$.updated_at') " +
+          "FROM json_each(?) WHERE (SELECT COUNT(*) FROM user_memory WHERE owner_id = ?) + json_array_length(?) <= 100"
+        ).bind(owner.ownerId, payload, owner.ownerId, payload).run();
+        if (saved.meta.changes !== unique.length) return json({ error: "The memory limit changed during import. No backup items were imported." }, 409);
+        return json({ imported: saved.meta.changes, skippedDuplicates, limit: 100 });
+      }
+      if (url.pathname === "/api/memory/settings" && request.method === "GET") {
+        const settings = await env.MEDIA_DB.prepare(
+          "SELECT revision_limit, retention_days FROM user_memory_settings WHERE owner_id = ? LIMIT 1"
+        ).bind(owner.ownerId).first<{ revision_limit: number; retention_days: number }>();
+        return json({ revisionLimit: settings?.revision_limit ?? 20, retentionDays: settings?.retention_days ?? 0 });
+      }
+      if (url.pathname === "/api/memory/settings" && request.method === "PUT") {
+        const input = await readJsonBody(request, 2 * 1024);
+        if (input instanceof Response) return input;
+        const body = input as Record<string, unknown>;
+        const revisionLimit = Number(body.revisionLimit), retentionDays = Number(body.retentionDays);
+        if (![5, 10, 20, 50, 100].includes(revisionLimit) || ![0, 30, 90, 365].includes(retentionDays)) {
+          return json({ error: "Choose a revision limit of 5, 10, 20, 50, or 100 and an age limit of never, 30, 90, or 365 days." }, 400);
+        }
+        const now = new Date().toISOString();
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO user_memory_settings (owner_id, revision_limit, retention_days, updated_at) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT(owner_id) DO UPDATE SET revision_limit = excluded.revision_limit, retention_days = excluded.retention_days, updated_at = excluded.updated_at"
+        ).bind(owner.ownerId, revisionLimit, retentionDays, now).run();
+        return json({ revisionLimit, retentionDays, saved: true, note: "The policy applies as new versions are created; it does not immediately delete existing history." });
+      }
+      const historyMatch = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})\/history$/i);
+      if (historyMatch && request.method === "GET") {
+        const rows = await env.MEDIA_DB.prepare(
+          "SELECT revision_id, event, category, title, content, created_at FROM user_memory_revisions WHERE memory_id = ? AND owner_id = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(historyMatch[1], owner.ownerId).all();
+        return json({ revisions: rows.results || [] });
+      }
+      const restoreMatch = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})\/restore\/([0-9a-f-]{36})$/i);
+      if (restoreMatch && request.method === "POST") {
+        const revision = await env.MEDIA_DB.prepare(
+          "SELECT category, title, content FROM user_memory_revisions WHERE revision_id = ? AND memory_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(restoreMatch[2], restoreMatch[1], owner.ownerId).first<{ category: string; title: string; content: string }>();
+        if (!revision) return json({ error: "Memory version not found." }, 404);
+        const current = await env.MEDIA_DB.prepare(
+          "SELECT category, title, content FROM user_memory WHERE memory_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(restoreMatch[1], owner.ownerId).first<{ category: string; title: string; content: string }>();
+        const now = new Date().toISOString();
+        if (current) {
+          const result = await env.MEDIA_DB.batch([
+            env.MEDIA_DB.prepare(
+              "INSERT INTO user_memory_revisions (revision_id, memory_id, owner_id, event, category, title, content, created_at) VALUES (?, ?, ?, 'before_restore', ?, ?, ?, ?)"
+            ).bind(crypto.randomUUID(), restoreMatch[1], owner.ownerId, current.category, current.title, current.content, now),
+            env.MEDIA_DB.prepare(
+              "UPDATE user_memory SET category = ?, title = ?, content = ?, updated_at = ? WHERE memory_id = ? AND owner_id = ?"
+            ).bind(revision.category, revision.title, revision.content, now, restoreMatch[1], owner.ownerId)
+          ]);
+          if (!result[1].meta.changes) return json({ error: "Memory item could not be restored." }, 409);
+        } else {
+          const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM user_memory WHERE owner_id = ?")
+            .bind(owner.ownerId).first<{ total: number }>();
+          if (Number(count?.total || 0) >= 100) return json({ error: "Memory limit reached. Delete or export an item before restoring this version." }, 409);
+          await env.MEDIA_DB.prepare(
+            "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).bind(restoreMatch[1], owner.ownerId, revision.category, revision.title, revision.content, now, now).run();
+        }
+        await pruneMemoryHistory(env.MEDIA_DB, owner.ownerId, restoreMatch[1]);
+        return json({ restored: true, memoryId: restoreMatch[1] });
       }
       if (url.pathname === "/api/memory" && request.method === "GET") {
         const rows = await env.MEDIA_DB.prepare(
@@ -279,17 +384,31 @@ export default {
           return json({ error: "Choose a supported category and provide a title (1–120 characters) and content (1–4,000 characters)." }, 400);
         }
         const now = new Date().toISOString();
-        const result = await env.MEDIA_DB.prepare(
-          "UPDATE user_memory SET category = ?, title = ?, content = ?, updated_at = ? WHERE memory_id = ? AND owner_id = ?"
-        ).bind(category, title, content, now, match[1], owner.ownerId).run();
-        if (!result.meta.changes) return json({ error: "Memory item not found." }, 404);
+        const result = await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare(
+            "INSERT INTO user_memory_revisions (revision_id, memory_id, owner_id, event, category, title, content, created_at) " +
+            "SELECT ?, memory_id, owner_id, 'updated', category, title, content, ? FROM user_memory WHERE memory_id = ? AND owner_id = ?"
+          ).bind(crypto.randomUUID(), now, match[1], owner.ownerId),
+          env.MEDIA_DB.prepare(
+            "UPDATE user_memory SET category = ?, title = ?, content = ?, updated_at = ? WHERE memory_id = ? AND owner_id = ?"
+          ).bind(category, title, content, now, match[1], owner.ownerId)
+        ]);
+        if (!result[1].meta.changes) return json({ error: "Memory item not found." }, 404);
+        await pruneMemoryHistory(env.MEDIA_DB, owner.ownerId, match[1]);
         return json({ memory: { memory_id: match[1], category, title, content, updated_at: now }, updated: true });
       }
       if (match && request.method === "DELETE") {
-        const result = await env.MEDIA_DB.prepare("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?")
-          .bind(match[1], owner.ownerId).run();
-        if (!result.meta.changes) return json({ error: "Memory item not found." }, 404);
-        return json({ deleted: true, memoryId: match[1] });
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare(
+            "INSERT INTO user_memory_revisions (revision_id, memory_id, owner_id, event, category, title, content, created_at) " +
+            "SELECT ?, memory_id, owner_id, 'deleted', category, title, content, ? FROM user_memory WHERE memory_id = ? AND owner_id = ?"
+          ).bind(crypto.randomUUID(), now, match[1], owner.ownerId),
+          env.MEDIA_DB.prepare("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?").bind(match[1], owner.ownerId)
+        ]);
+        if (!result[1].meta.changes) return json({ error: "Memory item not found." }, 404);
+        await pruneMemoryHistory(env.MEDIA_DB, owner.ownerId, match[1]);
+        return json({ deleted: true, memoryId: match[1], recoverable: true });
       }
       return json({ error: "Memory route not found." }, 404);
     }
@@ -730,6 +849,24 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 
+
+async function pruneMemoryHistory(db: D1Database, ownerId: string, memoryId: string): Promise<void> {
+  const settings = await db.prepare(
+    "SELECT revision_limit, retention_days FROM user_memory_settings WHERE owner_id = ? LIMIT 1"
+  ).bind(ownerId).first<{ revision_limit: number; retention_days: number }>();
+  const limit = Math.max(5, Math.min(100, Number(settings?.revision_limit ?? 20)));
+  const days = Math.max(0, Math.min(365, Number(settings?.retention_days ?? 0)));
+  if (days > 0) {
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    await db.prepare("DELETE FROM user_memory_revisions WHERE owner_id = ? AND memory_id = ? AND created_at < ?")
+      .bind(ownerId, memoryId, cutoff).run();
+  }
+  await db.prepare(
+    "DELETE FROM user_memory_revisions WHERE owner_id = ? AND memory_id = ? AND revision_id IN (" +
+    "SELECT revision_id FROM user_memory_revisions WHERE owner_id = ? AND memory_id = ? " +
+    "ORDER BY created_at DESC, revision_id DESC LIMIT -1 OFFSET ?)"
+  ).bind(ownerId, memoryId, ownerId, memoryId, limit).run();
+}
 
 async function requireCampaignOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
   return requireSessionOwner(request, env);
