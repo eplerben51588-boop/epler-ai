@@ -65,6 +65,7 @@
   }
   byId("photo-input").addEventListener("change",()=>{
     const file=byId("photo-input").files?.[0];if(!file)return;
+    if(file.size>25*1024*1024){setStatus("photo-status","For phone memory safety, choose a photo smaller than 25 MB.");return;}
     if(!/^image\/(jpeg|png|webp)$/.test(file.type)){setStatus("photo-status","Choose a JPEG, PNG, or WebP image.");return;}
     const url=URL.createObjectURL(file), image=new Image();
     image.onload=()=>{photoImage=image;photoName=file.name.replace(/\.[^.]+$/,"")||"photo";renderPhoto();URL.revokeObjectURL(url);setStatus("photo-status","Photo loaded locally. Adjust brightness, contrast, and saturation, then export a corrected copy.");};
@@ -130,6 +131,7 @@
   });
   byId("create-slideshow").addEventListener("click",async()=>{
     const files=Array.from(byId("slideshow-images").files||[]).filter(f=>f.type.startsWith("image/")).slice(0,12);
+    if(files.some(file=>file.size>20*1024*1024)||files.reduce((sum,file)=>sum+file.size,0)>120*1024*1024){setStatus("slideshow-status","For phone memory safety, keep each photo under 20 MB and the total under 120 MB.");return;}
     if(files.length<2){setStatus("slideshow-status","Choose at least two image files.");return;}
     if(!supportsRecorder()){setStatus("slideshow-status","This browser does not support local WebM recording. Try an up-to-date Chrome browser.");return;}
     const button=byId("create-slideshow");button.disabled=true;clearSlideUrls();
@@ -160,6 +162,7 @@
   let videoUrl="";
   byId("video-input").addEventListener("change",()=>{
     const file=byId("video-input").files?.[0];if(!file)return;
+    if(file.size>250*1024*1024){setStatus("video-status","For phone memory safety, choose a video smaller than 250 MB.");byId("video-input").value="";return;}
     if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
     setStatus("video-status","Video loaded locally. Processing exports a corrected silent WebM copy; the original file is unchanged.");
   });
@@ -168,6 +171,7 @@
   }));
   byId("enhance-video").addEventListener("click",async()=>{
     if(!video.src||!video.videoWidth){setStatus("video-status","Choose a video and wait for its preview to load.");return;}
+    if(!Number.isFinite(video.duration)||video.duration>180){setStatus("video-status","For phone memory and thermal safety, local correction is limited to videos up to 3 minutes.");return;}
     if(!supportsRecorder()){setStatus("video-status","This browser does not support local WebM recording.");return;}
     const button=byId("enhance-video");button.disabled=true;
     let sourceStream=null,stream=null,hadAudio=false;
