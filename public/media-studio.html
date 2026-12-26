@@ -57,6 +57,10 @@
         <div class="range-row"><label for="photo-denoise">Noise smoothing</label><output id="photo-denoise-value">0%</output><input id="photo-denoise" type="range" min="0" max="50" value="0"></div>
         <canvas id="photo-canvas" class="media-output" width="720" height="480" aria-label="Enhanced photo preview"></canvas>
         <div class="actions"><button id="download-photo" type="button" class="secondary" disabled>Export enhanced photo</button></div>
+        <label for="photo-ai-prompt">Optional generative AI edit prompt</label><textarea id="photo-ai-prompt" maxlength="1200" placeholder="Describe a creative edit or restyle. Generated results may alter details."></textarea>
+        <div class="actions"><button id="edit-photo-with-ai" type="button">AI edit photo (free-plan gated)</button><button id="download-ai-edited-photo" type="button" class="secondary" disabled>Download AI edit</button></div>
+        <img id="photo-ai-preview" class="media-output" alt="Generatively edited photo preview" hidden>
+        <p id="photo-ai-status" class="media-status" role="status">Uses the shared daily image quota and remains disabled until the owner confirms Workers Free and enables the feature. Generative edits may alter the original subject or details.</p>
         <p id="photo-status" class="media-status" role="status">Brightness, contrast, saturation, light spatial noise smoothing, and unsharp-mask sharpening run locally. These are basic filters, not AI restoration; they cannot recover missing detail.</p>
       </section>
       <section class="scene">
