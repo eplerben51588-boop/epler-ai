@@ -6,6 +6,11 @@ function fixture(ownerId = "owner-a", missionOwner = ownerId) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const token = "mission-activity-session";
   const db = {
+    async batch(statements: Array<{ run: () => Promise<unknown> }>) {
+      const results: unknown[] = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
     prepare(sql: string) {
       return {
         bind(...values: unknown[]) {
