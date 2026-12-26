@@ -16,7 +16,7 @@ export function validateMissionProgress(value: unknown, stepCount: number): Miss
   }
   const active = result.filter(x => x.state === "in_progress");
   if (active.length > 1) return null;
-  if (result.some((x, i) => x.state === "completed" && result.slice(0, i).some(prev => prev.state !== "completed" && prev.state !== "skipped"))) return null;
+  if (result.some((x, i) => (x.state === "in_progress" || x.state === "completed") && result.slice(0, i).some(prev => prev.state !== "completed" && prev.state !== "skipped"))) return null;
   return result;
 }
 
