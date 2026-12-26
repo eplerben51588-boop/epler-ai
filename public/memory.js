@@ -30,6 +30,7 @@ function render(memories){
     status(query?"No matching memories.":"No saved memories yet. Maximum 100.");
     return;
   }
+  status(query?visible.length+" matching memories out of "+allMemories.length+".":allMemories.length+" saved memories. Maximum 100.");
   for(const memory of visible){
     const card=document.createElement("article");card.className="memory";
     const title=document.createElement("h3");title.textContent=memory.title;
@@ -52,7 +53,7 @@ function render(memories){
   }
 }
 async function load(){
-  try{const data=await api("/api/memory");render(data.memories||[]);status((data.memories||[]).length+" saved memories. Maximum "+data.limit+".")}
+  try{const data=await api("/api/memory");render(data.memories||[])}
   catch(error){render([]);status(error.message)}
 }
 document.getElementById("memory-search").addEventListener("input",()=>render(allMemories));
