@@ -580,3 +580,13 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 
 - [ ] Run the complete CI pipeline against the final AI-edit commit after the stale Workers AI TypeScript model catalog mismatch is repaired; the earlier run failed at type-check before the cast fix and must not be counted as a pass.
 - [ ] Verify actual FLUX.2 inference only after a confirmed Workers Free configuration, the D1 quota migration, and an approved non-production test deployment; no live inference or production activation has occurred.
+
+
+### Additional local video processing stage
+
+- [x] Add optional per-frame spatial noise smoothing and unsharp-mask sharpening to local video correction.
+- [x] Bound video processing to a maximum 960px width and 24fps to reduce thermal and memory pressure on Android phones.
+- [x] Keep these filters disabled by default; original video remains unchanged and no video is uploaded.
+- [ ] Add browser-level media processing tests with synthetic frames and validate export/audio-track behavior across supported Android browsers.
+- [ ] Test sustained 1–3 minute clips on the TECNO Camon 50 Ultra for memory, thermal throttling, audio sync, and output playback.
+- [ ] Implement true motion stabilization and temporal denoising only if a free, local, Android-capable implementation meets performance and quality tests.
