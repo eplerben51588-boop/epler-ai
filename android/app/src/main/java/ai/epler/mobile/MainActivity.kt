@@ -211,6 +211,8 @@ class MainActivity : Activity() {
             if (!isTrustedPage()) return false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
                 return try {
+                    getSharedPreferences("epler-assistant", MODE_PRIVATE).edit()
+                        .putBoolean("pending_overlay_start", true).apply()
                     startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                     false
                 } catch (_: Exception) { false }
@@ -337,6 +339,24 @@ class MainActivity : Activity() {
         setContentView(webView)
         if (savedInstanceState == null) webView.loadUrl(BuildConfig.EPLER_AI_URL)
         else webView.restoreState(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            Settings.canDrawOverlays(this)) {
+            val preferences = getSharedPreferences("epler-assistant", MODE_PRIVATE)
+            if (preferences.getBoolean("pending_overlay_start", false)) {
+                // The owner explicitly requested the floating assistant before opening
+                // Android Settings. Start it automatically after permission is granted.
+                preferences.edit().remove("pending_overlay_start").apply()
+                try {
+                    startService(Intent(this, FloatingAssistantService::class.java))
+                } catch (_: Exception) {
+                    // Keep the app usable if Android restricts foreground service startup.
+                }
+            }
+        }
     }
 
     @Deprecated("Deprecated in Android API")
