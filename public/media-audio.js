@@ -97,12 +97,13 @@ import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile } from "./me
       catch(error){status("transcription-status","Could not start speech recognition: "+(error.message||"try again after stopping the current session."));}
     });
     $("stop-transcription").addEventListener("click",()=>recognition.stop());
-  window.eplerGetSubtitleCues=()=>cues.slice();
   }else{
     $("start-transcription").disabled=true;
     $("stop-transcription").disabled=true;
     status("transcription-status","This browser does not expose SpeechRecognition. Use a supported browser or enter the script manually; no cloud transcription fallback is enabled.");
   }
+
+  window.eplerGetSubtitleCues=()=>cues.slice();
 
   let narrationAudioUrl="";
   $("narration-audio-input").addEventListener("change",()=>{
