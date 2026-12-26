@@ -175,8 +175,20 @@ function initCompanionWebGL() {
     drawBone(projection,elbowR,wristR,0.105,0.13,shirt);
     drawPart(projection,shoulderL.x,-0.84,0.06,0.19,0.19,0.18,shirt);
     drawPart(projection,shoulderR.x,-0.84,0.06,0.19,0.19,0.18,shirt);
+    // Rounded joint caps and individually articulated fingers keep the limb rig readable at phone scale.
+    drawPart(projection,elbowL.x,elbowL.y,elbowL.z,0.12,0.13,0.12,skinTone);
+    drawPart(projection,elbowR.x,elbowR.y,elbowR.z,0.12,0.13,0.12,skinTone);
+    drawPart(projection,kneeL.x,kneeL.y,kneeL.z,0.17,0.16,0.19,pantsLight);
+    drawPart(projection,kneeR.x,kneeR.y,kneeR.z,0.17,0.16,0.19,pantsLight);
     drawPart(projection,wristL.x,wristL.y-0.07,wristL.z+0.025,0.105,0.14,0.105,skinTone);
     drawPart(projection,wristR.x,wristR.y-0.07,wristR.z+0.025,0.105,0.14,0.105,skinTone);
+    for(let finger=0;finger<4;finger++){
+      const offset=(finger-1.5)*0.043;
+      drawPart(projection,wristL.x+offset,wristL.y-0.19,wristL.z+0.055,0.022,0.075,0.025,skinTone,-0.12);
+      drawPart(projection,wristR.x+offset,wristR.y-0.19,wristR.z+0.055,0.022,0.075,0.025,skinTone,-0.12);
+    }
+    drawPart(projection,-0.32,-3.56+gait,0.46,0.16,0.035,0.12,[0.10,0.23,0.32]);
+    drawPart(projection,0.32,-3.56-gait,0.46,0.16,0.035,0.12,[0.10,0.23,0.32]);
     // Neck, head and facial features remain on the same animated root as the new body rig.
     // Small luminous chest insignia anchors the companion's visual identity.
     drawPart(projection,0,-1.28,0.49,0.105,0.105,0.035,[0.08,0.35,0.49]);
