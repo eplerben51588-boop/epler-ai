@@ -1,3 +1,4 @@
+import { isConnectedProvider } from "./connected-providers";
 /**
  * Fail-closed permission checks for future connected-app operations.
  * Every provider operation must call this immediately before reading or acting.
@@ -68,8 +69,7 @@ export async function checkActiveAppPermission(
     return { allowed: false, reason: "Permission scope is invalid." };
   }
   if (!Array.isArray(categories) ||
-      categories.some(category => typeof category !== "string" || !category.trim()) ||
-      new Set(categories).size !== categories.length ||
+      !isValidAppPermissionCategorySet(scope.provider, categories as string[]) ||
       !categories.includes(scope.dataCategory)) {
     return { allowed: false, reason: "This data category was not approved or the stored scope is invalid." };
   }
@@ -155,15 +155,28 @@ const FINANCIAL_PERMISSION_PROVIDERS = new Set([
 const FINANCIAL_READ_CATEGORIES = new Set([
   "balances", "transactions", "positions", "order_history", "market_data"
 ]);
+const APP_READ_CATEGORIES = new Set([
+  "profile", "inbox", "messages", "media", "analytics", "contacts", "files",
+  ...FINANCIAL_READ_CATEGORIES
+]);
+const KNOWN_PROVIDERS = new Set([
+  "facebook", "instagram", "threads", "tiktok", "messenger", "whatsapp", "telegram",
+  "gmail", "outlook", "shopee", "tiktok-shop", "lazada", "shopify", "amazon-seller",
+  "ebay", "etsy", "youtube", "pinterest", "x", "linkedin",
+  ...FINANCIAL_PERMISSION_PROVIDERS
+]);
 
 /**
- * Keep financial information scopes on financial providers only. Financial
- * providers may additionally expose a basic profile scope, but never inbox,
- * messaging, publishing, or other unrelated app permissions.
+ * Validate a read-only scope at both request time and access time. This second
+ * check matters because database rows can be stale, malformed, or written by
+ * an older application version. Action scopes such as send/publish/trade are
+ * deliberately absent: they need separate exact-action authorization.
  */
 export function isValidAppPermissionCategorySet(provider: string, categories: string[]): boolean {
-  if (typeof provider !== "string" || !provider.trim() || !Array.isArray(categories) ||
-      !categories.length || categories.some(category => typeof category !== "string" || !category.trim()) ||
+  if (typeof provider !== "string" || !KNOWN_PROVIDERS.has(provider) ||
+      !Array.isArray(categories) || !categories.length ||
+      categories.some(category => typeof category !== "string" || !category.trim() ||
+        category !== category.trim() || !APP_READ_CATEGORIES.has(category)) ||
       new Set(categories).size !== categories.length) return false;
   if (FINANCIAL_PERMISSION_PROVIDERS.has(provider)) {
     return categories.every(category => category === "profile" || FINANCIAL_READ_CATEGORIES.has(category));
