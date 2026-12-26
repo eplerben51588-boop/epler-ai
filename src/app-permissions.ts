@@ -21,8 +21,9 @@ const nonEmpty = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 
 function validScope(scope: AppPermissionScope): boolean {
-  return !!scope && nonEmpty(scope.permissionId) && nonEmpty(scope.ownerId) &&
-    nonEmpty(scope.provider) && nonEmpty(scope.accountId) && nonEmpty(scope.dataCategory);
+  const values = scope && [scope.permissionId, scope.ownerId, scope.provider, scope.accountId, scope.dataCategory];
+  return !!values && values.every(value =>
+    nonEmpty(value) && value === value.trim() && !/[\\u0000-\\u001f\\u007f]/.test(value));
 }
 
 function validVersion(version: unknown): version is number {
@@ -32,7 +33,9 @@ function validVersion(version: unknown): version is number {
 function validExpiry(value: string | null, now: Date): boolean {
   if (typeof value !== "string" || !value.trim()) return false;
   const expires = Date.parse(value);
-  return Number.isFinite(expires) && Number.isFinite(now.getTime()) && expires > now.getTime();
+  if (!Number.isFinite(expires) || !Number.isFinite(now.getTime())) return false;
+  try { if (new Date(expires).toISOString() !== value) return false; } catch { return false; }
+  return expires > now.getTime();
 }
 
 export async function checkActiveAppPermission(
@@ -65,10 +68,13 @@ export async function checkActiveAppPermission(
   if (!validVersion(row.permission_version)) return { allowed: false, reason: "Permission version is invalid." };
 
   let categories: unknown;
+  if (typeof row.data_categories_json !== "string" || row.data_categories_json.length > 2048) {
+    return { allowed: false, reason: "Permission scope is invalid." };
+  }
   try { categories = JSON.parse(row.data_categories_json); } catch {
     return { allowed: false, reason: "Permission scope is invalid." };
   }
-  if (!Array.isArray(categories) ||
+  if (!Array.isArray(categories) || categories.length > 12 ||
       !isValidAppPermissionCategorySet(scope.provider, categories as string[]) ||
       !categories.includes(scope.dataCategory)) {
     return { allowed: false, reason: "This data category was not approved or the stored scope is invalid." };
@@ -105,8 +111,10 @@ export async function registerPermissionTask(
   permissionVersion: number,
   now = new Date()
 ): Promise<boolean> {
-  if (!db || !validScope(scope) || !nonEmpty(taskId) || !validVersion(permissionVersion) ||
-      !Number.isFinite(now.getTime())) return false;
+  if (!db || !validScope(scope) || !nonEmpty(taskId) || taskId !== taskId.trim() ||
+      !validVersion(permissionVersion) || !Number.isFinite(now.getTime())) return false;
+  const current = await checkActiveAppPermission(db, scope, now);
+  if (!current.allowed || current.permissionVersion !== permissionVersion) return false;
   const timestamp = now.toISOString();
   try {
     const result = await db.prepare(
