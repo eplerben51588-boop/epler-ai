@@ -25,6 +25,15 @@ window.eplerNativeSpeechState = (state) => {
   if (state === "speaking") setCompanionState("speaking", "I\u0027m speaking with you.");
   else if (state === "idle") setCompanionState("idle", "I\u0027m here. What shall we do next?");
 };
+
+function updateCompanionLipSync(start, end, text = lastAssistantReply) {
+  if (!companion || companion.dataset.state !== "speaking") return;
+  const segment = text.slice(Math.max(0, start), Math.max(start, end)).toLowerCase();
+  const vowelCount = (segment.match(/[aeiouy]/g) || []).length;
+  const opening = Math.min(13, 3 + vowelCount * 1.7 + Math.min(segment.length, 5) * 0.45);
+  companion.style.setProperty("--speech-open", opening.toFixed(1) + "px");
+}
+window.eplerNativeSpeechProgress = (start, end) => updateCompanionLipSync(start, end);
 const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 let speechRecognition = null;
 let lastAssistantReply = "";
@@ -110,8 +119,16 @@ speakButton?.addEventListener("click", () => {
     const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
     utterance.lang = navigator.language || "en-US";
     utterance.onstart = () => setCompanionState("speaking", "I\u0027m speaking with you.");
-    utterance.onend = () => setCompanionState("idle", "I\u0027m here. What shall we do next?");
-    utterance.onerror = () => setCompanionState("idle", "I\u0027m here. What shall we do next?");
+    utterance.onboundary = (event) => {
+      const start = event.charIndex || 0;
+      updateCompanionLipSync(start, start + (event.charLength || 2), lastAssistantReply);
+    };
+    const resetMouth = () => {
+      setCompanionState("idle", "I\u0027m here. What shall we do next?");
+      companion?.style.removeProperty("--speech-open");
+    };
+    utterance.onend = resetMouth;
+    utterance.onerror = resetMouth;
     window.speechSynthesis.speak(utterance);
   } else {
     renderMessage("assistant", "Spoken replies are not available in this browser yet.");
