@@ -29,6 +29,7 @@ import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./schedul
 import { handleTradingAuthorizationRoutes } from "./trading-authorizations";
 import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
+import { canDecideMissionApproval, parseMissionApprovalDecision } from "./mission-approval";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -165,6 +166,20 @@ export default {
         ).bind(missionId, owner.ownerId, goal, JSON.stringify(steps.map((step: string) => step.trim())), now, now).run();
         return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
           note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
+      }
+      const approvalMatch = url.pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/approval$/i);
+      if (approvalMatch && request.method === "POST") {
+        const input = await readJsonBody(request, 2 * 1024);
+        if (input instanceof Response) return input;
+        const decision = parseMissionApprovalDecision(input);
+        if (!decision) return json({ error: "Choose either approved or denied." }, 400);
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.prepare(
+          "UPDATE mission_tasks SET approval_status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status = 'draft' AND approval_status = 'pending'"
+        ).bind(decision, now, approvalMatch[1], owner.ownerId).run();
+        if (!result.meta.changes) return json({ error: "Mission not found or its approval has already been decided." }, 409);
+        return json({ missionId: approvalMatch[1], approvalStatus: decision, executionStarted: false,
+          note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
       }
       const cancelMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/cancel$/i);
       if (cancelMatch && request.method === "POST") {
