@@ -1,4 +1,3 @@
-import { isConnectedProvider } from "./connected-providers";
 /**
  * Fail-closed permission checks for future connected-app operations.
  * Every provider operation must call this immediately before reading or acting.
