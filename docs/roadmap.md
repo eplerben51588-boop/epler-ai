@@ -511,3 +511,13 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - D1 migration review identified two competing migration-number pairs: `0015_portfolio_trading.sql` / `0015_scheduled_trading.sql`, `0016_bybit_testnet_vault.sql` / `0016_trading_authorizations.sql`, and `0017_bybit_testnet_order_intents.sql` / `0017_trading_authorization_audit.sql`. Resolve ordering/naming before any fresh database migration sequence is applied. Do not apply production migrations.
 - Provider documentation is present for financial partner onboarding and connected services. Coins.ph, Maya, and GCash remain gated on official partner/API access and credentials; documentation and mock-only adapter tests do not establish live connectivity.
 - Campaign planning, scheduling, approvals, execution, and cleanup have dedicated modules, migrations, and documentation. Treat actual social publishing and remote-account behavior as unverified until platform-approved credentials and integration tests are available.
+
+
+## Mission Commander progress tracking
+
+- [x] Add validated owner-scoped per-step progress states (pending, in progress, completed, skipped), with a single active step and ordered completion checks.
+- [x] Persist manual progress in a separate `mission_progress` table and expose it through the authenticated mission API.
+- [x] Derive queued/running/completed display status from saved progress; preserve cancellation and failure as terminal states.
+- [x] Add UI controls to update and save each step's progress. Recording progress is manual bookkeeping only: it does not execute tasks, send messages, publish content, connect accounts, or perform external actions.
+- [ ] Apply migration `0018_mission_progress.sql` only after reviewing and applying the duplicate-prefix 0015–0017 migrations in their documented dependency order in a development database. Do not apply to production without explicit approval.
+- [ ] Verify progress API and UI against a migrated development D1 database; repository CI cannot establish live D1 migration state.
