@@ -12,17 +12,13 @@ describe("media provider readiness", () => {
     expect(readiness.canComposeVideoLocally).toBe(true);
     expect(readiness.capabilities.find(capability => capability.kind === "video")?.available).toBe(false);
   });
-  it("keeps free image generation locked unless every gate is explicitly satisfied", () => {
+  it("keeps image generation locked unless the owner confirms no-charge configuration and enables it", () => {
     expect(getMediaReadiness().canGenerateImages).toBe(false);
-    expect(getMediaReadiness({
-      MEDIA_IMAGE_GENERATION_ENABLED: "true",
-      MEDIA_FREE_PLAN_CONFIRMED: "true",
-      MEDIA_DB_CONFIGURED: false
-    }).canGenerateImages).toBe(false);
+    expect(getMediaReadiness({ MEDIA_IMAGE_GENERATION_ENABLED: "true" }).canGenerateImages).toBe(false);
+    expect(getMediaReadiness({ MEDIA_FREE_PLAN_CONFIRMED: "true" }).canGenerateImages).toBe(false);
     const ready = getMediaReadiness({
       MEDIA_IMAGE_GENERATION_ENABLED: "true",
-      MEDIA_FREE_PLAN_CONFIRMED: "true",
-      MEDIA_DB_CONFIGURED: true
+      MEDIA_FREE_PLAN_CONFIRMED: "true"
     });
     expect(ready.canGenerateImages).toBe(true);
     expect(ready.capabilities.find(capability => capability.kind === "image")?.available).toBe(true);
