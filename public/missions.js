@@ -55,15 +55,45 @@ function render(rows) {
     meta.className = "tag";
     meta.textContent = "Status: " + mission.status + " · Approval: " + mission.approvalStatus;
     const steps = document.createElement("ol");
-    for (const step of mission.steps || []) {
+    const savedProgress = Array.isArray(mission.progress) ? mission.progress : [];
+    const progress = (mission.steps || []).map((_, index) => {
+      const saved = savedProgress[index];
+      return saved && saved.index === index && ["pending", "in_progress", "completed", "skipped"].includes(saved.state)
+        ? { index, state: saved.state, note: typeof saved.note === "string" ? saved.note : "" }
+        : { index, state: "pending", note: "" };
+    });
+    const selectors = [];
+    for (const [index, step] of (mission.steps || []).entries()) {
       const item = document.createElement("li");
-      item.textContent = step;
+      const label = document.createElement("span");
+      label.textContent = step + " — ";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Progress for step " + (index + 1));
+      for (const state of ["pending", "in_progress", "completed", "skipped"]) {
+        const option = document.createElement("option");
+        option.value = state;
+        option.textContent = state.replace("_", " ");
+        select.append(option);
+      }
+      select.value = progress[index].state;
+      select.addEventListener("change", () => { progress[index].state = select.value; });
+      selectors.push(select);
+      item.append(label, select);
       steps.append(item);
     }
     card.append(heading, meta, steps);
 
     const actions = document.createElement("div");
     actions.className = "actions";
+    if ((mission.steps || []).length && !["cancelled", "failed"].includes(mission.status)) {
+      actions.append(makeAction("Save progress", "secondary", async () => {
+        const result = await api("/api/missions/" + mission.missionId + "/progress", {
+          method: "POST",
+          body: JSON.stringify({ progress })
+        });
+        status(result.note || "Mission progress saved.");
+      }));
+    }
     if (mission.status === "draft" && mission.approvalStatus === "pending") {
       actions.append(
         makeAction("Approve plan", "", async () => {
