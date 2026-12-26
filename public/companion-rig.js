@@ -227,7 +227,8 @@ function setState(state) {
 let lastGestureTime = 0;
 
 function applyGesture(time) {
-  const wave = reducedMotion ? 0 : Math.sin(time * 0.003);
+  const wave = reducedMotion ? 0 : Math.sin(time * 0.0021) * 0.62 + Math.sin(time * 0.0037 + 0.8) * 0.38;
+  const accent = reducedMotion ? 0 : Math.max(0, Math.sin(time * 0.00135 + 0.7));
   const elapsed = lastGestureTime ? Math.min(100, time - lastGestureTime) : 1000 / 24;
   lastGestureTime = time;
   const blend = 1 - Math.exp(-elapsed / 95);
@@ -239,25 +240,36 @@ function applyGesture(time) {
   const leftLower = bones.arm_joint_L_2;
   if (!rightUpper || !rightLower || !leftUpper || !leftLower) return;
 
-  let rightShoulder = reducedMotion ? 0 : Math.sin(time * 0.0012) * 0.025;
-  let rightElbow = 0;
-  let leftShoulder = reducedMotion ? 0 : Math.sin(time * 0.0012 + 1.1) * 0.018;
+  // Slightly bent elbows and relaxed shoulders keep the idle pose from looking rigid.
+  let rightShoulder = reducedMotion ? 0 : Math.sin(time * 0.0011) * 0.014;
+  let rightElbow = -0.055;
+  let leftShoulder = reducedMotion ? 0 : Math.sin(time * 0.0011 + 1.1) * 0.012;
+  let leftElbow = 0.045;
+  let rightWrist = 0;
+  let leftWrist = 0;
   if (currentState === "listening") {
-    rightShoulder -= 0.08;
-    rightElbow -= 0.1;
+    rightShoulder -= 0.075;
+    rightElbow -= 0.09;
+    rightWrist = -0.035;
   } else if (currentState === "thinking") {
     rightShoulder -= 0.48;
     rightElbow -= 0.95;
+    rightWrist = -0.12;
     leftShoulder += 0.04;
   } else if (currentState === "speaking") {
-    rightShoulder -= 0.2 + (reducedMotion ? 0 : Math.max(0, wave) * 0.12);
-    rightElbow -= 0.22 + (reducedMotion ? 0 : Math.max(0, wave) * 0.16);
-    leftShoulder += reducedMotion ? 0 : Math.sin(time * 0.0022) * 0.07;
+    rightShoulder -= 0.18 + (reducedMotion ? 0 : accent * 0.075);
+    rightElbow -= 0.19 + (reducedMotion ? 0 : accent * 0.105);
+    rightWrist = reducedMotion ? 0 : -0.035 + wave * 0.075;
+    leftShoulder += reducedMotion ? 0 : Math.sin(time * 0.0018 + 0.4) * 0.045;
+    leftElbow += reducedMotion ? 0 : Math.sin(time * 0.0024 + 1.2) * 0.025;
+    leftWrist = reducedMotion ? 0 : Math.sin(time * 0.0019 + 2) * 0.035;
   }
   targets.set("arm_joint_R_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightShoulder)));
   targets.set("arm_joint_R_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightElbow)));
   targets.set("arm_joint_L_1", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftShoulder)));
-  targets.set("arm_joint_L_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, currentState === "speaking" && !reducedMotion ? Math.sin(time * 0.002) * 0.04 : 0)));
+  targets.set("arm_joint_L_2", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftElbow)));
+  if (bones.arm_joint_R_3) targets.set("arm_joint_R_3", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rightWrist)));
+  if (bones.arm_joint_L_3) targets.set("arm_joint_L_3", new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, leftWrist)));
 
   // Ease every joint back toward its rest pose when an interaction ends.
   for (const [name, bone] of Object.entries(bones)) {
