@@ -30,3 +30,27 @@ export function formatSrt(cues) {
 export function formatVtt(cues) {
   return "WEBVTT\n\n" + cues.map(cue => stamp(cue.start, ".") + " --> " + stamp(cue.end, ".") + "\n" + cue.text + "\n").join("\n");
 }
+
+
+export function parseSubtitleFile(raw) {
+  const normalized = String(raw || "").replace(/^\uFEFF/, "").replace(/\r/g, "").trim();
+  const blocks = normalized.replace(/^WEBVTT[^\n]*\n/, "").split(/\n\s*\n/);
+  const cues = [];
+  const parseTime = value => {
+    const match = String(value || "").trim().replace(",", ".").match(/^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{1,3})$/);
+    if (!match) return null;
+    return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number("0." + match[4]);
+  };
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    const timeLine = lines.find(line => line.includes("-->"));
+    if (!timeLine) continue;
+    const parts = timeLine.split("-->").map(part => part.trim().split(/\s+/)[0]);
+    const start = parseTime(parts[0]), end = parseTime(parts[1]);
+    const text = lines.slice(lines.indexOf(timeLine) + 1).join(" ").replace(/<[^>]*>/g, "").trim();
+    if (start !== null && end !== null && end > start && text) {
+      cues.push({ index: cues.length + 1, start, end, text });
+    }
+  }
+  return cues;
+}
