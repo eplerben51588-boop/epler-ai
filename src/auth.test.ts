@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handleAuthRoutes, isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
+import { handleAuthRoutes, isSameOriginRequest, isValidLogoutPushToken, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
 import type { Env } from "./types";
 
 describe("EPLER owner authentication safeguards", () => {
@@ -22,6 +22,16 @@ describe("EPLER owner authentication safeguards", () => {
     expect(isSameOriginRequest(new Request("http://epler.example/api/auth/login", {
       method: "POST", headers: { origin: "http://epler.example" }
     }))).toBe(false);
+  });
+});
+
+describe("EPLER logout push-token validation", () => {
+  it("accepts only bounded non-empty registration tokens", () => {
+    expect(isValidLogoutPushToken("a".repeat(20))).toBe(true);
+    expect(isValidLogoutPushToken("short")).toBe(false);
+    expect(isValidLogoutPushToken("a".repeat(4097))).toBe(false);
+    expect(isValidLogoutPushToken("a".repeat(20) + "\\n")).toBe(false);
+    expect(isValidLogoutPushToken(null)).toBe(false);
   });
 });
 
