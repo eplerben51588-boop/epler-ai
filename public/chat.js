@@ -406,7 +406,7 @@ document.getElementById("floating-assistant-button")?.addEventListener("click", 
   const started = window.EplerNative.enableFloatingAssistant();
   renderMessage("assistant", started
     ? "Floating assistant enabled. Use its close control to stop it."
-    : "Android opened the overlay permission screen if permission was missing. Grant Display over other apps, return to EPLER AI, then tap Floating assistant again.");
+    : "Android opened the overlay permission screen. Grant Display over other apps and return to EPLER AI; the floating assistant will start automatically.");
 });
 
 function openPhoneApp(appId) {
