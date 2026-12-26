@@ -91,7 +91,7 @@ async function createSession(db: D1Database, ownerId: string): Promise<{ token: 
 
 export function isValidLogoutPushToken(value: unknown): value is string {
   return typeof value === "string" && value.length >= 20 && value.length <= 4096 &&
-    !/[\\s\\u0000-\\u001f\\u007f]/.test(value);
+    !/[\s\u0000-\u001f\u007f]/.test(value);
 }
 
 export async function requireSessionOwner(request: Request, env: Env): Promise<{ ownerId: string } | Response> {
