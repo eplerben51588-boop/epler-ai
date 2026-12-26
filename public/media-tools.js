@@ -139,20 +139,24 @@
       const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const url=URL.createObjectURL(file);slideUrls.push(url);const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Could not load "+file.name));img.src=url;})));
       const seconds=Number(byId("slideshow-seconds").value),title=byId("slideshow-title").value.trim();
       drawSlide(images[0],0,images.length,title,0);
-      const stream=slideCanvas.captureStream(30),mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+      const stream=slideCanvas.captureStream(30);
+      const audioMix=window.eplerCreateAudioMix?await window.eplerCreateAudioMix(images.length*seconds):null;
+      if(audioMix)audioMix.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+      const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mime)throw new Error("This browser does not support WebM encoding.");
       const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000}),chunks=[];
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
       const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Browser video recording failed."));});
       recorder.start(500);
+      if(audioMix){await audioMix.start();status("slideshow-status","Recording slideshow with local narration/music audio mix…");}
       for(let i=0;i<images.length;i++){
         const start=performance.now(),duration=seconds*1000;
         await new Promise(resolve=>{const frame=now=>{const p=Math.min(1,(now-start)/duration);drawSlide(images[i],i,images.length,title,p);if(p<1)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
       }
-      recorder.stop();await stopped;stream.getTracks().forEach(track=>track.stop());
+      recorder.stop();await stopped;stream.getTracks().forEach(track=>track.stop());if(audioMix)await audioMix.stop();
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
       makeDownload(blob,"epler-slideshow.webm",byId("download-slideshow"));
-      setStatus("slideshow-status","Created "+Math.round(blob.size/1024)+" KB WebM locally from "+images.length+" photos. Silent slideshow; no provider call or upload was made.");
+      setStatus("slideshow-status","Created "+Math.round(blob.size/1024)+" KB WebM locally from "+images.length+" photos. "+(audioMix?"Narration/music mix included.":"No audio tracks selected; export is silent.")+" No provider call or upload was made.");
     }catch(error){setStatus("slideshow-status",error instanceof Error?error.message:"Could not create the slideshow.");}
     finally{button.disabled=false;}
   });
