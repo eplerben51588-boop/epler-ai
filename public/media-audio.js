@@ -15,14 +15,23 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
   const seconds=(n)=>{const v=Math.max(0,n),m=Math.floor(v/60),s=Math.floor(v%60);return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");};
   function renderCues(active=-1){
     const box=$("subtitle-preview");
-    if(!cues.length){box.textContent="Enter a narration script and generate timed subtitles.";return;}
+    if(!cues.length){box.textContent="Enter a narration script or import an SRT/WebVTT file.";return;}
     box.replaceChildren();
     cues.forEach((cue,i)=>{
       const row=document.createElement("div");row.className="scene";row.style.margin="6px 0";
       row.style.borderColor=i===active?"#63e5f4":"rgba(132,190,255,.2)";
-      const time=document.createElement("small");time.textContent=seconds(cue.start)+" – "+seconds(cue.end);
-      const line=document.createElement("p");line.textContent=cue.text;
-      row.append(time,line);box.append(row);
+      const fields=document.createElement("div");fields.className="two";
+      const start=document.createElement("input");start.type="number";start.min="0";start.step=".1";start.value=cue.start.toFixed(1);start.setAttribute("aria-label","Caption "+(i+1)+" start seconds");
+      const end=document.createElement("input");end.type="number";end.min=".1";end.step=".1";end.value=cue.end.toFixed(1);end.setAttribute("aria-label","Caption "+(i+1)+" end seconds");
+      const edit=document.createElement("textarea");edit.rows=2;edit.maxLength=1000;edit.value=cue.text;edit.setAttribute("aria-label","Caption "+(i+1)+" text");
+      const sync=()=>{cue.start=Math.max(0,Number(start.value)||0);cue.end=Math.max(cue.start+.1,Number(end.value)||cue.start+.1);cue.text=edit.value.trim();start.value=cue.start.toFixed(1);end.value=cue.end.toFixed(1);};
+      start.addEventListener("change",sync);end.addEventListener("change",sync);edit.addEventListener("change",sync);
+      const labels=document.createElement("div");labels.className="two";
+      const startLabel=document.createElement("label");startLabel.textContent="Start (seconds)";startLabel.append(start);
+      const endLabel=document.createElement("label");endLabel.textContent="End (seconds)";endLabel.append(end);
+      labels.append(startLabel,endLabel);fields.append(labels,edit);
+      const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove cue";remove.addEventListener("click",()=>{cues.splice(i,1);cues.forEach((item,n)=>item.index=n+1);renderCues();});
+      row.append(fields,remove);box.append(row);
     });
   }
   function makeCues(){
@@ -32,6 +41,33 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
     status("narration-status",cues.length+" timed caption cues created from the script. Timing is an estimate; review against the final recorded voice.");
   }
   $("make-subtitles").addEventListener("click",makeCues);
+  function parseSubtitleTime(value){
+    const match=value.trim().replace(",",".").match(/^(?:(\\d+):)?(\\d{2}):(\\d{2})\\.(\\d{1,3})$/);
+    if(!match)return null;
+    return Number(match[1]||0)*3600+Number(match[2])*60+Number(match[3])+Number(("0."+match[4]));
+  }
+  function importSubtitleText(raw){
+    const normalized=raw.replace(/^\\uFEFF/,"").replace(/\\r/g,"").trim();
+    const blocks=normalized.replace(/^WEBVTT[^\\n]*\\n/,"").split(/\\n\\s*\\n/);
+    const imported=[];
+    for(const block of blocks){
+      const lines=block.split("\\n"),timeLine=lines.find(line=>line.includes("-->"));
+      if(!timeLine)continue;
+      const parts=timeLine.split("-->").map(part=>part.trim().split(/\\s+/)[0]);
+      const start=parseSubtitleTime(parts[0]),end=parseSubtitleTime(parts[1]);
+      const timeIndex=lines.indexOf(timeLine),text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").trim();
+      if(start!==null&&end!==null&&end>start&&text)imported.push({index:imported.length+1,start,end,text});
+    }
+    if(!imported.length)throw new Error("No valid SRT or WebVTT cues were found.");
+    cues=imported;renderCues();$("download-srt").disabled=false;$("download-vtt").disabled=false;
+    status("narration-status","Imported "+cues.length+" subtitle cues. Review the editable timings and text before export.");
+  }
+  $("subtitle-import").addEventListener("change",async()=>{
+    const file=$("subtitle-import").files?.[0];if(!file)return;
+    if(file.size>2*1024*1024){status("narration-status","Subtitle files must be smaller than 2 MB.");return;}
+    try{importSubtitleText(await file.text());}catch(error){status("narration-status",error.message||"Could not import subtitles.");}
+  });
+
   $("download-srt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatSrt(cues)],{type:"application/x-subrip;charset=utf-8"}),"epler-subtitles.srt");});
   $("download-vtt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatVtt(cues)],{type:"text/vtt;charset=utf-8"}),"epler-subtitles.vtt");});
 
@@ -94,20 +130,28 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
     status("audio-mix-status","Narration recording loaded locally. It can be mixed with generated music into a slideshow export.");
   });
   // Shared local audio mixer used by the slideshow exporter. Sources are cloned so each export gets a fresh AudioContext.
-  window.eplerCreateAudioMix=async(duration)=>{
-    const context=new AudioContext(),destination=context.createMediaStreamDestination(),sources=[];
-    for(const [id,gainId,loop] of [["music-preview","mix-music-gain",true],["narration-audio-preview","mix-voice-gain",false]]){
-      const original=$(id);if(!original||!original.src)continue;
-      const clone=new Audio(original.src);clone.loop=loop;clone.preload="auto";
-      const source=context.createMediaElementSource(clone),gain=context.createGain();
-      gain.gain.value=Number($(gainId).value)/100;
-      source.connect(gain);gain.connect(destination);sources.push({clone,gain});
+  window.eplerCreateAudioMix=async()=>{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    const selected=[["music-preview","mix-music-gain",true],["narration-audio-preview","mix-voice-gain",false]]
+      .filter(([id])=>$(id)?.src);
+    if(!selected.length||!AudioContextClass)return null;
+    const context=new AudioContextClass(),destination=context.createMediaStreamDestination(),sources=[];
+    try{
+      for(const [id,gainId,loop] of selected){
+        const clone=new Audio($(id).src);clone.loop=loop;clone.preload="auto";clone.crossOrigin="anonymous";
+        const source=context.createMediaElementSource(clone),gain=context.createGain();
+        gain.gain.value=Math.max(0,Math.min(1,Number($(gainId).value)/100));
+        source.connect(gain);gain.connect(destination);sources.push({clone});
+      }
+    }catch(error){
+      sources.forEach(({clone})=>{clone.pause();clone.src="";});
+      destination.stream.getTracks().forEach(track=>track.stop());await context.close();throw error;
     }
-    if(!sources.length){await context.close();return null;}
+    let stopped=false;
     return {
       stream:destination.stream,
-      async start(){await context.resume();await Promise.all(sources.map(({clone})=>{clone.currentTime=0;return clone.play();}));},
-      async stop(){sources.forEach(({clone})=>{clone.pause();clone.src="";});destination.stream.getTracks().forEach(track=>track.stop());await context.close();}
+      async start(){if(stopped)throw new Error("Audio mix has already been stopped.");await context.resume();await Promise.all(sources.map(({clone})=>{clone.currentTime=0;return clone.play();}));},
+      async stop(){if(stopped)return;stopped=true;sources.forEach(({clone})=>{clone.pause();clone.removeAttribute("src");clone.load();});destination.stream.getTracks().forEach(track=>track.stop());await context.close();}
     };
   };
   function loadVoices(){
