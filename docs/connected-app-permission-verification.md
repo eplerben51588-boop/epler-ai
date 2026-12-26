@@ -16,3 +16,13 @@ Every connected-provider operation must verify the exact owner, provider, accoun
 10. Task status checks must verify owner, task state, grant state, version equality, and expiry. A failed check means stop work.
 
 These helpers do not themselves connect providers or execute account actions. Providers must call the checks at the data-access boundary and still obtain separate user approval for consequential actions such as sending, publishing, spending, deleting, or trading.
+
+## Additional read-scope allowlist regression suite
+
+The permission verifier now applies the same provider/category allowlist at both grant-request time and access time. This prevents a malformed or legacy database row from turning a read grant into a send, publish, trade, transfer, or withdrawal authorization.
+
+The regression matrix covers 30 named provider/category combinations, plus two stored-row corruption checks. The matrix includes supported email, messaging, social, and financial read categories; unknown providers/categories; whitespace and duplicates; and action categories that must remain outside read-only permissions.
+
+Validation command: `npm run test:run`. The repository CI pipeline additionally runs TypeScript/Worker validation, migration checks, browser JavaScript syntax checks, dependency audit reporting, and the Android debug APK build.
+
+These are code-level and automated checks only. They do not certify live provider integrations or physical-device behavior.
