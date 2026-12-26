@@ -126,3 +126,41 @@ describe("EPLER first-owner bootstrap throttling", () => {
     });
   });
 });
+
+
+describe("EPLER sign-in throttling", () => {
+  it("blocks sign-in when either atomic IP or account counter reaches the threshold", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            if (sql.startsWith("DELETE FROM auth_login_limits")) {
+              return { run: async () => ({ success: true }) };
+            }
+            if (sql.startsWith("INSERT INTO auth_login_limits")) {
+              return { first: async () => ({ failures: 8 }) };
+            }
+            throw new Error("Unexpected SQL in sign-in throttle test: " + sql);
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "content-type": "application/json",
+        "cf-connecting-ip": "192.0.2.11"
+      },
+      body: JSON.stringify({ email: "owner@example.com", password: "correct-horse-battery" })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(429);
+    expect(statements.filter(sql => sql.startsWith("INSERT INTO auth_login_limits"))).toHaveLength(2);
+    expect(statements.filter(sql => sql.includes("ON CONFLICT") && sql.includes("RETURNING failures"))).toHaveLength(2);
+  });
+});
