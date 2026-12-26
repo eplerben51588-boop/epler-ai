@@ -48,7 +48,9 @@ class MainActivity : Activity() {
     private fun publishNativeSpeechState(state: String, utteranceId: String) {
         if (!::webView.isInitialized) return
         runOnUiThread {
-            if (isTrustedPage() && activeSpeechUtteranceId == utteranceId) {
+            // Completion events are also sent after the native active ID is cleared;
+            // the web client rejects stale IDs if a newer utterance has already started.
+            if (isTrustedPage() && (state == "idle" || activeSpeechUtteranceId == utteranceId)) {
                 webView.evaluateJavascript(
                     "window.eplerNativeSpeechState && window.eplerNativeSpeechState(" +
                         JSONObject.quote(state) + "," + JSONObject.quote(utteranceId) + ")",
