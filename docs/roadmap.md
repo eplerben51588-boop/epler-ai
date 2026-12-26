@@ -647,3 +647,16 @@ This stage provides browser-device voice preview, optional browser speech recogn
 - [ ] Keep genuine text-to-video/image-to-video generation unavailable unless a no-card, genuinely free provider or performant local model is verified; do not route to paid trials or metered fallbacks.
 
 Implementation note: source-video audio capture and mixed-track export depend on browser captureStream, Web Audio, and MediaRecorder support. When unsupported, the UI reports that audio could not be captured; no upload or paid service is used. This code is not yet verified by browser integration tests or on the physical phone.
+
+
+### Media transition and audio finishing — 2026-12-27
+
+- [x] Add slideshow transition selection: cut, crossfade, fade through black, and wipe.
+- [x] Add configurable transition duration with bounds relative to each slide's duration; the final slide does not transition into a nonexistent scene.
+- [x] Render transition frames locally in the slideshow canvas while retaining title and subtitle overlays.
+- [x] Add unit tests for transition start timing, progress clamping, supported modes, cut behavior, final-scene behavior, and duration bounds.
+- [x] Add gentle audio mix fade-in and duration-aware fade-out for narration/music in slideshow and corrected-video exports, preserving separate source gains.
+- [x] Load the media editor as an ES module and include the transition module in CI syntax checks.
+- [ ] Add browser integration tests using synthetic video/audio streams to verify actual encoded transition frames, WebM audio tracks, audio fade behavior, and source-audio preservation.
+- [ ] Verify transition rendering, audio fades, export playback, and memory/thermal behavior on the TECNO Camon 50 Ultra.
+- [ ] Add editable slide ordering and per-slide duration controls after the transition renderer is validated on Android.
