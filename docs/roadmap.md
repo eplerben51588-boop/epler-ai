@@ -484,7 +484,8 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [ ] Install and exercise the generated APK on the owner's TECNO device; CI compilation is not physical-device validation.
 - [ ] Add an Android integration test for token refresh, opt-in, permission denial, sign-out removal, and notification tap behavior; current push unit coverage is limited to token validation and FCM error classification.
 - [ ] Test the FCM flow on a physical Android device after Firebase app identifiers, server-side service-account credentials, D1 migration 0023, and the approved Worker deployment are available.
-- [ ] Before the first future D1 migration application, review the duplicate migration prefixes have been resolved by assigning unique ordered versions 0015–0024. Validate the complete sequence against a disposable development D1 database before applying it anywhere.
+- [x] Resolve duplicate D1 migration prefixes by assigning unique ordered versions 0015–0024 and add a CI validator for uniqueness, continuity, and dependency order.
+- [ ] Validate the complete sequence against a disposable development D1 database before applying it anywhere.
 - [ ] Verify the deployed Worker has the `MEDIA_DB` binding; the repository Wrangler config declares it, but the live Worker configuration previously inspected did not expose it.
 - [ ] Keep migrations 0015–0024 unapplied in production until the owner explicitly approves a release and the D1 binding/schema plan has been reviewed.
 
