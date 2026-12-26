@@ -78,6 +78,17 @@ jobs:
           node --check public/auth.js
           node --check public/bybit-testnet.js
           node --check public/trading.js
+      - name: Validate static asset security headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers="public/_headers"
+          test -s "$headers"
+          grep -qi 'X-Content-Type-Options: nosniff' "$headers"
+          grep -qi 'X-Frame-Options: DENY' "$headers"
+          grep -qi 'Referrer-Policy: strict-origin-when-cross-origin' "$headers"
+          grep -qi 'camera=(self), microphone=(self)' "$headers"
+          grep -qi 'geolocation=(), payment=(), usb=(), display-capture=()' "$headers"
       - name: Type-check and validate Worker bundle
         run: npm run check
       - name: Validate D1 migration sequence
