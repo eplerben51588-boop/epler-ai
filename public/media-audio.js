@@ -168,20 +168,40 @@ import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile } from "./me
     const context=new AudioContextClass(),destination=context.createMediaStreamDestination(),sources=[];
     try{
       for(const [id,gainId,loop] of selected){
-        const clone=new Audio($(id).src);clone.loop=loop;clone.preload="auto";clone.crossOrigin="anonymous";
+        const clone=new Audio($(id).src);clone.loop=loop;clone.preload="auto";
         const source=context.createMediaElementSource(clone),gain=context.createGain();
-        gain.gain.value=Math.max(0,Math.min(1,Number($(gainId).value)/100));
-        source.connect(gain);gain.connect(destination);sources.push({clone});
+        const targetGain=Math.max(0,Math.min(1,Number($(gainId).value)/100));
+        gain.gain.value=targetGain;
+        source.connect(gain);gain.connect(destination);sources.push({clone,gain,targetGain});
       }
     }catch(error){
-      sources.forEach(({clone})=>{clone.pause();clone.src="";});
+      sources.forEach(({clone})=>{clone.pause();clone.removeAttribute("src");clone.load();});
       destination.stream.getTracks().forEach(track=>track.stop());await context.close();throw error;
     }
-    let stopped=false;
+    let stopped=false,started=false;
     return {
       stream:destination.stream,
-      async start(){if(stopped)throw new Error("Audio mix has already been stopped.");await context.resume();await Promise.all(sources.map(({clone})=>{clone.currentTime=0;return clone.play();}));},
-      async stop(){if(stopped)return;stopped=true;sources.forEach(({clone})=>{clone.pause();clone.removeAttribute("src");clone.load();});destination.stream.getTracks().forEach(track=>track.stop());await context.close();}
+      async start(durationSeconds=0){
+        if(stopped)throw new Error("Audio mix has already been stopped.");
+        if(started)return;
+        started=true;await context.resume();
+        const now=context.currentTime,duration=Math.max(0,Number(durationSeconds)||0);
+        for(const {gain,targetGain} of sources){
+          gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(0,now);
+          gain.gain.linearRampToValueAtTime(targetGain,now+.25);
+          if(duration>1.1){
+            const fadeAt=now+Math.max(.25,duration-.65);
+            gain.gain.setValueAtTime(targetGain,fadeAt);
+            gain.gain.linearRampToValueAtTime(0,now+duration);
+          }
+        }
+        await Promise.all(sources.map(({clone})=>{clone.currentTime=0;return clone.play();}));
+      },
+      async stop(){
+        if(stopped)return;stopped=true;
+        sources.forEach(({clone})=>{clone.pause();clone.removeAttribute("src");clone.load();});
+        destination.stream.getTracks().forEach(track=>track.stop());await context.close();
+      }
     };
   };
   function loadVoices(){
