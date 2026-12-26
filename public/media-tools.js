@@ -77,6 +77,34 @@
     },"image/jpeg",.92);
   });
 
+  // Optional generative image editing. The server enforces the Free-plan gate and shared daily quota.
+  let aiEditedDataUrl="";
+  byId("edit-photo-with-ai").addEventListener("click",async()=>{
+    if(!photoImage){setStatus("photo-ai-status","Choose a photo and apply any local adjustments first.");return;}
+    const prompt=byId("photo-ai-prompt").value.trim(),button=byId("edit-photo-with-ai");
+    if(!prompt||prompt.length>1200){setStatus("photo-ai-status","Enter an edit prompt from 1 to 1,200 characters.");return;}
+    button.disabled=true;setStatus("photo-ai-status","Preparing a small local reference image and checking the free-plan gate…");
+    try{
+      const scale=Math.min(1,510/Math.max(photoCanvas.width,photoCanvas.height));
+      const inputCanvas=document.createElement("canvas");inputCanvas.width=Math.max(1,Math.round(photoCanvas.width*scale));inputCanvas.height=Math.max(1,Math.round(photoCanvas.height*scale));
+      inputCanvas.getContext("2d").drawImage(photoCanvas,0,0,inputCanvas.width,inputCanvas.height);
+      const blob=await new Promise(resolve=>inputCanvas.toBlob(resolve,"image/jpeg",.82));
+      if(!blob)throw new Error("Could not prepare the reference photo.");
+      const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";
+      for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+      const response=await fetch("/api/media/edit-image",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({prompt,imageBase64:btoa(binary)})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"AI image editing is unavailable.");
+      aiEditedDataUrl="data:"+data.mimeType+";base64,"+data.image;
+      const preview=byId("photo-ai-preview");preview.src=aiEditedDataUrl;preview.hidden=false;
+      byId("download-ai-edited-photo").disabled=false;
+      setStatus("photo-ai-status","Generative edit complete with "+data.model+". Remaining shared app image calls today: "+data.remainingToday+". Review carefully: generated edits may change faces, text, labels, logos, or product details.");
+    }catch(error){setStatus("photo-ai-status",error instanceof Error?error.message:"AI image editing failed. No paid fallback was attempted.");}
+    finally{button.disabled=false;}
+  });
+  byId("download-ai-edited-photo").addEventListener("click",()=>{
+    if(!aiEditedDataUrl)return;const a=document.createElement("a");a.href=aiEditedDataUrl;a.download=photoName+"-ai-edited.png";a.click();
+  });
+
   // Render a local slideshow to WebM using canvas capture and MediaRecorder.
   const slideCanvas=byId("slideshow-canvas"), slideCtx=slideCanvas.getContext("2d");
   let slideUrls=[];
