@@ -169,6 +169,7 @@ import { getTransitionState } from "./media-transition-core.js";
     try{
       const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const url=URL.createObjectURL(file);slideUrls.push(url);const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Could not load "+file.name));img.src=url;})));
       const seconds=Number(byId("slideshow-seconds").value),title=byId("slideshow-title").value.trim();
+      const totalDuration=images.length*seconds;
       drawSlide(images[0],0,images.length,title,0,0);
       stream=slideCanvas.captureStream(30);
       audioMix=window.eplerCreateAudioMix?await window.eplerCreateAudioMix(totalDuration):null;
@@ -182,7 +183,6 @@ import { getTransitionState } from "./media-transition-core.js";
       if(audioMix){await audioMix.start(totalDuration);setStatus("slideshow-status","Recording slideshow with local narration/music audio mix…");}
       const transitionMode=byId("slideshow-transition").value;
       const transitionSeconds=Number(byId("slideshow-transition-seconds").value);
-      const totalDuration=images.length*seconds;
       for(let i=0;i<images.length;i++){
         const startTime=performance.now(),duration=seconds*1000;
         await new Promise(resolve=>{
