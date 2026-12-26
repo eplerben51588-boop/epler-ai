@@ -483,10 +483,10 @@ These additions do not authorize automatic trading. The system remains analysis-
 - [x] Verify current development-branch CI run `51880273226` (head `ba8058e215c795ce8501a7809b799eef0352f751`): verification and Android debug APK jobs both completed successfully; the `epler-ai-android-debug` artifact was uploaded.
 - [ ] Install and exercise the generated APK on the owner's TECNO device; CI compilation is not physical-device validation.
 - [ ] Add an Android integration test for token refresh, opt-in, permission denial, sign-out removal, and notification tap behavior; current push unit coverage is limited to token validation and FCM error classification.
-- [ ] Test the FCM flow on a physical Android device after Firebase app identifiers, server-side service-account credentials, D1 migration 0020, and the approved Worker deployment are available.
-- [ ] Before the first future D1 migration application, review the multiple files sharing numeric prefixes 0015, 0016, and 0017. Their full filenames are distinct and lexicographic order currently places their dependent schemas in sequence, but normalize the sequence or document the exact ordered migration plan before applying them to any environment.
+- [ ] Test the FCM flow on a physical Android device after Firebase app identifiers, server-side service-account credentials, D1 migration 0023, and the approved Worker deployment are available.
+- [ ] Before the first future D1 migration application, review the duplicate migration prefixes have been resolved by assigning unique ordered versions 0015–0024. Validate the complete sequence against a disposable development D1 database before applying it anywhere.
 - [ ] Verify the deployed Worker has the `MEDIA_DB` binding; the repository Wrangler config declares it, but the live Worker configuration previously inspected did not expose it.
-- [ ] Keep migrations 0019 and 0020 unapplied in production until the owner explicitly approves a release and the D1 binding/schema plan has been reviewed.
+- [ ] Keep migrations 0015–0024 unapplied in production until the owner explicitly approves a release and the D1 binding/schema plan has been reviewed.
 
 This audit is a development-branch record, not evidence of a passing CI run, live Firebase delivery, physical-device validation, or production activation.
 
@@ -508,7 +508,7 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - Branch comparison against `main` reports divergence: development is 630 commits ahead and 4 commits behind at the time of review. No merge, rebase, or force-update was performed because the divergent histories require a reviewed, conflict-aware reconciliation plan.
 - Latest CI confirmation (2026-12-26, run `51880273226`, head `ba8058e215c795ce8501a7809b799eef0352f751`): verification and Android debug APK jobs both passed, and the debug APK artifact was uploaded. This confirms CI compilation only; physical TECNO installation and runtime checks remain open.
 - Market-alert implementation and tests exist, including owner-scoped watchlists, closed-candle filtering, multi-timeframe scoring, stale-data rejection, and push-delivery queueing. FCM sender credentials and an end-to-end Firebase project/device test are still prerequisites; no live push delivery is claimed.
-- D1 migration review identified competing migration-number groups: `0015_portfolio_trading.sql` / `0015_scheduled_trading.sql`, `0016_bybit_testnet_vault.sql` / `0016_trading_authorizations.sql`, and `0017_bybit_testnet_order_intents.sql` / `0017_trading_authorization_audit.sql`. `0018_coinsph_order_intents.sql` remains at prefix 0018; mission progress is now `0021_mission_progress.sql` after `0020_market_alert_push.sql`. Resolve the remaining 0015–0017 naming/order conflicts before any fresh database migration sequence is applied. Do not apply production migrations.
+- D1 migration version collisions were resolved on the development branch with unique dependency-ordered filenames: 0015 portfolio trading, 0016 scheduled trading, 0017 Bybit testnet vault, 0018 trading authorizations, 0019 Bybit testnet order intents, 0020 trading authorization audit, 0021 Coins.ph order intents, 0022 market alerts, 0023 market-alert push, and 0024 Mission Commander progress. No production migrations were applied. Validate the ordered sequence against a disposable development D1 database before any deployment.
 - Provider documentation is present for financial partner onboarding and connected services. Coins.ph, Maya, and GCash remain gated on official partner/API access and credentials; documentation and mock-only adapter tests do not establish live connectivity.
 - Campaign planning, scheduling, approvals, execution, and cleanup have dedicated modules, migrations, and documentation. Treat actual social publishing and remote-account behavior as unverified until platform-approved credentials and integration tests are available.
 
@@ -520,7 +520,7 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [x] Derive queued/running/completed display status from saved progress; preserve cancellation and failure as terminal states.
 - [x] Add UI controls to update and save each step's progress, gated until the owner explicitly approves the plan. Recording progress is manual bookkeeping only: it does not execute tasks, send messages, publish content, connect accounts, or perform external actions.
 - [x] Require approved status at the API boundary as well as in the UI; enforce prerequisite ordering before a step can be active or completed.
-- [ ] Apply migration `0021_mission_progress.sql` only after the duplicate-prefix 0015–0017 migrations have been reconciled and the full ordered migration plan has been tested against a disposable development D1 database. Do not apply to production without explicit approval.
+- [ ] Apply migration `0024_mission_progress.sql` only after the full ordered migration plan has been tested against a disposable development D1 database. Do not apply to production without explicit approval.
 - [ ] Verify progress API and UI against a migrated development D1 database; repository CI cannot establish live D1 migration state.
 
 
