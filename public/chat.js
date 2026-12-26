@@ -128,14 +128,25 @@ function initCompanionWebGL() {
     gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const projection=perspective(0.66,cw/ch,0.1,30),t=reducedMotion?0:time*0.001,state=companion?.dataset.state||"idle";
     const bob=reducedMotion?0:Math.sin(t*1.5)*0.035,yaw=reducedMotion?0:(state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055),tilt=reducedMotion?0:(state==="thinking"?-0.12:Math.sin(t*0.8)*0.025);
+    // Layered jacket, shoulders and sleeves give the procedural bust a clearer upper-body silhouette.
     drawPart(projection,0,-1.15,0,0.94,0.58,0.48,shirt,-0.08,yaw*0.25);
+    drawPart(projection,-0.76,-1.12,0.015,0.34,0.49,0.39,shirt,-0.18,yaw*0.2);
+    drawPart(projection,0.76,-1.12,0.015,0.34,0.49,0.39,shirt,-0.18,yaw*0.2);
+    drawPart(projection,-0.91,-1.43,0.015,0.22,0.40,0.29,shirt,-0.12,yaw*0.2);
+    drawPart(projection,0.91,-1.43,0.015,0.22,0.40,0.29,shirt,-0.12,yaw*0.2);
     drawPart(projection,0,-0.62,0,0.24,0.43,0.25,skin);
     drawPart(projection,0,-0.91,0.39,0.43,0.22,0.11,collar);
+    drawPart(projection,-0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,-0.18);
+    drawPart(projection,0.22,-1.12,0.405,0.13,0.34,0.045,collar,-0.12,0.18);
     drawPart(projection,0,0.27+bob,0,0.62,0.81,0.53,skin,tilt,yaw);
     drawPart(projection,-0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
     drawPart(projection,0.61,0.29+bob,0,0.14,0.22,0.13,skin,0,yaw);
+    drawPart(projection,0.79,0.27+bob,0.39,0.10,0.10,0.025,[0.83,0.58,0.48],0,yaw);
+    drawPart(projection,-0.79,0.27+bob,0.39,0.10,0.10,0.025,[0.83,0.58,0.48],0,yaw);
     drawPart(projection,0,0.79+bob,-0.015,0.64,0.40,0.55,hair,-0.12,yaw);
     drawPart(projection,-0.08,0.59+bob,0.43,0.40,0.16,0.12,hair,-0.18,yaw);
+    drawPart(projection,-0.53,0.55+bob,0.10,0.12,0.30,0.40,hair,-0.12,yaw);
+    drawPart(projection,0.53,0.55+bob,0.10,0.12,0.30,0.40,hair,-0.12,yaw);
     const blink=Math.sin(t*1.7+0.7)>0.985?0.25:1;
     const browLift=state==="thinking"?0.055:0.0,eyeShift=state==="listening"?Math.sin(t*2.2)*0.025:0;
     drawPart(projection,-0.235,0.36+bob,0.49,0.105,0.055*blink,0.05,eye,0,yaw);
