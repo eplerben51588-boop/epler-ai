@@ -164,7 +164,8 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-metrics
           script: |
-            set -euo pipefail
+            # The emulator action executes this script with /bin/sh, not Bash.
+            set -eu
             adb install -r app/app-debug.apk
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
