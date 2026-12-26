@@ -194,6 +194,7 @@
     jsonButton.disabled=false;
     briefButton.disabled=false;
     status.textContent="Storyboard ready. Export the project package or production brief.";
+    document.dispatchEvent(new Event("epler:storyboard-ready"));
   }
 
   function download(filename, content, type) {
