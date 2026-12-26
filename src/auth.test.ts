@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
+import { handleAuthRoutes, isSameOriginRequest, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
 import type { Env } from "./types";
 
 describe("EPLER owner authentication safeguards", () => {
@@ -62,5 +62,67 @@ describe("EPLER private API session gate", () => {
     const result = await requireSessionOwner(request, env);
     expect(result instanceof Response).toBe(true);
     if (result instanceof Response) expect(result.status).toBe(403);
+  });
+});
+
+
+describe("EPLER first-owner bootstrap throttling", () => {
+  it("atomically counts failed setup-key attempts and throttles the eighth attempt", async () => {
+    let failures = 0;
+    let windowStartedAt = "";
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            if (sql.startsWith("DELETE FROM auth_login_limits")) {
+              return { run: async () => ({ success: true }) };
+            }
+            if (sql.startsWith("INSERT INTO auth_login_limits")) {
+              return {
+                first: async () => {
+                  const [, attemptedAt, , expiredBefore] = values as string[];
+                  if (!windowStartedAt || windowStartedAt <= expiredBefore) {
+                    failures = 1;
+                    windowStartedAt = attemptedAt;
+                  } else {
+                    failures += 1;
+                  }
+                  return { failures };
+                }
+              };
+            }
+            throw new Error("Unexpected SQL in bootstrap throttle test: " + sql);
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "s".repeat(48) } as Env;
+
+    for (let attempt = 1; attempt <= 7; attempt += 1) {
+      const request = new Request("https://epler.example/api/auth/bootstrap", {
+        method: "POST",
+        headers: {
+          origin: "https://epler.example",
+          "cf-connecting-ip": "192.0.2.10",
+          "x-epler-setup-key": "incorrect"
+        }
+      });
+      const response = await handleAuthRoutes(request, env, new URL(request.url));
+      expect(response.status).toBe(403);
+    }
+
+    const eighthRequest = new Request("https://epler.example/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "cf-connecting-ip": "192.0.2.10",
+        "x-epler-setup-key": "incorrect"
+      }
+    });
+    const eighthResponse = await handleAuthRoutes(eighthRequest, env, new URL(eighthRequest.url));
+    expect(eighthResponse.status).toBe(429);
+    await expect(eighthResponse.json()).resolves.toEqual({
+      error: "Too many setup attempts. Wait 15 minutes and try again."
+    });
   });
 });
