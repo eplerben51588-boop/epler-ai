@@ -24,5 +24,8 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <label for="content">What should EPLER AI remember?</label><textarea id="content" maxlength="4000" required placeholder="Write only what you want saved."></textarea>
 <div class="actions"><button type="submit">Save memory</button><button class="secondary" type="button" id="refresh">Refresh</button><button class="secondary" type="button" id="export">Export JSON</button></div>
 </form><div class="status" id="status" role="status">Sign in through the configured access gateway to use private memory.</div>
+</section><section class="panel" aria-label="Search saved memories">
+<label for="memory-search">Search saved memories</label>
+<input id="memory-search" type="search" maxlength="120" placeholder="Search titles, categories, or saved text">
 </section><section id="items" aria-live="polite"></section>
 </main><script src="memory.js" defer></script></body></html>
