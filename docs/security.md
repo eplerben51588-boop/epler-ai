@@ -30,12 +30,14 @@ An approval must describe the exact action, target, and important side effects. 
 
 ## Current implementation notes
 
-The current web client keeps chat history in page memory only. It does not persist the conversation to localStorage or a database. The Worker enforces message count and content-size limits, ignores client-supplied system messages, and returns safe error messages. This is not a complete security system: authentication, rate limiting, abuse detection, and durable audit records remain future work.
+The current web client keeps chat history in page memory only. It does not persist the conversation to localStorage or a database. The Worker enforces message count and content-size limits, ignores client-supplied system messages, and returns safe error messages.
+
+Owner authentication is implemented for private APIs using PBKDF2-SHA-256 password hashes (100,000 iterations), random 256-bit session tokens stored only as SHA-256 hashes, seven-day expiry, and a Secure/HttpOnly/SameSite=Strict host-only cookie. Registration requires a one-time Worker bootstrap secret; login and bootstrap failures are throttled by hashed IP and account identifiers. Password changes revoke existing sessions and issue a replacement session. Logout revokes the current session and performs best-effort owner-scoped push-token cleanup. These controls do not replace independent abuse monitoring, recovery workflows, security review, or durable security-event auditing.
 
 
 ## Private media API
 
-The initial private media asset API verifies Cloudflare Access JWT signatures and validates issuer, audience, expiry, and subject. It uses the verified subject to scope every D1 lookup and R2 object operation. The API fails closed unless Access configuration, D1, and R2 bindings are all present. Uploaded content is limited by size and MIME/signature checks; these checks do not replace malware scanning or full media parsing. R2 objects must remain private. Do not enable client upload controls until the Access application and storage bindings have been provisioned and tested.
+The private media asset API authenticates the owner through the same EPLER session cookie and owner-scoped D1 session lookup used by other private APIs. It requires D1 and R2 bindings and fails closed when private storage is unavailable. Every asset lookup and mutation is scoped to the authenticated owner. Uploaded content is limited by size and MIME/signature checks; these checks do not replace malware scanning or full media parsing. R2 objects must remain private.
 
 
 ## Social publishing and temporary media cleanup
