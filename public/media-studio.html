@@ -89,6 +89,15 @@
           <button id="pause-narration" type="button" class="secondary">Pause / resume</button>
           <button id="stop-narration" type="button" class="secondary">Stop</button>
         </div>
+        <div class="scene" style="margin-top:12px">
+          <h4>Live speech transcription · browser speech service</h4>
+          <p class="muted">Transcribe speech from your microphone into the script and generate captions from the recognized words. Browser speech recognition may send audio to the browser vendor's service; it is not guaranteed offline. Microphone permission is requested only when you start.</p>
+          <div class="two">
+            <div><label for="transcription-language">Spoken language</label><select id="transcription-language"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="fil-PH">Filipino</option><option value="ja-JP">Japanese</option><option value="ar-SA">Arabic</option><option value="ko-KR">Korean</option><option value="es-ES">Spanish</option></select></div>
+            <div class="actions"><button id="start-transcription" type="button">Start microphone transcription</button><button id="stop-transcription" type="button" class="secondary" disabled>Stop transcription</button></div>
+          </div>
+          <p id="transcription-status" class="media-status" role="status">Speech recognition availability depends on the browser, device, language, and network. No paid EPLER provider is used.</p>
+        </div>
         <div id="subtitle-preview" class="plan-result" aria-live="polite">Your timed subtitle preview will appear here.</div>
         <div class="actions">
           <button id="make-subtitles" type="button" class="secondary">Generate timed subtitles</button>
