@@ -30,6 +30,7 @@
     "dev": "wrangler dev",
     "start": "wrangler dev",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "check:migrations": "node scripts/check-migrations.mjs"
   }
 }
