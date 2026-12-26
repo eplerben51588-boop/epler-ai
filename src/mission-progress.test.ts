@@ -17,6 +17,7 @@ describe("mission progress", () => {
   it("rejects multiple active steps, out-of-order completion, and malformed notes", () => {
     expect(validateMissionProgress([{ index: 0, state: "in_progress" }, { index: 1, state: "in_progress" }], 2)).toBeNull();
     expect(validateMissionProgress([{ index: 0, state: "pending" }, { index: 1, state: "completed" }], 2)).toBeNull();
+    expect(validateMissionProgress([{ index: 0, state: "pending" }, { index: 1, state: "in_progress" }], 2)).toBeNull();
     expect(validateMissionProgress([{ index: 0, state: "pending", note: "x".repeat(501) }], 1)).toBeNull();
   });
   it("rejects wrong lengths, indices, and unsupported states", () => {
