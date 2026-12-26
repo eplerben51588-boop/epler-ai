@@ -40,9 +40,12 @@
       const response = await fetch("/api/media/capabilities", { headers: { "accept": "application/json" } });
       if (!response.ok) throw new Error("status unavailable");
       const data = await response.json();
-      providerStatus.textContent = data.canRenderMedia
-        ? "Media generation provider is available. Check its capabilities and pricing before starting a render."
-        : "Planning mode only: campaign briefs and storyboards work, but AI image/video/audio generation is not connected yet.";
+      providerStatus.textContent = [
+        data.canGenerateImages ? "Free-plan AI image generation is enabled (two images/day)." : "AI image generation is gated until free-plan confirmation, feature enablement, and quota migration.",
+        data.canCreateLocalVideo ? "Local slideshow video creation is available in this browser." : "",
+        data.canEnhanceLocalMedia ? "Basic local photo/video correction is available." : "",
+        "External AI video generation and advanced AI restoration are not enabled."
+      ].filter(Boolean).join(" ");
     } catch {
       providerStatus.textContent = "Media provider status could not be checked. Campaign planning and local exports remain available.";
     }
