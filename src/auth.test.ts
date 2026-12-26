@@ -76,10 +76,45 @@ describe("EPLER sign-out push-token cleanup", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: true });
     expect(lookups[0].sql).toContain("SELECT owner_id FROM auth_sessions WHERE token_hash=? AND expires_at>? LIMIT 1");
-    expect(lookups[0].values[1]).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
+    expect(Date.parse(lookups[0].values[1] as string)).toBeGreaterThan(0);
     expect(calls[0].sql).toContain("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?");
     expect(calls[0].values).toEqual([pushToken, "owner-123"]);
     expect(calls[1].sql).toContain("DELETE FROM auth_sessions WHERE token_hash=?");
+  });
+
+  it("does not unregister a device token using an expired session", async () => {
+    const calls: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind() {
+            return {
+              first: async () => null,
+              run: async () => {
+                calls.push(sql);
+                return { success: true, meta: { changes: 1 } };
+              }
+            };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/logout", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "s".repeat(40),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ pushToken: "f".repeat(160) })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: false });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("DELETE FROM auth_sessions");
   });
 
   it("still revokes the login session when owner lookup for push cleanup fails", async () => {
