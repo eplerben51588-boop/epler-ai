@@ -1,3 +1,4 @@
+import { getTransitionState } from "./media-transition-core.js";
 /* EPLER AI Media Tools — free-only image inference and local browser media processing. */
 (() => {
   "use strict";
@@ -116,9 +117,26 @@
     sw/=zoom;sh/=zoom;const sx=(image.width-sw)/2,sy=(image.height-sh)/2;
     ctx.drawImage(image,sx,sy,sw,sh,0,0,w,h);
   }
-  function drawSlide(image,index,total,title,progress=0,elapsed=0){
+  function drawSlide(image,index,total,title,progress=0,elapsed=0,nextImage=null,transitionMode="cut",transitionProgress=0){
     const w=slideCanvas.width,h=slideCanvas.height;
     slideCtx.fillStyle="#07101f";slideCtx.fillRect(0,0,w,h);cover(slideCtx,image,w,h,1+progress*.035);
+    if(nextImage&&transitionProgress>0){
+      const p=Math.max(0,Math.min(1,transitionProgress));
+      slideCtx.save();
+      if(transitionMode==="crossfade"){
+        slideCtx.globalAlpha=p;cover(slideCtx,nextImage,w,h,1);
+      }else if(transitionMode==="wipe"){
+        slideCtx.beginPath();slideCtx.rect(0,0,w*p,h);slideCtx.clip();cover(slideCtx,nextImage,w,h,1);
+      }else if(transitionMode==="fade"){
+        if(p<.5){
+          slideCtx.fillStyle="rgba(0,0,0,"+(p*2)+")";slideCtx.fillRect(0,0,w,h);
+        }else{
+          slideCtx.fillStyle="#000";slideCtx.fillRect(0,0,w,h);
+          slideCtx.globalAlpha=(p-.5)*2;cover(slideCtx,nextImage,w,h,1);
+        }
+      }
+      slideCtx.restore();
+    }
     const shade=slideCtx.createLinearGradient(0,h*.55,0,h);shade.addColorStop(0,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.76)");
     slideCtx.fillStyle=shade;slideCtx.fillRect(0,0,w,h);
     if(title){slideCtx.fillStyle="#ffffff";slideCtx.textAlign="center";slideCtx.font="700 "+Math.round(w*.052)+"px system-ui";slideCtx.shadowColor="#000";slideCtx.shadowBlur=10;
@@ -153,7 +171,7 @@
       const seconds=Number(byId("slideshow-seconds").value),title=byId("slideshow-title").value.trim();
       drawSlide(images[0],0,images.length,title,0,0);
       stream=slideCanvas.captureStream(30);
-      audioMix=window.eplerCreateAudioMix?await window.eplerCreateAudioMix():null;
+      audioMix=window.eplerCreateAudioMix?await window.eplerCreateAudioMix(totalDuration):null;
       if(audioMix)audioMix.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
       const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mime)throw new Error("This browser does not support WebM encoding.");
@@ -161,15 +179,27 @@
       const chunks=[];recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
       const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Browser video recording failed."));});
       recorder.start(500);
-      if(audioMix){await audioMix.start();setStatus("slideshow-status","Recording slideshow with local narration/music audio mix…");}
+      if(audioMix){await audioMix.start(totalDuration);setStatus("slideshow-status","Recording slideshow with local narration/music audio mix…");}
+      const transitionMode=byId("slideshow-transition").value;
+      const transitionSeconds=Number(byId("slideshow-transition-seconds").value);
+      const totalDuration=images.length*seconds;
       for(let i=0;i<images.length;i++){
         const startTime=performance.now(),duration=seconds*1000;
-        await new Promise(resolve=>{const frame=now=>{const p=Math.min(1,(now-startTime)/duration);drawSlide(images[i],i,images.length,title,p,i*seconds+p*seconds);if(p<1)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
+        await new Promise(resolve=>{
+          const frame=now=>{
+            const elapsed=Math.min(seconds,(now-startTime)/1000);
+            const p=Math.min(1,elapsed/seconds);
+            const state=getTransitionState(elapsed,seconds,transitionSeconds,transitionMode,i===images.length-1);
+            drawSlide(images[i],i,images.length,title,p,i*seconds+elapsed,images[i+1]||null,state.mode,state.progress);
+            if(p<1)requestAnimationFrame(frame);else resolve();
+          };
+          requestAnimationFrame(frame);
+        });
       }
       recorder.stop();await stopped;
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
       makeDownload(blob,"epler-slideshow.webm",byId("download-slideshow"));
-      setStatus("slideshow-status","Created "+Math.round(blob.size/1024)+" KB WebM locally from "+images.length+" photos. "+(audioMix?"Narration/music mix included.":"No audio tracks selected; export is silent.")+" No provider call or upload was made.");
+      setStatus("slideshow-status","Created "+Math.round(blob.size/1024)+" KB WebM locally from "+images.length+" photos. Transition: "+transitionMode+" ("+transitionSeconds+"s). "+(audioMix?"Narration/music mix included with gentle fade-in/out.":"No audio tracks selected; export is silent.")+" No provider call or upload was made.");
     }catch(error){setStatus("slideshow-status",error instanceof Error?error.message:"Could not create the slideshow.");}
     finally{
       if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch{}}
@@ -223,7 +253,7 @@
         if(capture){video.muted=false;sourceStream=capture.call(video);const audioTracks=sourceStream.getAudioTracks();hadAudio=audioTracks.length>0;audioTracks.forEach(track=>stream.addTrack(track));}
       }
       if(byId("video-mix-audio").checked&&window.eplerCreateAudioMix){
-        audioMix=await window.eplerCreateAudioMix();
+        audioMix=await window.eplerCreateAudioMix(video.duration);
         if(audioMix)audioMix.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
       }
       const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
@@ -248,7 +278,7 @@
         }
         drawVideoCaptions();
       };
-      recorder.start(500);if(audioMix)await audioMix.start();await video.play();
+      recorder.start(500);if(audioMix)await audioMix.start(video.duration);await video.play();
       await new Promise((resolve,reject)=>{
         const frame=()=>{draw();if(video.ended||video.paused){resolve();return;}requestAnimationFrame(frame);};
         video.addEventListener("error",()=>reject(new Error("The source video stopped decoding.")),{once:true});requestAnimationFrame(frame);
