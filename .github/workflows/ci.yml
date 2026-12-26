@@ -71,7 +71,8 @@ jobs:
           node --input-type=module --check < public/vendor/three/examples/jsm/loaders/GLTFLoader.js
           node --input-type=module --check < public/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
           node --check public/media-studio.js
-          node --check public/media-tools.js
+          node --input-type=module --check < public/media-tools.js
+          node --input-type=module --check < public/media-transition-core.js
           node --input-type=module --check < public/media-audio.js
           node --input-type=module --check < public/media-audio-core.js
           node --input-type=module --check < public/media-storyboard.js
