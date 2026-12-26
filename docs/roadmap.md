@@ -623,3 +623,5 @@ This stage provides browser-device voice preview, optional browser speech recogn
 - [x] Make browser/provider limitations explicit: speech recognition may transmit microphone audio to the browser vendor's recognition service and is not guaranteed offline; no paid EPLER provider or paid fallback is configured.
 - [ ] Add editable per-cue timing controls and validate transcription accuracy and locale support on Android browsers.
 - [ ] Implement an offline speech-to-text model only after a free, redistributable, Android-compatible model and its device resource requirements are verified.
+
+- [x] Add unit coverage for subtitle sentence splitting, monotonic cue timing, Unicode text, SRT/WebVTT formatting, and empty input.
