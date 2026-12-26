@@ -27,5 +27,22 @@
 		}
 	],
 	"triggers": { "crons": ["* * * * *"] },
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	"previews": {
+		"assets": {
+			"binding": "ASSETS",
+			"directory": "./public"
+		},
+		"ai": {
+			"binding": "AI"
+		},
+		"d1_databases": [
+			{
+				"binding": "MEDIA_DB",
+				"database_name": "epler-ai-preview",
+				"database_id": "1ea45350-5155-46cd-919c-b4f0debf8970",
+				"migrations_dir": "migrations"
+			}
+		]
+	}
 }
