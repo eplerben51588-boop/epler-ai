@@ -360,8 +360,10 @@ async function start() {
       const amount = currentState === "speaking"
         ? Math.max(0.18, Math.min(2.2, (parseFloat(getComputedStyle(stage).getPropertyValue("--speech-open")) || 8) / 8))
         : 0.18;
-      mouth.scale.y = currentState === "speaking" ? 0.004 + amount * 0.004 : 0.004;
-      mouthCavity.scale.y = currentState === "speaking" ? 0.006 + amount * 0.004 : 0.006;
+      const mouthTarget = currentState === "speaking" ? 0.004 + amount * 0.004 : 0.004;
+      const cavityTarget = currentState === "speaking" ? 0.006 + amount * 0.004 : 0.006;
+      mouth.scale.y += (mouthTarget - mouth.scale.y) * 0.28;
+      mouthCavity.scale.y += (cavityTarget - mouthCavity.scale.y) * 0.28;
     }
     const blink = !reducedMotion && Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
     if (eyeLeft) eyeLeft.scale.y = blink;
@@ -373,8 +375,9 @@ async function start() {
     }
     if (browLeft && browRight) {
       const lift = currentState === "thinking" ? 0.12 : currentState === "listening" ? 0.04 : 0;
-      browLeft.position.y = 0.029 + lift;
-      browRight.position.y = 0.029 + lift;
+      const browTarget = 0.029 + lift;
+      browLeft.position.y += (browTarget - browLeft.position.y) * 0.2;
+      browRight.position.y += (browTarget - browRight.position.y) * 0.2;
     }
     renderer.render(scene, camera);
   };
