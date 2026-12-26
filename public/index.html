@@ -126,6 +126,7 @@
     /* Lightweight CSS 3D companion: no remote model or extra runtime dependency. */
     .companion-stage{display:flex;align-items:center;gap:15px;min-height:238px;padding:13px 18px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 24% 50%,rgba(64,160,210,.16),transparent 48%),linear-gradient(110deg,rgba(11,24,44,.8),rgba(25,20,52,.48));overflow:hidden}
     .companion-portrait{width:158px;height:218px;flex:0 0 158px;position:relative;perspective:650px}
+    .companion-rig-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2}
     .companion-body{position:absolute;inset:0;transform-style:preserve-3d;animation:companion-float 4.5s ease-in-out infinite}
     .companion-shoulders{position:absolute;width:112px;height:57px;left:10px;bottom:-4px;border-radius:58px 58px 13px 13px;background:linear-gradient(110deg,#172a48,#315c83 48%,#14233e);border:1px solid rgba(133,218,239,.48);box-shadow:inset 0 8px 15px rgba(130,211,245,.18),0 10px 22px rgba(0,0,0,.35);transform:rotateX(-8deg) translateZ(4px)}
     .companion-neck{position:absolute;width:31px;height:35px;left:50px;top:88px;border-radius:8px 8px 12px 12px;background:linear-gradient(90deg,#8d5b43,#d39a75 48%,#754733);z-index:2}
@@ -183,7 +184,7 @@
         <button type="button" data-open-app="whatsapp">WhatsApp</button>
         <button type="button" id="floating-assistant-button">Floating assistant</button>
       </nav>
-      <section class="companion-stage" id="epler-companion" data-state="idle" aria-label="EPLER AI virtual companion">
+      <section class="companion-stage" id="epler-companion" data-state="idle" data-rigged-avatar="true" aria-label="EPLER AI virtual companion">
         <div class="companion-portrait" aria-hidden="true"><div class="companion-body">
           <div class="companion-shoulders"></div><div class="companion-neck"></div><div class="companion-collar"></div>
           <div class="companion-ear left"></div><div class="companion-ear right"></div>
@@ -217,6 +218,10 @@
       }, { once: true });
     }
   </script>
+  <script type="importmap">
+    {"imports":{"three":"/vendor/three/three.module.min.js"}}
+  </script>
   <script src="chat.js" defer></script>
+  <script type="module" src="companion-rig.js"></script>
 </body>
 </html>
