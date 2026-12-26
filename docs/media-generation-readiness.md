@@ -46,3 +46,28 @@ The Cloudflare Workers AI free allocation is shared at account level (10,000 Neu
 ## AI video status
 
 No video model is enabled by this branch. Current Cloudflare AI catalog entries for text-to-video are third-party provider models, not the Cloudflare-hosted FLUX image path. Their pricing/free eligibility must be verified individually; no provider is activated here. Local WebM composition remains available and is not described as AI video generation.
+
+
+## Video-generation provider review (27 December 2026)
+
+The strict free-only policy was checked against current official provider documentation:
+
+- **Hugging Face Inference Providers:** its official text-to-video guide requires inference-provider credits. The guide says credits are included with PRO, Team, and Enterprise plans or can be purchased. This is not a verified no-cost production route, so EPLER AI must not integrate it as a free provider.
+- **Hugging Face ZeroGPU Spaces:** existing public ZeroGPU Spaces can be tried free by users, but usage is quota/queue controlled. Hosting a ZeroGPU Space on a free personal account has eligibility conditions (verified email and account older than 30 days) and is not a guaranteed API or production SLA. This may be used for manual experiments only; do not build a critical campaign pipeline around a public demo.
+- **Open-weight video models:** model weights may be available without a license fee, but inference still requires GPU hardware, electricity, storage, and compatible software. The target TECNO Android phone is not assumed to have sufficient GPU/thermal capacity for full text-to-video inference.
+- **Cloudflare Workers AI:** the documented daily 10,000-Neuron allowance is shared at account level. Requests above it fail on Workers Free, but Workers Paid usage above the allowance is billable. The current video catalog includes third-party providers with per-second prices; these are excluded from this project's strict no-charge route.
+
+### Current supported video path
+
+The Media Studio local composer now supports:
+- vertical 9:16, landscape 16:9, and square 1:1 output;
+- 2–8 seconds per storyboard scene;
+- subtle pan/zoom movement across supplied reference images;
+- local browser rendering to WebM and download, without uploading source assets.
+
+This is still **storyboard animation/composition**, not AI text-to-video or generative image-to-video. The browser renderer does not synthesize new moving scenes, speech, or music. Hosted AI video remains disabled until an official provider can guarantee a usable free tier with enforceable no-charge limits, acceptable queue reliability, and an integration path compatible with owner-scoped security.
+
+References:
+- Cloudflare Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Hugging Face text-to-video inference prerequisites: https://huggingface.co/docs/inference-providers/guides/text-to-video
+- Hugging Face ZeroGPU quota and hosting eligibility: https://huggingface.co/docs/hub/spaces-zerogpu
