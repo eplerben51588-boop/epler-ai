@@ -12,10 +12,12 @@
   if (!start || !status || !preview || !download || !assets) return;
 
   let outputUrl = null;
-  const WIDTH = 720;
-  const HEIGHT = 1280;
+  let WIDTH = 720;
+  let HEIGHT = 1280;
   const FPS = 24;
-  const SCENE_SECONDS = 3;
+  let SCENE_SECONDS = 3;
+  const formatSelect = document.getElementById("local-video-format");
+  const durationSelect = document.getElementById("local-video-scene-duration");
 
   function wrapText(ctx, text, maxWidth) {
     const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -46,11 +48,12 @@
     return images;
   }
 
-  function drawCover(ctx, image, zoom) {
+  function drawCover(ctx, image, zoom, progress) {
     const scale = Math.max(WIDTH / image.width, HEIGHT / image.height) * zoom;
     const w = image.width * scale;
     const h = image.height * scale;
-    ctx.drawImage(image, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
+    const drift = (progress - 0.5) * Math.min(WIDTH, HEIGHT) * 0.045;
+    ctx.drawImage(image, (WIDTH - w) / 2 - drift, (HEIGHT - h) / 2 + drift * 0.45, w, h);
   }
 
   function drawScene(ctx, scene, index, images, progress) {
@@ -63,7 +66,7 @@
     const image = images.length ? images[index % images.length] : null;
     if (image) {
       ctx.save();
-      drawCover(ctx, image, 1 + progress * 0.035);
+      drawCover(ctx, image, 1.015 + progress * 0.055, progress);
       ctx.restore();
     }
 
@@ -82,7 +85,7 @@
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 54px system-ui, sans-serif";
     const titleLines = wrapText(ctx, title, WIDTH - 104).slice(0, 3);
-    let y = 560 - (titleLines.length - 1) * 34;
+    let y = Math.round(HEIGHT * 0.48) - (titleLines.length - 1) * 34;
     for (const line of titleLines) {
       ctx.fillText(line, 52, y);
       y += 68;
@@ -129,6 +132,12 @@
       status.textContent = "This browser has no supported WebM recording format.";
       return;
     }
+    const format = formatSelect ? formatSelect.value : "vertical";
+    if (format === "landscape") { WIDTH = 1280; HEIGHT = 720; }
+    else if (format === "square") { WIDTH = 720; HEIGHT = 720; }
+    else { WIDTH = 720; HEIGHT = 1280; }
+    const seconds = durationSelect ? Number(durationSelect.value) : 3;
+    SCENE_SECONDS = Number.isFinite(seconds) ? Math.min(8, Math.max(2, seconds)) : 3;
     const scenes = readScenes();
     if (!scenes.length) {
       status.textContent = "Create the campaign storyboard first, then render it here.";
@@ -192,7 +201,9 @@
         anchor.click();
         anchor.remove();
       };
-      status.textContent = "Local video ready (" + Math.round(blob.size / 1024) + " KB). Nothing was uploaded or published.";
+      status.textContent = "Local " + format + " video ready · " + scenes.length + " scenes · " +
+        (scenes.length * SCENE_SECONDS) + " seconds · " + Math.round(blob.size / 1024) +
+        " KB. Nothing was uploaded or published. This is storyboard animation, not AI text-to-video.";
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Local video rendering failed.";
     } finally {
