@@ -227,7 +227,7 @@ export default {
     }
 
     if (url.pathname === "/api/memory" || url.pathname === "/api/memory/export" || url.pathname.startsWith("/api/memory/")) {
-      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
       if (owner instanceof Response) return owner;
       if (!env.MEDIA_DB) return json({ error: "Private memory storage is not configured. Nothing was saved." }, 503);
