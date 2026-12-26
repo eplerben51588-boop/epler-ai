@@ -116,7 +116,7 @@
     sw/=zoom;sh/=zoom;const sx=(image.width-sw)/2,sy=(image.height-sh)/2;
     ctx.drawImage(image,sx,sy,sw,sh,0,0,w,h);
   }
-  function drawSlide(image,index,total,title,progress=0){
+  function drawSlide(image,index,total,title,progress=0,elapsed=0){
     const w=slideCanvas.width,h=slideCanvas.height;
     slideCtx.fillStyle="#07101f";slideCtx.fillRect(0,0,w,h);cover(slideCtx,image,w,h,1+progress*.035);
     const shade=slideCtx.createLinearGradient(0,h*.55,0,h);shade.addColorStop(0,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.76)");
@@ -124,6 +124,18 @@
     if(title){slideCtx.fillStyle="#ffffff";slideCtx.textAlign="center";slideCtx.font="700 "+Math.round(w*.052)+"px system-ui";slideCtx.shadowColor="#000";slideCtx.shadowBlur=10;
       const words=title.split(/\s+/);let lines=[],line="";for(const word of words){const candidate=(line+" "+word).trim();if(slideCtx.measureText(candidate).width>w*.82&&line){lines.push(line);line=word;}else line=candidate;}if(line)lines.push(line);
       lines.slice(0,3).forEach((text,i)=>slideCtx.fillText(text,w/2,h*.82+i*Math.round(w*.065)));slideCtx.shadowBlur=0;}
+    if(byId("slideshow-burn-captions")?.checked&&window.eplerGetSubtitleCues){
+      const cue=window.eplerGetSubtitleCues().find(item=>elapsed>=item.start&&elapsed<=item.end);
+      if(cue){
+        slideCtx.font="700 "+Math.round(w*.034)+"px system-ui";slideCtx.textAlign="center";
+        const maxWidth=w*.84,words=cue.text.split(/\s+/),lines=[];let line="";
+        for(const word of words){const candidate=(line+" "+word).trim();if(slideCtx.measureText(candidate).width>maxWidth&&line){lines.push(line);line=word;}else line=candidate;}
+        if(line)lines.push(line);
+        const visible=lines.slice(0,2),lineHeight=Math.round(w*.045),boxHeight=visible.length*lineHeight+Math.round(w*.045),boxY=h*.68;
+        slideCtx.fillStyle="rgba(0,0,0,.72)";slideCtx.fillRect(w*.07,boxY,w*.86,boxHeight);
+        slideCtx.fillStyle="#fff";visible.forEach((text,i)=>slideCtx.fillText(text,w/2,boxY+lineHeight*(i+1)));
+      }
+    }
     slideCtx.fillStyle="rgba(255,255,255,.8)";slideCtx.font="500 "+Math.round(w*.022)+"px system-ui";slideCtx.textAlign="right";slideCtx.fillText((index+1)+"/"+total,w*.95,h*.96);
   }
   byId("slideshow-format").addEventListener("change",()=>{
@@ -138,7 +150,7 @@
     try{
       const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const url=URL.createObjectURL(file);slideUrls.push(url);const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Could not load "+file.name));img.src=url;})));
       const seconds=Number(byId("slideshow-seconds").value),title=byId("slideshow-title").value.trim();
-      drawSlide(images[0],0,images.length,title,0);
+      drawSlide(images[0],0,images.length,title,0,0);
       const stream=slideCanvas.captureStream(30);
       const audioMix=window.eplerCreateAudioMix?await window.eplerCreateAudioMix(images.length*seconds):null;
       if(audioMix)audioMix.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
@@ -151,7 +163,7 @@
       if(audioMix){await audioMix.start();status("slideshow-status","Recording slideshow with local narration/music audio mix…");}
       for(let i=0;i<images.length;i++){
         const start=performance.now(),duration=seconds*1000;
-        await new Promise(resolve=>{const frame=now=>{const p=Math.min(1,(now-start)/duration);drawSlide(images[i],i,images.length,title,p);if(p<1)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
+        await new Promise(resolve=>{const frame=now=>{const p=Math.min(1,(now-start)/duration);drawSlide(images[i],i,images.length,title,p,i*seconds+p*seconds);if(p<1)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
       }
       recorder.stop();await stopped;stream.getTracks().forEach(track=>track.stop());if(audioMix)await audioMix.stop();
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
