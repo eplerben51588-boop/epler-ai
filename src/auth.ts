@@ -134,8 +134,8 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
         // Push cleanup is best-effort: lookup or deletion failures must never
         // prevent the owner from revoking the login session.
         try {
-          const session = await env.MEDIA_DB.prepare("SELECT owner_id FROM auth_sessions WHERE token_hash=? LIMIT 1")
-            .bind(tokenHash).first<{ owner_id: string }>();
+          const session = await env.MEDIA_DB.prepare("SELECT owner_id FROM auth_sessions WHERE token_hash=? AND expires_at>? LIMIT 1")
+            .bind(tokenHash, new Date().toISOString()).first<{ owner_id: string }>();
           if (session?.owner_id) {
             await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?")
               .bind(pushToken, session.owner_id).run();
