@@ -329,3 +329,61 @@ describe("EPLER sign-in throttling", () => {
     expect(statements.filter(sql => sql.includes("ON CONFLICT") && sql.includes("RETURNING failures"))).toHaveLength(2);
   });
 });
+
+describe("EPLER session expiry enforcement", () => {
+  it("rejects an expired session using the database expiry predicate", async () => {
+    let query = "";
+    let values: unknown[] = [];
+    const db = {
+      prepare(sql: string) {
+        query = sql;
+        return {
+          bind(...bound: unknown[]) {
+            values = bound;
+            return { first: async () => null };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/session", {
+      method: "GET",
+      headers: { cookie: "__Host-epler_session=" + "x".repeat(43) }
+    });
+
+    const result = await requireSessionOwner(request, env);
+    expect(result instanceof Response).toBe(true);
+    if (result instanceof Response) {
+      expect(result.status).toBe(401);
+      await expect(result.json()).resolves.toEqual({ error: "Your session expired. Sign in again." });
+    }
+    expect(query).toContain("s.expires_at>?");
+    expect(query).toContain("s.token_hash=?");
+    expect(values).toHaveLength(2);
+    expect(typeof values[0]).toBe("string");
+    expect(Date.parse(values[1] as string)).not.toBeNaN();
+  });
+
+  it("returns only the owner linked to a valid unexpired session", async () => {
+    let query = "";
+    const db = {
+      prepare(sql: string) {
+        query = sql;
+        return {
+          bind() {
+            return { first: async () => ({ owner_id: "owner-session-verified" }) };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/session", {
+      method: "GET",
+      headers: { cookie: "__Host-epler_session=" + "y".repeat(43) }
+    });
+
+    await expect(requireSessionOwner(request, env)).resolves.toEqual({ ownerId: "owner-session-verified" });
+    expect(query).toContain("JOIN auth_users u ON u.user_id=s.owner_id");
+    expect(query).toContain("s.expires_at>?");
+  });
+});
