@@ -40,9 +40,9 @@
       const response = await fetch("/api/media/capabilities", { headers: { "accept": "application/json" } });
       if (!response.ok) throw new Error("status unavailable");
       const data = await response.json();
-      providerStatus.textContent = data.canRenderMedia
-        ? "Media generation provider is available. Check its capabilities and pricing before starting a render."
-        : "Planning mode only: campaign briefs and storyboards work, but AI image/video/audio generation is not connected yet.";
+      providerStatus.textContent = data.canGenerateImages === true
+        ? "AI image generation is enabled through the gated Cloudflare FLUX route. AI video generation is not connected; the local WebM composer remains available."
+        : "Planning and local WebM composition are available. AI image generation is locked pending free-plan confirmation and explicit enablement; AI video generation is not connected.";
     } catch {
       providerStatus.textContent = "Media provider status could not be checked. Campaign planning and local exports remain available.";
     }
