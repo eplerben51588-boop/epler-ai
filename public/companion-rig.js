@@ -23,6 +23,7 @@ let browRight;
 let bodyRoot;
 let bones = {};
 const restRotations = new Map();
+const boneAttachments = new Map();
 
 function material(color, roughness = 0.7, metalness = 0.03) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -50,6 +51,16 @@ const palette = {
   gold: material(0x75e8f4, 0.3, 0.45)
 };
 
+function boneSpace(parent) {
+  if (!parent?.isBone) return parent;
+  if (boneAttachments.has(parent)) return boneAttachments.get(parent);
+  const attachment = new THREE.Group();
+  parent.getWorldQuaternion(attachment.quaternion).invert();
+  parent.add(attachment);
+  boneAttachments.set(parent, attachment);
+  return attachment;
+}
+
 function addEllipsoid(parent, size, position, mat, rotation = null) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), mat);
   mesh.scale.set(size[0], size[1], size[2]);
@@ -57,12 +68,16 @@ function addEllipsoid(parent, size, position, mat, rotation = null) {
   if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  parent.add(mesh);
+  boneSpace(parent).add(mesh);
   return mesh;
 }
 
 function addCapsuleSegment(parent, child, radius, mat, depthScale = 1) {
-  const end = child.position.clone();
+  // Geometry is built in upright scene axes. Convert the child-parent bone offset
+  // from world space into the neutralized attachment group rather than assuming
+  // the source rig uses the same local axes as the custom character.
+  const start = parent.getWorldPosition(new THREE.Vector3());
+  const end = child.getWorldPosition(new THREE.Vector3()).sub(start);
   const length = Math.max(0.001, end.length());
   const geometry = new THREE.CapsuleGeometry(radius, Math.max(0.001, length - radius * 2), 5, 10);
   const mesh = new THREE.Mesh(geometry, mat);
@@ -71,14 +86,14 @@ function addCapsuleSegment(parent, child, radius, mat, depthScale = 1) {
   mesh.scale.z = depthScale;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  parent.add(mesh);
+  boneSpace(parent).add(mesh);
   return mesh;
 }
 
 function addHand(wrist) {
   const hand = new THREE.Group();
   hand.position.set(0, 0.018, 0.006);
-  wrist.add(hand);
+  boneSpace(wrist).add(hand);
   addEllipsoid(hand, [0.044, 0.064, 0.033], [0, -0.008, 0.004], palette.skin);
   for (let i = 0; i < 4; i += 1) {
     const x = (i - 1.5) * 0.019;
@@ -91,7 +106,7 @@ function addHand(wrist) {
 function addFace(neckJoint) {
   headPivot = new THREE.Group();
   headPivot.position.set(0, 0.075, 0.015);
-  neckJoint.add(headPivot);
+  boneSpace(neckJoint).add(headPivot);
 
   addEllipsoid(headPivot, [0.112, 0.143, 0.103], [0, 0, 0], palette.skin);
   addEllipsoid(headPivot, [0.084, 0.064, 0.083], [0, -0.078, 0.016], palette.skinLight);
@@ -168,14 +183,14 @@ function buildOriginalCharacter(gltfScene) {
   addEllipsoid(bones.torso_joint_2, [0.057, 0.023, 0.018], [0, 0.205, 0.13], palette.shirt);
   const badge = new THREE.Group();
   badge.position.set(0, 0.12, 0.177);
-  bones.torso_joint_2.add(badge);
+  boneSpace(bones.torso_joint_2).add(badge);
   const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 7, 28), palette.gold);
   badge.add(badgeRing);
   addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 32), palette.jacketEdge);
   belt.rotation.x = Math.PI / 2;
   belt.position.set(0, -0.035, 0.01);
-  bones.torso_joint_1.add(belt);
+  boneSpace(bones.torso_joint_1).add(belt);
 
   for (const side of ["L", "R"]) {
     const upperArm = bones[`arm_joint_${side}_1`];
@@ -275,6 +290,7 @@ async function start() {
   bodyRoot.scale.setScalar(1.36);
   bodyRoot.position.y = -0.99;
   scene.add(bodyRoot);
+  gltf.scene.updateMatrixWorld(true);
   buildOriginalCharacter(gltf.scene);
   bodyRoot.add(gltf.scene);
 
