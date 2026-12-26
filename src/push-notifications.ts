@@ -2,7 +2,7 @@ import type { Env } from "./types";
 import { requireSessionOwner } from "./auth";
 
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-type DeliveryRow={alert_id:string;device_token:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
+type DeliveryRow={alert_id:string;device_token:string;owner_id:string;market:string;symbol:string;direction:string;score:number;reference_price:number;created_at:string;attempts:number};
 type GoogleToken={access_token:string;expires_in:number;token_type:string};
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
 export function isUnregisteredFirebaseToken(status:number,responseBody:string):boolean{
@@ -76,7 +76,7 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
  const expiredBefore=new Date(now.getTime()-24*60*60_000).toISOString();
  await env.MEDIA_DB.prepare("UPDATE market_alert_push_deliveries SET status='failed',last_error='Alert expired before push delivery' WHERE status='pending' AND alert_id IN (SELECT alert_id FROM market_alert_events WHERE created_at<?)")
   .bind(expiredBefore).run();
- const due=await env.MEDIA_DB.prepare("SELECT d.alert_id,d.device_token,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30")
+ const due=await env.MEDIA_DB.prepare("SELECT d.alert_id,d.device_token,a.owner_id,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id JOIN market_alert_push_devices p ON p.device_token=d.device_token AND p.owner_id=a.owner_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30")
   .bind(now.toISOString(),expiredBefore).all<DeliveryRow>();
  let sent=0,failed=0,pending=0,accessToken:string;
  try{accessToken=await googleAccessToken(env)}catch{return{sent:0,failed:0,pending:(due.results||[]).length}}
@@ -95,7 +95,7 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
    const failure=await response.text();
    const invalid=isUnregisteredFirebaseToken(response.status,failure);
    if(invalid){
-    await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=?").bind(row.device_token).run();failed++;continue;
+    await env.MEDIA_DB.prepare("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?").bind(row.device_token,row.owner_id).run();failed++;continue;
    }
    const attempts=row.attempts+1,terminal=attempts>=6;
    const retryAt=new Date(now.getTime()+Math.min(6*60*60_000,30_000*2**attempts)).toISOString();
