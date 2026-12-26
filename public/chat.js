@@ -45,7 +45,7 @@ let lastAssistantReply = "";
 /* Procedural WebGL bust renderer; retain CSS portrait when WebGL is unavailable. */
 function initCompanionWebGL() {
   const portrait = companion?.querySelector(".companion-portrait");
-  if (!portrait || portrait.querySelector("canvas")) return;
+  if (!portrait || companion?.dataset.riggedAvatar === "true" || portrait.querySelector("canvas")) return;
   const canvas = document.createElement("canvas");
   canvas.className = "companion-webgl";
   canvas.setAttribute("aria-hidden", "true");
