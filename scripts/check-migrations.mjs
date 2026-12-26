@@ -6,7 +6,7 @@ const seen = new Map();
 const migrations = [];
 
 for (const file of files) {
-  const match = /^(\\d{4})_[a-z0-9_]+\\.sql$/i.exec(file);
+  const match = /^(\d{4})_[a-z0-9_]+\.sql$/i.exec(file);
   if (!match) {
     throw new Error(`Invalid migration filename: ${file}`);
   }
