@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# Avoid stacking multiple expensive Android builds for rapid commits on the same branch.
+# Isolated HTTP-only verification branch; production remains untouched.
 # The newest commit is the one that needs the final APK and verification result.
 concurrency:
   group: epler-ai-ci-${{ github.ref }}
