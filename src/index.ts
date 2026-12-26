@@ -926,7 +926,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
 
     const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
     if (savedMemoryContext) {
-      systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\\n" + savedMemoryContext });
+      systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
     }
 
     const stream = await env.AI.run(
