@@ -90,9 +90,15 @@ function render(rows) {
     const activityPanel = document.createElement("div");
     activityPanel.hidden = true;
     activityPanel.className = "activity";
-    const activityButton = makeAction("Activity history", "secondary", async () => {
+    const activityButton = document.createElement("button");
+    activityButton.type = "button";
+    activityButton.className = "secondary";
+    activityButton.textContent = "Activity history";
+    activityButton.addEventListener("click", async () => {
       activityPanel.hidden = !activityPanel.hidden;
       if (activityPanel.hidden) return;
+      activityButton.disabled = true;
+      try {
       const data = await api("/api/missions/" + mission.missionId + "/events");
       activityPanel.replaceChildren();
       if (!(data.events || []).length) {
@@ -118,6 +124,11 @@ function render(rows) {
           row.append(summary);
         }
         activityPanel.append(row);
+      }
+      } catch (error) {
+        activityPanel.textContent = error.message;
+      } finally {
+        activityButton.disabled = false;
       }
     });
     actions.append(activityButton);
