@@ -75,6 +75,51 @@
         <div class="actions"><button id="create-slideshow" type="button">Create local video</button><a id="download-slideshow" class="linkbtn secondary hidden" download="epler-slideshow.webm">Download WebM</a></div>
         <p id="slideshow-status" class="media-status" role="status">Creates a silent WebM video from your photos. No cloud video provider or paid service is used.</p>
       </section>
+      <section class="scene" id="audio-subtitle-studio">
+        <h3>AI Audio & Subtitle Studio · free on-device tools</h3>
+        <p class="muted">Use browser voices for narration, generate synchronized draft captions from your script, and create original instrumental music and sound effects locally. No audio is uploaded.</p>
+        <label for="narration-script">Narration script</label>
+        <textarea id="narration-script" maxlength="5000" placeholder="Paste or write the narration. Each sentence becomes a timed subtitle cue."></textarea>
+        <div class="two">
+          <div><label for="narration-voice">Device voice</label><select id="narration-voice"><option value="">Loading available voices…</option></select></div>
+          <div><label for="narration-rate">Speaking speed</label><select id="narration-rate"><option value="0.85">Slow</option><option value="1" selected>Normal</option><option value="1.12">Fast</option></select></div>
+        </div>
+        <div class="actions">
+          <button id="speak-narration" type="button">Play voice narration</button>
+          <button id="pause-narration" type="button" class="secondary">Pause / resume</button>
+          <button id="stop-narration" type="button" class="secondary">Stop</button>
+        </div>
+        <div id="subtitle-preview" class="plan-result" aria-live="polite">Your timed subtitle preview will appear here.</div>
+        <div class="actions">
+          <button id="make-subtitles" type="button" class="secondary">Generate timed subtitles</button>
+          <button id="download-srt" type="button" class="secondary" disabled>Download SRT</button>
+          <button id="download-vtt" type="button" class="secondary" disabled>Download WebVTT</button>
+        </div>
+        <p id="narration-status" class="media-status" role="status">Voice playback uses speech voices installed in your browser/device. Voice availability varies. Browser speech playback is preview-only and is not yet embedded in exported videos.</p>
+        <div class="two">
+          <div>
+            <label for="music-style">Original background music style</label>
+            <select id="music-style"><option value="calm">Calm ambient</option><option value="cinematic">Cinematic</option><option value="upbeat">Upbeat pulse</option></select>
+          </div>
+          <div>
+            <label for="music-duration">Music duration</label>
+            <select id="music-duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="generate-music" type="button">Generate original music</button>
+          <button id="download-music" type="button" class="secondary" disabled>Download WAV music</button>
+        </div>
+        <audio id="music-preview" class="media-output" controls hidden></audio>
+        <label for="sfx-type">Sound effect</label>
+        <div class="two">
+          <select id="sfx-type"><option value="chime">Soft chime</option><option value="whoosh">Whoosh</option><option value="impact">Soft impact</option></select>
+          <button id="generate-sfx" type="button" class="secondary">Create sound effect</button>
+        </div>
+        <div class="actions"><button id="download-sfx" type="button" class="secondary" disabled>Download sound effect WAV</button></div>
+        <p id="audio-generation-status" class="media-status" role="status">Music and effects are synthesized locally with Web Audio. They are original simple tones, not recorded instruments or licensed commercial tracks. Audio/video mixing and voice-track embedding are a later integration stage.</p>
+        <div class="notice">Current limits: subtitle timing is estimated from the script, not verified against recorded speech. This stage does not yet transcribe an uploaded audio/video file, translate subtitles, or mux narration/music into the final video. Those remain separate stages; no paid fallback is used.</div>
+      </section>
       <section class="scene">
         <h3>Basic video enhancement · on-device</h3>
         <label for="video-input">Choose a video</label><input id="video-input" type="file" accept="video/mp4,video/webm,video/quicktime">
@@ -178,4 +223,5 @@
 </main>
 <script src="media-studio.js" defer></script>
 <script src="media-tools.js" defer></script>
+<script type="module" src="media-audio.js"></script>
 </body></html>

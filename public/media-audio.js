@@ -1,0 +1,157 @@
+import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
+
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const status = (id, message) => { const node=$(id); if(node) node.textContent=message; };
+  let cues=[], cueTimer=null, musicUrl="", sfxUrl="";
+  const downloadBlob=(blob,name)=>{
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  const setDownload=(id,blob,name)=>{
+    const button=$(id);button.disabled=false;button.onclick=()=>downloadBlob(blob,name);
+  };
+  const seconds=(n)=>{const v=Math.max(0,n),m=Math.floor(v/60),s=Math.floor(v%60);return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");};
+  function renderCues(active=-1){
+    const box=$("subtitle-preview");
+    if(!cues.length){box.textContent="Enter a narration script and generate timed subtitles.";return;}
+    box.replaceChildren();
+    cues.forEach((cue,i)=>{
+      const row=document.createElement("div");row.className="scene";row.style.margin="6px 0";
+      row.style.borderColor=i===active?"#63e5f4":"rgba(132,190,255,.2)";
+      const time=document.createElement("small");time.textContent=seconds(cue.start)+" – "+seconds(cue.end);
+      const line=document.createElement("p");line.textContent=cue.text;
+      row.append(time,line);box.append(row);
+    });
+  }
+  function makeCues(){
+    cues=buildSubtitleCues($("narration-script").value,Number($("narration-rate").value)*145);
+    renderCues();
+    $("download-srt").disabled=!cues.length;$("download-vtt").disabled=!cues.length;
+    status("narration-status",cues.length+" timed caption cues created from the script. Timing is an estimate; review against the final recorded voice.");
+  }
+  $("make-subtitles").addEventListener("click",makeCues);
+  $("download-srt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatSrt(cues)],{type:"application/x-subrip;charset=utf-8"}),"epler-subtitles.srt");});
+  $("download-vtt").addEventListener("click",()=>{if(cues.length)downloadBlob(new Blob([formatVtt(cues)],{type:"text/vtt;charset=utf-8"}),"epler-subtitles.vtt");});
+
+  function loadVoices(){
+    const select=$("narration-voice"),voices=window.speechSynthesis?.getVoices?.()||[];
+    select.replaceChildren();
+    if(!voices.length){const opt=document.createElement("option");opt.value="";opt.textContent="No device voices found";select.append(opt);return;}
+    voices.forEach((voice,index)=>{const opt=document.createElement("option");opt.value=String(index);opt.textContent=voice.name+" ("+voice.lang+")"+(voice.default?" · default":"");select.append(opt);});
+  }
+  if("speechSynthesis" in window){
+    loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;
+  } else {
+    $("speak-narration").disabled=true;
+    status("narration-status","Speech synthesis is not supported by this browser. You can still create subtitle files.");
+  }
+  $("speak-narration").addEventListener("click",()=>{
+    const text=$("narration-script").value.trim();
+    if(!text){status("narration-status","Enter a narration script first.");return;}
+    if(!("speechSynthesis" in window)){status("narration-status","Device speech synthesis is unavailable.");return;}
+    makeCues();window.speechSynthesis.cancel();clearTimeout(cueTimer);
+    const voices=window.speechSynthesis.getVoices(),voice=voices[Number($("narration-voice").value)];
+    const rate=Number($("narration-rate").value);
+    let index=0;
+    const speakNext=()=>{
+      if(index>=cues.length){renderCues();status("narration-status","Narration preview finished. Captions are still estimates; review timing before use.");return;}
+      const cue=cues[index];renderCues(index);
+      const utterance=new SpeechSynthesisUtterance(cue.text);utterance.rate=rate;if(voice)utterance.voice=voice;
+      utterance.onend=()=>{index++;speakNext();};
+      utterance.onerror=event=>status("narration-status","Device voice playback stopped: "+event.error);
+      window.speechSynthesis.speak(utterance);
+    };
+    speakNext();
+    status("narration-status","Playing device voice preview. The browser's voice engine is used; speech audio is not recorded into the video export.");
+  });
+  $("pause-narration").addEventListener("click",()=>{
+    if(!("speechSynthesis" in window))return;
+    if(window.speechSynthesis.paused)window.speechSynthesis.resume();else window.speechSynthesis.pause();
+  });
+  $("stop-narration").addEventListener("click",()=>{
+    if("speechSynthesis" in window)window.speechSynthesis.cancel();
+    clearTimeout(cueTimer);renderCues();status("narration-status","Narration stopped.");
+  });
+
+  function wavFromBuffer(buffer){
+    const channels=buffer.numberOfChannels,length=buffer.length,rate=buffer.sampleRate,bytes=44+length*channels*2;
+    const out=new ArrayBuffer(bytes),view=new DataView(out);
+    const write=(offset,string)=>{for(let i=0;i<string.length;i++)view.setUint8(offset+i,string.charCodeAt(i));};
+    write(0,"RIFF");view.setUint32(4,bytes-8,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);
+    view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);
+    view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);
+    write(36,"data");view.setUint32(40,bytes-44,true);
+    const data=Array.from({length:channels},(_,ch)=>buffer.getChannelData(ch));
+    let offset=44;
+    for(let i=0;i<length;i++)for(let ch=0;ch<channels;ch++){
+      const sample=Math.max(-1,Math.min(1,data[ch][i]));view.setInt16(offset,sample<0?sample*32768:sample*32767,true);offset+=2;
+    }
+    return new Blob([out],{type:"audio/wav"});
+  }
+  async function renderToneTrack(kind,duration,style){
+    const rate=22050,context=new OfflineAudioContext(1,Math.ceil(rate*duration),rate);
+    const master=context.createGain();master.gain.value=.16;master.connect(context.destination);
+    if(kind==="music"){
+      const progressions={
+        calm:[[220,261.63,329.63],[196,246.94,293.66],[174.61,220,261.63],[196,246.94,293.66]],
+        cinematic:[[130.81,164.81,196],[146.83,174.61,220],[110,146.83,174.61],[130.81,164.81,196]],
+        upbeat:[[261.63,329.63,392],[220,277.18,329.63],[246.94,311.13,369.99],[196,246.94,293.66]]
+      };
+      const chords=progressions[style]||progressions.calm;
+      for(let t=0;t<duration;t+=6){
+        const chord=chords[Math.floor(t/6)%chords.length];
+        chord.forEach((frequency,n)=>{
+          const osc=context.createOscillator(),gain=context.createGain();
+          osc.type=n===0?"sine":"triangle";osc.frequency.value=frequency;
+          const start=t,stop=Math.min(duration,t+6.2);
+          gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.13/(n+1),start+.8);
+          gain.gain.setValueAtTime(.13/(n+1),Math.max(start+.8,stop-.8));gain.gain.linearRampToValueAtTime(.0001,stop);
+          osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(stop);
+        });
+        const bass=context.createOscillator(),bassGain=context.createGain();
+        bass.type="sine";bass.frequency.value=chord[0]/2;bassGain.gain.setValueAtTime(.0001,t);
+        bassGain.gain.linearRampToValueAtTime(style==="upbeat"?.035:.055,t+.5);bassGain.gain.linearRampToValueAtTime(.0001,Math.min(duration,t+6));
+        bass.connect(bassGain);bassGain.connect(master);bass.start(t);bass.stop(Math.min(duration,t+6));
+      }
+    } else {
+      const osc=context.createOscillator(),gain=context.createGain();osc.connect(gain);gain.connect(master);
+      const end=duration;
+      if(style==="whoosh"){
+        osc.type="sawtooth";osc.frequency.setValueAtTime(180,0);osc.frequency.exponentialRampToValueAtTime(900,end*.75);osc.frequency.exponentialRampToValueAtTime(120,end);
+        gain.gain.setValueAtTime(.0001,0);gain.gain.linearRampToValueAtTime(.16,end*.35);gain.gain.exponentialRampToValueAtTime(.0001,end);
+      } else if(style==="impact"){
+        osc.type="sine";osc.frequency.setValueAtTime(110,0);osc.frequency.exponentialRampToValueAtTime(42,end);
+        gain.gain.setValueAtTime(.2,0);gain.gain.exponentialRampToValueAtTime(.0001,end);
+      } else {
+        osc.type="sine";osc.frequency.setValueAtTime(880,0);osc.frequency.exponentialRampToValueAtTime(1320,end*.35);osc.frequency.exponentialRampToValueAtTime(660,end);
+        gain.gain.setValueAtTime(.0001,0);gain.gain.linearRampToValueAtTime(.16,.015);gain.gain.exponentialRampToValueAtTime(.0001,end);
+      }
+      osc.start(0);osc.stop(end);
+    }
+    return wavFromBuffer(await context.startRendering());
+  }
+  $("generate-music").addEventListener("click",async()=>{
+    const button=$("generate-music");button.disabled=true;
+    try{
+      const blob=await renderToneTrack("music",Number($("music-duration").value),$("music-style").value);
+      if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl=URL.createObjectURL(blob);
+      const player=$("music-preview");player.src=musicUrl;player.hidden=false;player.load();
+      setDownload("download-music",blob,"epler-original-music.wav");
+      status("audio-generation-status","Generated a "+$("music-style").selectedOptions[0].textContent+" instrumental WAV locally ("+Math.round(blob.size/1024)+" KB). Preview and download it; it is not yet mixed into video exports.");
+    }catch(error){status("audio-generation-status","Music generation failed: "+(error.message||"unsupported browser audio engine."));}
+    finally{button.disabled=false;}
+  });
+  $("generate-sfx").addEventListener("click",async()=>{
+    const button=$("generate-sfx");button.disabled=true;
+    try{
+      const kind=$("sfx-type").value,blob=await renderToneTrack("sfx",kind==="whoosh"?.9:.65,kind);
+      if(sfxUrl)URL.revokeObjectURL(sfxUrl);sfxUrl=URL.createObjectURL(blob);
+      setDownload("download-sfx",blob,"epler-"+kind+"-effect.wav");
+      const audio=new Audio(sfxUrl);await audio.play();
+      status("audio-generation-status","Created and previewed an original "+kind+" sound effect. Download the WAV to use it in a later edit.");
+    }catch(error){status("audio-generation-status","Sound effect generation failed: "+(error.message||"unsupported browser audio engine."));}
+    finally{button.disabled=false;}
+  });
+})();
