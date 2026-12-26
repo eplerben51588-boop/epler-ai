@@ -21,12 +21,37 @@ function setCompanionState(state, caption) {
   if (companionStateLabel) companionStateLabel.textContent = next.toUpperCase();
   if (caption && companionCaption) companionCaption.textContent = caption;
 }
-window.eplerNativeSpeechState = (state) => {
+let speechSequence = 0;
+let activeSpeechId = null;
+let activeBrowserUtterance = null;
+
+function resetCompanionSpeech(caption = "I'm here. What shall we do next?") {
+  activeSpeechId = null;
+  activeBrowserUtterance = null;
+  companion?.style.removeProperty("--speech-open");
+  setCompanionState("idle", caption);
+}
+
+function stopCompanionSpeech(caption) {
+  const nativeWasActive = activeSpeechId !== null && window.EplerNative &&
+    typeof window.EplerNative.stopSpeech === "function";
+  activeSpeechId = null;
+  activeBrowserUtterance = null;
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+  if (nativeWasActive) {
+    try { window.EplerNative.stopSpeech(); } catch {}
+  }
+  resetCompanionSpeech(caption);
+}
+
+window.eplerNativeSpeechState = (state, utteranceId) => {
+  if (typeof utteranceId !== "string" || utteranceId !== activeSpeechId) return;
   if (state === "speaking") {
-    setCompanionState("speaking", "I\u0027m speaking with you.");
+    setCompanionState("speaking", "I'm speaking with you.");
   } else if (state === "idle") {
-    setCompanionState("idle", "I\u0027m here. What shall we do next?");
-    companion?.style.removeProperty("--speech-open");
+    resetCompanionSpeech();
   }
 };
 
@@ -55,7 +80,8 @@ function updateCompanionLipSync(start, end, text = lastAssistantReply) {
   const opening = Math.max(2, Math.min(13, peak * 0.62 + average * 0.38));
   companion.style.setProperty("--speech-open", opening.toFixed(1) + "px");
 }
-window.eplerNativeSpeechProgress = (start, end) => {
+window.eplerNativeSpeechProgress = (start, end, utteranceId) => {
+  if (typeof utteranceId !== "string" || utteranceId !== activeSpeechId) return;
   if (!Number.isInteger(start) || !Number.isInteger(end) || end < start) return;
   updateCompanionLipSync(start, end);
 };
@@ -323,30 +349,47 @@ if (!SpeechRecognitionAPI) {
 }
 
 speakButton?.addEventListener("click", () => {
+  if (activeSpeechId !== null || activeBrowserUtterance) {
+    stopCompanionSpeech("Speech stopped. I'm here.");
+    return;
+  }
   if (!lastAssistantReply) {
     renderMessage("assistant", "There is no reply to speak yet.");
     return;
   }
-  // Use Android's configured device voice in the native app; browser speech is the fallback.
+
+  const utteranceId = String(++speechSequence);
+  activeSpeechId = utteranceId;
   if (window.EplerNative && typeof window.EplerNative.speak === "function") {
-    if (!window.EplerNative.speak(lastAssistantReply)) renderMessage("assistant", "Android text-to-speech is not ready."); else setCompanionState("speaking", "I\u0027m speaking with you.");
+    let started = false;
+    try { started = window.EplerNative.speak(lastAssistantReply, utteranceId); } catch {}
+    if (!started) {
+      if (activeSpeechId === utteranceId) resetCompanionSpeech("Android text-to-speech is not ready.");
+      renderMessage("assistant", "Android text-to-speech is not ready.");
+    } else {
+      setCompanionState("speaking", "I'm speaking with you.");
+    }
   } else if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(lastAssistantReply);
+    activeBrowserUtterance = utterance;
     utterance.lang = navigator.language || "en-US";
-    utterance.onstart = () => setCompanionState("speaking", "I\u0027m speaking with you.");
+    const isCurrent = () => activeBrowserUtterance === utterance;
+    utterance.onstart = () => {
+      if (isCurrent()) setCompanionState("speaking", "I'm speaking with you.");
+    };
     utterance.onboundary = (event) => {
+      if (!isCurrent()) return;
       const start = event.charIndex || 0;
       updateCompanionLipSync(start, start + (event.charLength || 2), lastAssistantReply);
     };
-    const resetMouth = () => {
-      setCompanionState("idle", "I\u0027m here. What shall we do next?");
-      companion?.style.removeProperty("--speech-open");
+    const finish = () => {
+      if (isCurrent()) resetCompanionSpeech();
     };
-    utterance.onend = resetMouth;
-    utterance.onerror = resetMouth;
+    utterance.onend = finish;
+    utterance.onerror = finish;
     window.speechSynthesis.speak(utterance);
   } else {
+    resetCompanionSpeech("Spoken replies are not available here.");
     renderMessage("assistant", "Spoken replies are not available in this browser yet.");
   }
 });
@@ -400,9 +443,7 @@ function renderMessage(role, content) {
 
 function clearConversation() {
   if (speechRecognition) { try { speechRecognition.stop(); } catch {} }
-  if (window.EplerNative && typeof window.EplerNative.stopSpeech === "function") window.EplerNative.stopSpeech();
-  setCompanionState("idle", "A fresh conversation. I\u0027m ready.");
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  stopCompanionSpeech("A fresh conversation. I'm ready.");
   lastAssistantReply = "";
   if (isProcessing) return;
   chatHistory = [];
@@ -450,6 +491,7 @@ async function sendMessage() {
     return;
   }
 
+  stopCompanionSpeech();
   isProcessing = true;
   setCompanionState("thinking", "I\u0027m thinking through that with you.");
   userInput.disabled = true;
