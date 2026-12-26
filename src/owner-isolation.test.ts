@@ -119,7 +119,6 @@ describe("authenticated Worker owner isolation", () => {
     const response = await worker.fetch(
       req("/api/app-permissions", a),
       { MEDIA_DB: db } as Env,
-      {} as ExecutionContext,
     );
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
