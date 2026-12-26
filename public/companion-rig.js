@@ -247,22 +247,24 @@ function applyGesture(time) {
   let leftElbow = 0.045;
   let rightWrist = 0;
   let leftWrist = 0;
-  if (currentState === "listening") {
-    rightShoulder -= 0.075;
-    rightElbow -= 0.09;
-    rightWrist = -0.035;
-  } else if (currentState === "thinking") {
-    rightShoulder -= 0.48;
-    rightElbow -= 0.95;
-    rightWrist = -0.12;
-    leftShoulder += 0.04;
-  } else if (currentState === "speaking") {
-    rightShoulder -= 0.18 + (reducedMotion ? 0 : accent * 0.075);
-    rightElbow -= 0.19 + (reducedMotion ? 0 : accent * 0.105);
-    rightWrist = reducedMotion ? 0 : -0.035 + wave * 0.075;
-    leftShoulder += reducedMotion ? 0 : Math.sin(time * 0.0018 + 0.4) * 0.045;
-    leftElbow += reducedMotion ? 0 : Math.sin(time * 0.0024 + 1.2) * 0.025;
-    leftWrist = reducedMotion ? 0 : Math.sin(time * 0.0019 + 2) * 0.035;
+  if (!reducedMotion) {
+    if (currentState === "listening") {
+      rightShoulder -= 0.075;
+      rightElbow -= 0.09;
+      rightWrist = -0.035;
+    } else if (currentState === "thinking") {
+      rightShoulder -= 0.48;
+      rightElbow -= 0.95;
+      rightWrist = -0.12;
+      leftShoulder += 0.04;
+    } else if (currentState === "speaking") {
+      rightShoulder -= 0.18 + accent * 0.075;
+      rightElbow -= 0.19 + accent * 0.105;
+      rightWrist = -0.035 + wave * 0.075;
+      leftShoulder += Math.sin(time * 0.0018 + 0.4) * 0.045;
+      leftElbow += Math.sin(time * 0.0024 + 1.2) * 0.025;
+      leftWrist = Math.sin(time * 0.0019 + 2) * 0.035;
+    }
   }
   // Gentle chest motion follows a slow breathing rhythm, with a slight forward
   // attention lean while listening and a restrained upright pose while speaking.
