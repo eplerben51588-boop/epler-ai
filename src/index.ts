@@ -29,7 +29,7 @@ import { handleScheduledTradeRoutes, processDueScheduledTrades } from "./schedul
 import { handleTradingAuthorizationRoutes } from "./trading-authorizations";
 import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
-import { canDecideMissionApproval, parseMissionApprovalDecision } from "./mission-approval";
+import { parseMissionApprovalDecision } from "./mission-approval";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
