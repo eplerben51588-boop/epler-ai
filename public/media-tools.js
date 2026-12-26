@@ -172,8 +172,9 @@
     const button=byId("enhance-video");button.disabled=true;
     let sourceStream=null,stream=null,hadAudio=false;
     try{
-      const maxW=1280,scale=Math.min(1,maxW/video.videoWidth);
+      const maxW=960,scale=Math.min(1,maxW/video.videoWidth);
       videoCanvas.width=Math.max(2,Math.round(video.videoWidth*scale));videoCanvas.height=Math.max(2,Math.round(video.videoHeight*scale));
+      videoBlurCanvas.width=videoCanvas.width;videoBlurCanvas.height=videoCanvas.height;
       if(byId("video-include-audio").checked&&typeof video.captureStream==="function"){
         sourceStream=video.captureStream();
         const audioTracks=sourceStream.getAudioTracks();
@@ -188,7 +189,18 @@
       const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Video processing failed."));});
       const draw=()=>{if(video.readyState<2)return;const w=videoCanvas.width,h=videoCanvas.height,crop=.035;
         videoCtx.filter="brightness("+byId("video-brightness").value+"%) contrast("+byId("video-contrast").value+"%) saturate("+byId("video-saturation").value+"%)";
-        videoCtx.drawImage(video,video.videoWidth*crop,video.videoHeight*crop,video.videoWidth*(1-2*crop),video.videoHeight*(1-2*crop),0,0,w,h);videoCtx.filter="none";};
+        videoCtx.drawImage(video,video.videoWidth*crop,video.videoHeight*crop,video.videoWidth*(1-2*crop),video.videoHeight*(1-2*crop),0,0,w,h);videoCtx.filter="none";
+        const sharp=Number(byId("video-sharpness").value)/100,denoise=Number(byId("video-denoise").value)/100;
+        if(sharp>0||denoise>0){
+          videoBlurCtx.filter="blur(1px)";videoBlurCtx.drawImage(videoCanvas,0,0);videoBlurCtx.filter="none";
+          const base=videoCtx.getImageData(0,0,w,h),soft=videoBlurCtx.getImageData(0,0,w,h);
+          for(let i=0;i<base.data.length;i+=4)for(let channel=0;channel<3;channel++){
+            const original=base.data[i+channel],low=soft.data[i+channel],smoothed=original*(1-denoise)+low*denoise;
+            base.data[i+channel]=Math.max(0,Math.min(255,smoothed+(smoothed-low)*sharp));
+          }
+          videoCtx.putImageData(base,0,0);
+        }
+      };
       video.pause();video.currentTime=0;await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.onloadeddata=()=>resolve();});
       if(hadAudio)video.muted=false;
       recorder.start(500);await video.play();
