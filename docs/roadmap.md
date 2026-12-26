@@ -590,3 +590,7 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [ ] Add browser-level media processing tests with synthetic frames and validate export/audio-track behavior across supported Android browsers.
 - [ ] Test sustained 1–3 minute clips on the TECNO Camon 50 Ultra for memory, thermal throttling, audio sync, and output playback.
 - [ ] Implement true motion stabilization and temporal denoising only if a free, local, Android-capable implementation meets performance and quality tests.
+
+
+- [x] Add client-side input guards for phone memory safety: photo under 25 MB, slideshow photos under 20 MB each and 120 MB combined, video under 250 MB and no longer than 3 minutes.
+- [ ] Verify the file-size and duration guards with browser tests and exercise realistic memory pressure on physical TECNO hardware.
