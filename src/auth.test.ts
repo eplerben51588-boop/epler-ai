@@ -2,6 +2,142 @@ import { describe, expect, it } from "vitest";
 import { handleAuthRoutes, isSameOriginRequest, isValidLogoutPushToken, isValidOwnerPassword, isValidPasswordChange, requireSessionOwner } from "./auth";
 import type { Env } from "./types";
 
+type AuthTestUser = { user_id: string; email: string; password_hash: string };
+type AuthTestSession = { owner_id: string; token_hash: string; expires_at: string };
+
+function createAuthTestDatabase() {
+  const state: {
+    user: AuthTestUser | null;
+    sessions: AuthTestSession[];
+    loginAttempts: Map<string, number>;
+    setupClaimed: boolean;
+    lastChanges: number;
+  } = {
+    user: null,
+    sessions: [],
+    loginAttempts: new Map(),
+    setupClaimed: false,
+    lastChanges: 0
+  };
+
+  const execute = (sql: string, values: unknown[]) => {
+    if (sql.startsWith("UPDATE auth_setup SET completed_at")) {
+      const changed = !state.setupClaimed && !state.user;
+      state.setupClaimed = state.setupClaimed || changed;
+      state.lastChanges = changed ? 1 : 0;
+      return;
+    }
+    if (sql.startsWith("INSERT INTO auth_users")) {
+      if (state.lastChanges === 1 && !state.user) {
+        const [user_id, email, password_hash] = values as string[];
+        state.user = { user_id, email, password_hash };
+        state.lastChanges = 1;
+      } else {
+        state.lastChanges = 0;
+      }
+      return;
+    }
+    if (sql.startsWith("UPDATE auth_users SET password_hash")) {
+      const [password_hash, , user_id] = values as string[];
+      if (state.user?.user_id === user_id) {
+        state.user.password_hash = password_hash;
+        state.lastChanges = 1;
+      } else state.lastChanges = 0;
+      return;
+    }
+    if (sql.startsWith("DELETE FROM auth_sessions WHERE owner_id=?")) {
+      const [ownerId] = values as string[];
+      const before = state.sessions.length;
+      state.sessions = state.sessions.filter(session => session.owner_id !== ownerId);
+      state.lastChanges = before - state.sessions.length;
+      return;
+    }
+    if (sql.startsWith("DELETE FROM auth_sessions WHERE token_hash=?")) {
+      const [tokenHash] = values as string[];
+      const before = state.sessions.length;
+      state.sessions = state.sessions.filter(session => session.token_hash !== tokenHash);
+      state.lastChanges = before - state.sessions.length;
+      return;
+    }
+    if (sql.startsWith("DELETE FROM auth_sessions WHERE expires_at<=")) {
+      const [expiredAt] = values as string[];
+      const before = state.sessions.length;
+      state.sessions = state.sessions.filter(session => session.expires_at > expiredAt);
+      state.lastChanges = before - state.sessions.length;
+      return;
+    }
+    if (sql.startsWith("DELETE FROM auth_login_limits WHERE ip_hash IN")) {
+      for (const key of values as string[]) state.loginAttempts.delete(key);
+      state.lastChanges = 1;
+      return;
+    }
+    if (sql.startsWith("DELETE FROM auth_login_limits WHERE ip_hash=?")) {
+      state.loginAttempts.delete(String(values[0]));
+      state.lastChanges = 1;
+      return;
+    }
+    state.lastChanges = 0;
+  };
+
+  const database = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            sql,
+            values,
+            first: async <T>() => {
+              let result: unknown = null;
+              if (sql.startsWith("INSERT INTO auth_login_limits")) {
+                const key = String(values[0]);
+                const failures = (state.loginAttempts.get(key) || 0) + 1;
+                state.loginAttempts.set(key, failures);
+                result = { failures };
+              } else if (sql.startsWith("SELECT user_id FROM auth_users WHERE email=?")) {
+                result = state.user?.email === values[0] ? { user_id: state.user.user_id } : null;
+              } else if (sql.startsWith("SELECT user_id,password_hash FROM auth_users WHERE email=?")) {
+                result = state.user?.email === values[0]
+                  ? { user_id: state.user.user_id, password_hash: state.user.password_hash } : null;
+              } else if (sql.startsWith("SELECT s.owner_id FROM auth_sessions")) {
+                const [tokenHash, now] = values as string[];
+                const session = state.sessions.find(item => item.token_hash === tokenHash && item.expires_at > now);
+                result = session && state.user?.user_id === session.owner_id ? { owner_id: session.owner_id } : null;
+              } else if (sql.startsWith("SELECT email FROM auth_users WHERE user_id=?")) {
+                result = state.user?.user_id === values[0] ? { email: state.user.email } : null;
+              } else if (sql.startsWith("SELECT password_hash FROM auth_users WHERE user_id=?")) {
+                result = state.user?.user_id === values[0] ? { password_hash: state.user.password_hash } : null;
+              }
+              return (result ?? null) as T | null;
+            },
+            run: async () => {
+              if (sql.startsWith("INSERT INTO auth_sessions")) {
+                const [, owner_id, token_hash, , expires_at] = values as string[];
+                state.sessions.push({ owner_id, token_hash, expires_at });
+                state.lastChanges = 1;
+              } else {
+                execute(sql, values);
+              }
+              return { success: true, meta: { changes: state.lastChanges } };
+            }
+          };
+        }
+      };
+    },
+    async batch(statements: Array<{ sql: string; values: unknown[] }>) {
+      for (const statement of statements) execute(statement.sql, statement.values);
+      return [];
+    }
+  };
+
+  return { db: database as unknown as D1Database, state };
+}
+
+function sessionCookie(response: Response): string {
+  const value = response.headers.get("set-cookie")?.split(";")[0];
+  if (!value) throw new Error("Expected an authentication session cookie.");
+  return value;
+}
+
 describe("EPLER owner authentication safeguards", () => {
   it("requires a strong minimum password length and bounds maximum length", () => {
     expect(isValidOwnerPassword("short")).toBe(false);
@@ -327,5 +463,84 @@ describe("EPLER sign-in throttling", () => {
     expect(response.status).toBe(429);
     expect(statements.filter(sql => sql.startsWith("INSERT INTO auth_login_limits"))).toHaveLength(2);
     expect(statements.filter(sql => sql.includes("ON CONFLICT") && sql.includes("RETURNING failures"))).toHaveLength(2);
+  });
+});
+
+
+describe("EPLER authentication route and session lifecycle", () => {
+  it("bootstraps the first owner, authenticates the session, logs in, and rotates sessions on password change", async () => {
+    const { db, state } = createAuthTestDatabase();
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "b".repeat(48) } as Env;
+    const origin = "https://epler.example";
+    const password = "correct-horse-battery";
+    const bootstrapRequest = new Request(origin + "/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "x-epler-setup-key": "b".repeat(48),
+        "cf-connecting-ip": "192.0.2.20"
+      },
+      body: JSON.stringify({ email: "Owner@Example.com", password })
+    });
+
+    const bootstrap = await handleAuthRoutes(bootstrapRequest, env, new URL(bootstrapRequest.url));
+    expect(bootstrap.status).toBe(201);
+    expect(bootstrap.headers.get("cache-control")).toBe("no-store");
+    expect(bootstrap.headers.get("set-cookie")).toContain("__Host-epler_session=");
+    expect(bootstrap.headers.get("set-cookie")).toContain("Secure; HttpOnly; SameSite=Strict");
+    expect(state.user?.email).toBe("owner@example.com");
+    expect(state.user?.password_hash).toMatch(/^pbkdf2-sha256\\$100000\\$/);
+    expect(state.user?.password_hash).not.toContain(password);
+    expect(state.sessions).toHaveLength(1);
+
+    const firstCookie = sessionCookie(bootstrap);
+    const sessionRequest = new Request(origin + "/api/auth/session", {
+      headers: { cookie: firstCookie }
+    });
+    const sessionResponse = await handleAuthRoutes(sessionRequest, env, new URL(sessionRequest.url));
+    await expect(sessionResponse.json()).resolves.toEqual({ authenticated: true, email: "owner@example.com" });
+
+    const loginRequest = new Request(origin + "/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "cf-connecting-ip": "192.0.2.21"
+      },
+      body: JSON.stringify({ email: "OWNER@example.com", password })
+    });
+    const login = await handleAuthRoutes(loginRequest, env, new URL(loginRequest.url));
+    expect(login.status).toBe(200);
+    expect(login.headers.get("set-cookie")).toContain("HttpOnly; SameSite=Strict");
+    const loginCookie = sessionCookie(login);
+    expect(state.sessions).toHaveLength(2);
+
+    const changeRequest = new Request(origin + "/api/auth/password", {
+      method: "POST",
+      headers: {
+        origin,
+        cookie: loginCookie,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ currentPassword: password, newPassword: "new-correct-horse-battery" })
+    });
+    const changed = await handleAuthRoutes(changeRequest, env, new URL(changeRequest.url));
+    expect(changed.status).toBe(200);
+    await expect(changed.json()).resolves.toEqual({ passwordChanged: true, sessionsRevoked: true });
+    expect(state.sessions).toHaveLength(1);
+
+    const oldSessionRequest = new Request(origin + "/api/auth/session", {
+      headers: { cookie: firstCookie }
+    });
+    const oldSession = await handleAuthRoutes(oldSessionRequest, env, new URL(oldSessionRequest.url));
+    await expect(oldSession.json()).resolves.toEqual({ authenticated: false });
+
+    const newCookie = sessionCookie(changed);
+    const newSessionRequest = new Request(origin + "/api/auth/session", {
+      headers: { cookie: newCookie }
+    });
+    const newSession = await handleAuthRoutes(newSessionRequest, env, new URL(newSessionRequest.url));
+    await expect(newSession.json()).resolves.toEqual({ authenticated: true, email: "owner@example.com" });
   });
 });
