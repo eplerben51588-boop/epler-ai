@@ -184,10 +184,7 @@ jobs:
             adb shell pidof ai.epler.mobile
             adb shell dumpsys activity activities | grep -E 'ai.epler.mobile/.MainActivity|mResumedActivity'
             adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt
-            if grep -E 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt; then
-              echo "Android app crashed during launch smoke test."
-              exit 1
-            fi
+            grep -Eq 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt && { echo "Android app crashed during launch smoke test."; exit 1; } || true
             adb exec-out screencap -p > /tmp/epler-android-smoke.png
       - name: Upload emulator smoke evidence
         if: always()
