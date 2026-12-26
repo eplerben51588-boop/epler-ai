@@ -318,12 +318,23 @@ export default {
         const records = await env.MEDIA_DB.prepare(
           "SELECT permission_id, provider, account_id, data_categories_json, purpose, requested_duration_minutes, status, created_at, approved_at, expires_at, revoked_at FROM app_permissions WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100"
         ).bind(owner.ownerId).all();
-        return json({ permissions: (records.results || []).map((row: Record<string, unknown>) => ({
-          permissionId: row.permission_id, provider: row.provider, accountId: row.account_id,
-          dataCategories: parseScopes(row.data_categories_json), purpose: row.purpose,
-          requestedDurationMinutes: row.requested_duration_minutes, status: row.status,
-          createdAt: row.created_at, approvedAt: row.approved_at, expiresAt: row.expires_at, revokedAt: row.revoked_at
-        })) });
+        const audit = await env.MEDIA_DB.prepare(
+          "SELECT a.audit_id, a.permission_id, a.event, a.occurred_at, p.provider, p.account_id " +
+          "FROM app_permission_audit a JOIN app_permissions p ON p.permission_id = a.permission_id AND p.owner_id = a.owner_id " +
+          "WHERE a.owner_id = ? ORDER BY a.occurred_at DESC LIMIT 200"
+        ).bind(owner.ownerId).all();
+        return json({
+          permissions: (records.results || []).map((row: Record<string, unknown>) => ({
+            permissionId: row.permission_id, provider: row.provider, accountId: row.account_id,
+            dataCategories: parseScopes(row.data_categories_json), purpose: row.purpose,
+            requestedDurationMinutes: row.requested_duration_minutes, status: row.status,
+            createdAt: row.created_at, approvedAt: row.approved_at, expiresAt: row.expires_at, revokedAt: row.revoked_at
+          })),
+          audit: (audit.results || []).map((row: Record<string, unknown>) => ({
+            auditId: row.audit_id, permissionId: row.permission_id, event: row.event,
+            occurredAt: row.occurred_at, provider: row.provider, accountId: row.account_id
+          }))
+        });
       }
       const input = await readJsonBody(request, 8 * 1024);
       if (input instanceof Response) return input;
