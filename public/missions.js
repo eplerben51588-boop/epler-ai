@@ -107,7 +107,7 @@ async function load() {
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const goal = document.getElementById("goal").value;
-  const steps = document.getElementById("steps").value.split("\\n").map(value => value.trim()).filter(Boolean);
+  const steps = document.getElementById("steps").value.split("\n").map(value => value.trim()).filter(Boolean);
   try {
     await api("/api/missions", { method: "POST", body: JSON.stringify({ goal, steps }) });
     form.reset();
@@ -132,7 +132,7 @@ document.getElementById("generate-plan").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify({ goal })
     });
-    document.getElementById("steps").value = (data.steps || []).join("\\n");
+    document.getElementById("steps").value = (data.steps || []).join("\n");
     status(data.note || "Plan draft ready. Review it before saving.");
   } catch (error) {
     status(error.message);
