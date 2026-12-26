@@ -398,19 +398,36 @@ async function start() {
       mouth.scale.y += (mouthTarget - mouth.scale.y) * 0.28;
       mouthCavity.scale.y += (cavityTarget - mouthCavity.scale.y) * 0.28;
     }
+    // State-aware eyes and brows add readable attention without exaggerated motion.
     const blink = !reducedMotion && Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
-    if (eyeLeft) eyeLeft.scale.y = blink;
-    if (eyeRight) eyeRight.scale.y = blink;
+    const eyeOpenTarget = currentState === "thinking" ? 0.88 : currentState === "speaking" ? 0.96 : 1;
+    if (eyeLeft) eyeLeft.scale.y += (eyeOpenTarget * blink - eyeLeft.scale.y) * 0.42;
+    if (eyeRight) eyeRight.scale.y += (eyeOpenTarget * blink - eyeRight.scale.y) * 0.42;
     if (pupilLeft && pupilRight) {
-      const gaze = currentState === "listening" && !reducedMotion ? Math.sin(time * 0.0018) * 0.003 : 0;
-      pupilLeft.position.x = gaze;
-      pupilRight.position.x = gaze;
+      const gazeX = currentState === "listening" && !reducedMotion ? Math.sin(time * 0.0018) * 0.003 : 0;
+      const gazeY = currentState === "thinking" && !reducedMotion ? 0.003 : 0;
+      for (const pupil of [pupilLeft, pupilRight]) {
+        pupil.position.x += (gazeX - pupil.position.x) * 0.18;
+        pupil.position.y += (gazeY - pupil.position.y) * 0.18;
+      }
     }
     if (browLeft && browRight) {
-      const lift = currentState === "thinking" ? 0.12 : currentState === "listening" ? 0.04 : 0;
-      const browTarget = 0.029 + lift;
-      browLeft.position.y += (browTarget - browLeft.position.y) * 0.2;
-      browRight.position.y += (browTarget - browRight.position.y) * 0.2;
+      const lift = currentState === "thinking" ? 0.012 : currentState === "listening" ? 0.004 : 0;
+      const leftY = 0.029 + lift + (currentState === "thinking" ? 0.003 : 0);
+      const rightY = 0.029 + lift;
+      const leftTilt = currentState === "thinking" ? 0.17 : currentState === "listening" ? 0.10 : 0.08;
+      const rightTilt = currentState === "thinking" ? -0.04 : currentState === "listening" ? -0.10 : -0.08;
+      browLeft.position.y += (leftY - browLeft.position.y) * 0.2;
+      browRight.position.y += (rightY - browRight.position.y) * 0.2;
+      browLeft.rotation.z += (leftTilt - browLeft.rotation.z) * 0.2;
+      browRight.rotation.z += (rightTilt - browRight.rotation.z) * 0.2;
+    }
+    if (mouth) {
+      const smileY = currentState === "idle" || currentState === "listening" ? -0.054 : -0.057;
+      const smileTilt = currentState === "idle" || currentState === "listening" ? 0 : 0;
+      mouth.position.y += (smileY - mouth.position.y) * 0.2;
+      mouth.rotation.z += (smileTilt - mouth.rotation.z) * 0.2;
+      mouthCavity.position.y += ((currentState === "idle" || currentState === "listening" ? -0.055 : -0.058) - mouthCavity.position.y) * 0.2;
     }
     renderer.render(scene, camera);
   };
