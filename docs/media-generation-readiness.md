@@ -70,3 +70,14 @@ References:
 - Cloudflare Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
 - Hugging Face text-to-video inference prerequisites: https://huggingface.co/docs/inference-providers/guides/text-to-video
 - Hugging Face ZeroGPU quota and hosting eligibility: https://huggingface.co/docs/hub/spaces-zerogpu
+
+
+## AI-image-assisted storyboard video workflow (Dec 27, 2026)
+
+The Media Studio now supports a practical AI-assisted video path without a paid video API:
+1. Build the editable campaign storyboard.
+2. When the owner has enabled the gated Cloudflare FLUX image route, select **Generate AI images for every scene**. The browser sends one authenticated image request per storyboard scene and shows each returned frame.
+3. Render the storyboard locally to WebM. The renderer prioritizes generated frames in storyboard order, then uses any local reference images as additional material.
+4. Download the resulting WebM from the browser.
+
+This produces a video assembled from AI-generated still frames with local pan/zoom and text overlays. It is **not** model-generated motion footage, AI lip-sync, or true text-to-video. The project applies no daily generation quota or per-user attempt counter. Cloudflare account-level free allocations, model availability, and request limits still apply; no attempt is made to bypass provider limits or invoke paid fallback. If the provider allowance is exhausted, the request fails transparently and no paid service is called.
