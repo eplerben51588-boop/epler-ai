@@ -115,7 +115,7 @@ function initCompanionWebGL() {
     gl.uniformMatrix4fv(uModel,false,model);gl.uniformMatrix4fv(uMVP,false,multiply(multiply(projection,view),model));
     gl.uniform3fv(uColor,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
   }
-  const skin=[0.73,0.43,0.31],hair=[0.055,0.085,0.13],shirt=[0.07,0.19,0.31],eye=[0.035,0.055,0.075],lip=[0.31,0.105,0.12],collar=[0.36,0.68,0.79];
+  const skin=[0.73,0.43,0.31],hair=[0.055,0.085,0.13],shirt=[0.07,0.19,0.31],eye=[0.91,0.79,0.67],iris=[0.075,0.12,0.15],lip=[0.31,0.105,0.12],collar=[0.36,0.68,0.79];
   let frame=0,stopped=false,lastDraw=0;
   const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||false;
   function render(time){
@@ -127,7 +127,7 @@ function initCompanionWebGL() {
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const projection=perspective(0.66,cw/ch,0.1,30),t=reducedMotion?0:time*0.001,state=companion?.dataset.state||"idle";
-    const bob=Math.sin(t*1.5)*0.035,yaw=state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055,tilt=state==="thinking"?-0.12:Math.sin(t*0.8)*0.025;
+    const bob=reducedMotion?0:Math.sin(t*1.5)*0.035,yaw=reducedMotion?0:(state==="listening"?Math.sin(t*2.2)*0.16:Math.sin(t*0.45)*0.055),tilt=reducedMotion?0:(state==="thinking"?-0.12:Math.sin(t*0.8)*0.025);
     drawPart(projection,0,-1.15,0,0.94,0.58,0.48,shirt,-0.08,yaw*0.25);
     drawPart(projection,0,-0.62,0,0.24,0.43,0.25,skin);
     drawPart(projection,0,-0.91,0.39,0.43,0.22,0.11,collar);
@@ -137,8 +137,13 @@ function initCompanionWebGL() {
     drawPart(projection,0,0.79+bob,-0.015,0.64,0.40,0.55,hair,-0.12,yaw);
     drawPart(projection,-0.08,0.59+bob,0.43,0.40,0.16,0.12,hair,-0.18,yaw);
     const blink=Math.sin(t*1.7+0.7)>0.985?0.25:1;
-    drawPart(projection,-0.235,0.36+bob,0.49,0.085,0.045*blink,0.045,eye,0,yaw);
-    drawPart(projection,0.235,0.36+bob,0.49,0.085,0.045*blink,0.045,eye,0,yaw);
+    const browLift=state==="thinking"?0.055:0.0,eyeShift=state==="listening"?Math.sin(t*2.2)*0.025:0;
+    drawPart(projection,-0.235,0.36+bob,0.49,0.105,0.055*blink,0.05,eye,0,yaw);
+    drawPart(projection,0.235,0.36+bob,0.49,0.105,0.055*blink,0.05,eye,0,yaw);
+    drawPart(projection,-0.22+eyeShift,0.36+bob,0.535,0.035,0.04*blink,0.025,iris,0,yaw);
+    drawPart(projection,0.25+eyeShift,0.36+bob,0.535,0.035,0.04*blink,0.025,iris,0,yaw);
+    drawPart(projection,-0.235,0.49+bob+browLift,0.475,0.13,0.025,0.045,hair,state==="thinking"?-0.16:0.02,yaw);
+    drawPart(projection,0.235,0.49+bob+browLift,0.475,0.13,0.025,0.045,hair,state==="thinking"?0.16:-0.02,yaw);
     drawPart(projection,0,0.12+bob,0.52,0.075,0.17,0.085,skin,0,yaw);
     const open=state==="speaking"?Math.max(0.045,Math.min(0.22,(parseFloat(getComputedStyle(companion).getPropertyValue("--speech-open"))||7)/48)):0.035;
     drawPart(projection,0,-0.12+bob,0.515,0.145,open,0.045,lip,0,yaw);
