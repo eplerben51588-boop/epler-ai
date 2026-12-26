@@ -22,8 +22,13 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <label for="category">Category</label><select id="category"><option value="preference">Preference</option><option value="profile">Profile detail</option><option value="project">Project</option><option value="note">Note</option></select>
 <label for="title">Title</label><input id="title" maxlength="120" required placeholder="e.g. Current project goals">
 <label for="content">What should EPLER AI remember?</label><textarea id="content" maxlength="4000" required placeholder="Write only what you want saved."></textarea>
-<div class="actions"><button type="submit">Save memory</button><button class="secondary" type="button" id="refresh">Refresh</button><button class="secondary" type="button" id="export">Export JSON</button></div>
+<div class="actions"><button type="submit">Save memory</button><button class="secondary" type="button" id="refresh">Refresh</button><button class="secondary" type="button" id="export">Export JSON</button><button class="secondary" type="button" id="import">Import JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
 </form><div class="status" id="status" role="status">Sign in through the configured access gateway to use private memory.</div>
+</section><section class="panel" aria-label="Memory version retention">
+<h2>Version history retention</h2><p>Choose how many earlier versions to keep per memory and optionally remove versions older than a selected age. The policy is applied when new versions are created; saving it does not immediately delete existing history.</p>
+<label for="revision-limit">Maximum versions per memory</label><select id="revision-limit"><option value="5">5 versions</option><option value="10">10 versions</option><option value="20" selected>20 versions</option><option value="50">50 versions</option><option value="100">100 versions</option></select>
+<label for="retention-days">Maximum age</label><select id="retention-days"><option value="0">Never expire by age</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">365 days</option></select>
+<div class="actions"><button class="secondary" type="button" id="save-retention">Save retention policy</button></div>
 </section><section class="panel" aria-label="Search saved memories">
 <label for="memory-search">Search saved memories</label>
 <input id="memory-search" type="search" maxlength="120" placeholder="Search titles, categories, or saved text">
