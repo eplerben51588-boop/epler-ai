@@ -572,8 +572,11 @@ This requirement is a product/UI roadmap item, not evidence that any third-party
 - [x] Keep brightness, contrast, saturation, sharpening, and smoothing in the browser; selected photos are not uploaded.
 - [x] Cap the processing canvas at 2048 pixels on the longest edge to bound phone memory use.
 - [ ] Add automated image-processing quality tests and benchmark memory/time on the TECNO Camon 50 Ultra.
-- [ ] Add optional audio-preserving local video export with explicit opt-in and browser capability detection.
+- [x] Add optional original-audio capture for local video export with explicit opt-in and browser capability detection; browsers without a capturable audio track fall back to silent output.
 - [ ] Add real motion stabilization, frame-aware denoising, and audio-preserving transcode only after selecting a genuinely free implementation and testing performance on Android.
-- [ ] Add FLUX.2 Klein image editing behind the same explicit Workers Free plan gates and shared daily image quota; label it generative editing that may change image details, not faithful restoration.
+- [x] Add FLUX.2 Klein image editing behind the same explicit Workers Free plan gates and shared daily image quota; validate JPEG dimensions below 512 × 512 and label output as generative editing that may change image details, not faithful restoration.
 - [ ] Verify true text-to-video or image-to-video on a genuinely free, no-card service; otherwise leave generative video unavailable and keep local slideshow creation clearly distinguished.
 - [ ] Validate all media workflows on a physical TECNO device; emulator and browser syntax checks are not device acceptance.
+
+- [ ] Run the complete CI pipeline against the final AI-edit commit after the stale Workers AI TypeScript model catalog mismatch is repaired; the earlier run failed at type-check before the cast fix and must not be counted as a pass.
+- [ ] Verify actual FLUX.2 inference only after a confirmed Workers Free configuration, the D1 quota migration, and an approved non-production test deployment; no live inference or production activation has occurred.
