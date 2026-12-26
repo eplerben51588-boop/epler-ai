@@ -22,6 +22,7 @@ export interface MediaProviderConfig {
   FAL_API_KEY?: string; FAL_VIDEO_MODEL?: string;
   RUNWAY_API_KEY?: string;
   REPLICATE_API_TOKEN?: string; REPLICATE_VIDEO_MODEL?: string; REPLICATE_VIDEO_VERSION?: string;
+  MEDIA_FREE_PLAN_CONFIRMED?: string; MEDIA_GENERATION_ENABLED?: string; MEDIA_DB?: D1Database;
 }
 export function getMediaReadiness(config: MediaProviderConfig = {}) {
   const falConfigured = Boolean(config.FAL_API_KEY?.trim() && config.FAL_VIDEO_MODEL?.trim());
@@ -36,6 +37,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     { id: "Replicate", implemented: true, configured: replicateConfigured, operations: ["model-predictions", "version-predictions", "prediction-status", "cancellation"] }
   ];
   const configuredCount = providers.filter(p => p.configured).length;
+  const imageGenerationEnabled = config.MEDIA_FREE_PLAN_CONFIRMED === "true" && config.MEDIA_GENERATION_ENABLED === "true" && Boolean(config.MEDIA_DB);
   return {
     service: "EPLER AI Media Studio",
     mode: configuredCount ? "providers-configured-awaiting-runtime" : "provider-adapters-ready",
@@ -43,19 +45,20 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     providerAdapterCount: providers.length,
     configuredProviderCount: configuredCount,
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
+    canGenerateImages: imageGenerationEnabled, canCreateLocalVideo: true, canEnhanceLocalMedia: true,
     canSubmitGeneration: false, canRenderMedia: false,
     capabilities: [
-      { kind: "image" as const, available: false, operations: ["product-scene-generation", "image-editing"], note: "Image provider adapter not yet implemented." },
+      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Free-plan Cloudflare FLUX image generation is enabled with a two-image daily app limit." : "Free-plan image generation is disabled until the owner confirms the Workers Free plan, enables the feature, and the daily quota migration is applied." },
       { kind: "video" as const, available: false, operations: ["text-to-video", "image-to-video", "queue-status", "result-retrieval", "cancellation"],
-        note: "Three video provider adapters are implemented. Generation remains disabled until approval, durable dispatch, cost limits, and storage are active." },
+        note: "External AI video rendering is disabled. The studio currently supports local slideshow creation and basic browser-side video correction without paid providers." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
     ],
     requiredNextSteps: [
-      "Configure FAL_API_KEY and FAL_VIDEO_MODEL, RUNWAY_API_KEY, and REPLICATE_API_TOKEN plus a reviewed model or version using Worker secrets/variables.",
-      "Provision D1 and a Queue/Workflow consumer with atomic job claiming and provider request persistence.",
-      "Implement authenticated owner-scoped campaign approval, cost estimates, quotas, and private R2 artifact storage.",
-      "Review each model's current input schema, output format, and pricing before allowing generation.",
-      "Enable dispatch only after the exact campaign, provider/model, target accounts, and maximum spend have user approval."
+      "External paid video providers are intentionally disabled under the free-only policy; do not configure paid credentials.",
+      "Apply migration 0025 to development D1 before enabling the guarded free image-generation route.",
+      "Keep image outputs in the browser until private no-card storage is separately verified; never upload without consent.",
+      "Monitor Workers AI usage against the 10,000-neuron daily free allocation; requests fail closed on exhaustion on Workers Free.",
+      "Keep all paid provider dispatch disabled unless the owner changes the free-only policy explicitly."
     ]
   };
 }
