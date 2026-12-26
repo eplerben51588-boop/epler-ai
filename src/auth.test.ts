@@ -466,3 +466,50 @@ describe("EPLER registration and sign-in input validation", () => {
     await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
   });
 });
+
+describe("EPLER password change session safety", () => {
+  it("does not revoke sessions or change credentials when the current password is wrong", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            return {
+              first: async () => {
+                if (sql.includes("FROM auth_sessions s JOIN auth_users")) {
+                  return { owner_id: "owner-password-test" };
+                }
+                if (sql === "SELECT password_hash FROM auth_users WHERE user_id=?") {
+                  return { password_hash: "unsupported-hash-format" };
+                }
+                return null;
+              },
+              run: async () => ({ success: true, meta: { changes: 1 } })
+            };
+          }
+        };
+      },
+      batch: async () => { throw new Error("Credential writes must not occur."); }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/password", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "p".repeat(43),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        currentPassword: "incorrect-current-password",
+        newPassword: "new-strong-password-456"
+      })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: "Current password is incorrect." });
+    expect(statements.some(sql => sql.startsWith("UPDATE auth_users"))).toBe(false);
+    expect(statements.some(sql => sql.startsWith("DELETE FROM auth_sessions"))).toBe(false);
+  });
+});
