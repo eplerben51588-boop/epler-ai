@@ -81,10 +81,12 @@
         <div class="range-row"><label for="video-brightness">Brightness</label><output id="video-brightness-value">100%</output><input id="video-brightness" type="range" min="60" max="150" value="100"></div>
         <div class="range-row"><label for="video-contrast">Contrast</label><output id="video-contrast-value">100%</output><input id="video-contrast" type="range" min="60" max="170" value="100"></div>
         <div class="range-row"><label for="video-saturation">Saturation</label><output id="video-saturation-value">100%</output><input id="video-saturation" type="range" min="0" max="170" value="100"></div>
+        <div class="range-row"><label for="video-sharpness">Spatial sharpening</label><output id="video-sharpness-value">0%</output><input id="video-sharpness" type="range" min="0" max="60" value="0"></div>
+        <div class="range-row"><label for="video-denoise">Spatial noise smoothing</label><output id="video-denoise-value">0%</output><input id="video-denoise" type="range" min="0" max="40" value="0"></div>
         <video id="video-preview" class="media-output" controls playsinline muted></video>
         <label class="platforms"><input id="video-include-audio" type="checkbox"> Include original audio (the video will play sound during export)</label>
         <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
-        <p id="video-status" class="media-status" role="status">Applies basic color correction and a fixed center crop. Original audio can be included by explicit opt-in when this browser exposes an audio track. Advanced AI restoration and motion-tracking stabilization are not yet implemented.</p>
+        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, and a fixed center crop. Export is capped at 960px wide and 24fps to reduce phone load. Original audio is opt-in. This is not temporal denoising, AI deblur, or motion stabilization.</p>
       </section>
     </div>
   </section>
