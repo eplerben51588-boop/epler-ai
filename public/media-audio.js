@@ -1,4 +1,4 @@
-import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
+import { buildSubtitleCues, formatSrt, formatVtt, parseSubtitleFile } from "./media-audio-core.js";
 
 (() => {
   "use strict";
@@ -41,23 +41,8 @@ import { buildSubtitleCues, formatSrt, formatVtt } from "./media-audio-core.js";
     status("narration-status",cues.length+" timed caption cues created from the script. Timing is an estimate; review against the final recorded voice.");
   }
   $("make-subtitles").addEventListener("click",makeCues);
-  function parseSubtitleTime(value){
-    const match=value.trim().replace(",",".").match(/^(?:(\\d+):)?(\\d{2}):(\\d{2})\\.(\\d{1,3})$/);
-    if(!match)return null;
-    return Number(match[1]||0)*3600+Number(match[2])*60+Number(match[3])+Number(("0."+match[4]));
-  }
   function importSubtitleText(raw){
-    const normalized=raw.replace(/^\\uFEFF/,"").replace(/\\r/g,"").trim();
-    const blocks=normalized.replace(/^WEBVTT[^\\n]*\\n/,"").split(/\\n\\s*\\n/);
-    const imported=[];
-    for(const block of blocks){
-      const lines=block.split("\\n"),timeLine=lines.find(line=>line.includes("-->"));
-      if(!timeLine)continue;
-      const parts=timeLine.split("-->").map(part=>part.trim().split(/\\s+/)[0]);
-      const start=parseSubtitleTime(parts[0]),end=parseSubtitleTime(parts[1]);
-      const timeIndex=lines.indexOf(timeLine),text=lines.slice(timeIndex+1).join(" ").replace(/<[^>]*>/g,"").trim();
-      if(start!==null&&end!==null&&end>start&&text)imported.push({index:imported.length+1,start,end,text});
-    }
+    const imported=parseSubtitleFile(raw);
     if(!imported.length)throw new Error("No valid SRT or WebVTT cues were found.");
     cues=imported;renderCues();$("download-srt").disabled=false;$("download-vtt").disabled=false;
     status("narration-status","Imported "+cues.length+" subtitle cues. Review the editable timings and text before export.");
