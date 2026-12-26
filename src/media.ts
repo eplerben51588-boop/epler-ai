@@ -50,7 +50,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     capabilities: [
       { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Cloudflare FLUX image generation is enabled; no EPLER AI daily quota is applied, but provider/account limits still apply." : "Cloudflare FLUX image generation is implemented but remains locked until the owner verifies the no-charge account configuration and enables the feature flag." },
       { kind: "video" as const, available: false, operations: ["local-storyboard-composition", "text-to-video", "image-to-video"],
-        note: "Free local storyboard-to-WebM composition is available in the browser. Hosted AI text-to-video is disabled: no reliable hosted provider with hard no-charge limits has been verified." },
+        note: "AI-image-assisted storyboard-to-WebM composition is available: generate a still image for each scene with the gated FLUX route, then animate and compose locally. This is not AI-generated moving footage. Hosted text-to-video and image-to-video models remain disabled because no reliable zero-charge compute runtime is available." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
     ],
     requiredNextSteps: [
