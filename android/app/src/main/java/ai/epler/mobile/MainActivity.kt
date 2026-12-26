@@ -252,7 +252,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val pushFilter = IntentFilter(ACTION_PUSH_TOKEN_UPDATED)
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(pushTokenReceiver, pushFilter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(pushTokenReceiver, pushFilter, android.content.Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(pushTokenReceiver, pushFilter)
