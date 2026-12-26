@@ -134,7 +134,7 @@ jobs:
           if-no-files-found: error
 
   android-emulator-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: android-debug-apk
     steps:
       - name: Download debug APK
