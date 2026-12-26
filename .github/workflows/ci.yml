@@ -82,6 +82,11 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Build debug APK (retry transient repository throttling)
+        env:
+          FCM_PROJECT_ID: ${{ secrets.FCM_PROJECT_ID }}
+          FCM_APP_ID: ${{ secrets.FCM_APP_ID }}
+          FCM_API_KEY: ${{ secrets.FCM_API_KEY }}
+          FCM_SENDER_ID: ${{ secrets.FCM_SENDER_ID }}
         shell: bash
         run: |
           for attempt in 1 2 3; do
