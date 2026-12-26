@@ -292,6 +292,7 @@ function trimChatHistory() {
 }
 
 const CHAT_SESSION_STORAGE_KEY = "epler-ai-chat-session-v1";
+let chatSessionRestored = false;
 
 function persistChatHistory() {
   try {
@@ -308,6 +309,8 @@ function persistChatHistory() {
 }
 
 function restoreChatHistory() {
+  if (chatSessionRestored) return;
+  chatSessionRestored = true;
   try {
     const raw = sessionStorage.getItem(CHAT_SESSION_STORAGE_KEY);
     if (!raw) return;
@@ -336,6 +339,7 @@ function restoreChatHistory() {
 }
 
 function discardChatHistory() {
+  chatSessionRestored = false;
   chatHistory = [];
   try { sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY); } catch {}
 }
