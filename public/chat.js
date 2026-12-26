@@ -367,6 +367,11 @@ window.eplerNativeVoiceResult = (transcript) => {
   userInput.value = transcript;
   userInput.dispatchEvent(new Event("input"));
   userInput.focus();
+  setCompanionState("idle", "I heard you. Review your words, then send when ready.");
+};
+
+window.eplerNativeVoiceCancelled = () => {
+  setCompanionState("idle", "Voice input stopped. You can try again or type.");
 };
 
 if (!SpeechRecognitionAPI) {
