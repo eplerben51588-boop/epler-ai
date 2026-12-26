@@ -4,7 +4,9 @@ import { getTransitionState } from "../public/media-transition-core.js";
 describe("slideshow transitions", () => {
   it("starts transitions only in the final configured interval", () => {
     expect(getTransitionState(1.9, 3, .7, "crossfade").active).toBe(false);
-    expect(getTransitionState(2.3, 3, .7, "crossfade")).toEqual({active:true,progress:expect.closeTo(.5,1),mode:"crossfade"});
+    expect(getTransitionState(2.3, 3, .7, "crossfade").active).toBe(true);
+    expect(getTransitionState(2.3, 3, .7, "crossfade").progress).toBeCloseTo(.5,1);
+    expect(getTransitionState(2.3, 3, .7, "crossfade").mode).toBe("crossfade");
     expect(getTransitionState(3, 3, .7, "crossfade").progress).toBe(1);
   });
   it("supports fade and wipe, while cut and the final scene stay inactive", () => {
