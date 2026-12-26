@@ -1,11 +1,10 @@
 # EPLER AI — Security and Privacy Rules
 
-## Non-negotiable rules
-
 ## Static frontend response headers
 
 Cloudflare Pages/Workers static assets use `public/_headers` to set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict-origin referrer policy, and a restrictive Permissions Policy. Camera and microphone are allowed only for the same origin to support explicitly invoked assistant media features; geolocation, payment, USB, and display capture are disabled. A comprehensive Content Security Policy is intentionally not asserted until inline scripts, provider endpoints, and required browser capabilities are inventoried and tested.
 
+## Non-negotiable rules
 
 - Never request or store passwords, one-time codes, recovery codes, or raw personal access tokens in chat.
 - Never claim a permission exists unless the platform confirms it.
