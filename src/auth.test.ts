@@ -38,13 +38,19 @@ describe("EPLER logout push-token validation", () => {
 describe("EPLER sign-out push-token cleanup", () => {
   it("removes only the signing-out owner's device token before revoking the session", async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const lookups: Array<{ sql: string; values: unknown[] }> = [];
     const db = {
       prepare(sql: string) {
         return {
           bind(...values: unknown[]) {
             return {
-              first: async () => sql.startsWith("SELECT owner_id FROM auth_sessions")
-                ? { owner_id: "owner-123" } : null,
+              first: async () => {
+                if (sql.startsWith("SELECT owner_id FROM auth_sessions")) {
+                  lookups.push({ sql, values });
+                  return { owner_id: "owner-123" };
+                }
+                return null;
+              },
               run: async () => {
                 calls.push({ sql, values });
                 return { success: true, meta: { changes: 1 } };
@@ -69,6 +75,8 @@ describe("EPLER sign-out push-token cleanup", () => {
     const response = await handleAuthRoutes(request, env, new URL(request.url));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: true });
+    expect(lookups[0].sql).toContain("SELECT owner_id FROM auth_sessions WHERE token_hash=? AND expires_at>? LIMIT 1");
+    expect(lookups[0].values[1]).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
     expect(calls[0].sql).toContain("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?");
     expect(calls[0].values).toEqual([pushToken, "owner-123"]);
     expect(calls[1].sql).toContain("DELETE FROM auth_sessions WHERE token_hash=?");
