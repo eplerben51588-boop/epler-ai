@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - epler-ai-foundation
-      - preview-http-check
   pull_request:
     branches:
       - main
@@ -22,7 +21,6 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref != 'refs/heads/preview-http-check'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -181,14 +179,3 @@ jobs:
             /tmp/epler-android-smoke.png
           if-no-files-found: warn
 
-  preview-http-smoke:
-    if: github.ref == 'refs/heads/preview-http-check'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Request isolated Preview Worker over HTTPS
-        shell: bash
-        run: |
-          set -euo pipefail
-          response="$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 3 --max-time 30 https://epler-ai-preview-http-check.eplerben51588.workers.dev/health)"
-          echo "$response"
-          node -e 'const r=JSON.parse(process.argv[1]); if (!r.ok || r.migrationCount !== 24 || r.latestMigration !== "0024_mission_progress.sql" || r.database !== "preview") process.exit(1)' "$response"
