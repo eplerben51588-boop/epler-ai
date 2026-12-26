@@ -70,12 +70,16 @@
           <div><label for="slideshow-format">Video format</label><select id="slideshow-format"><option value="portrait">Portrait 9:16</option><option value="square">Square 1:1</option><option value="landscape">Landscape 16:9</option></select></div>
           <div><label for="slideshow-seconds">Seconds per photo</label><select id="slideshow-seconds"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="4">4 seconds</option><option value="5">5 seconds</option></select></div>
         </div>
+        <div class="two">
+          <div><label for="slideshow-transition">Transition</label><select id="slideshow-transition"><option value="cut">Cut</option><option value="crossfade" selected>Crossfade</option><option value="fade">Fade through black</option><option value="wipe">Wipe</option></select></div>
+          <div><label for="slideshow-transition-seconds">Transition duration</label><select id="slideshow-transition-seconds"><option value="0.3">0.3 seconds</option><option value="0.5">0.5 seconds</option><option value="0.7" selected>0.7 seconds</option><option value="1">1 second</option></select></div>
+        </div>
         <label for="slideshow-title">Opening title (optional)</label><input id="slideshow-title" maxlength="90" placeholder="Your campaign headline">
         <canvas id="slideshow-canvas" class="media-output" width="720" height="1280" aria-label="Slideshow video frame preview"></canvas>
         <label class="platforms"><input id="slideshow-burn-captions" type="checkbox"> Burn current subtitle cues into the video</label>
         <p class="muted">Generate or transcribe captions in the Audio & Subtitle Studio first. Caption timing follows the current cue timeline and should be reviewed.</p>
         <div class="actions"><button id="create-slideshow" type="button">Create local video</button><a id="download-slideshow" class="linkbtn secondary hidden" download="epler-slideshow.webm">Download WebM</a></div>
-        <p id="slideshow-status" class="media-status" role="status">Creates a silent WebM video from your photos. No cloud video provider or paid service is used.</p>
+        <p id="slideshow-status" class="media-status" role="status">Creates a local WebM slideshow with optional transitions and local audio. No cloud video provider or paid service is used.</p>
       </section>
       <section class="scene" id="script-storyboard-studio">
         <h3>Script-to-Storyboard Planner · local draft</h3>
