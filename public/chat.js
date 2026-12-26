@@ -155,9 +155,19 @@ function initCompanionWebGL() {
     drawPart(projection,0.25+eyeShift,0.36+bob,0.535,0.035,0.04*blink,0.025,iris,0,yaw);
     drawPart(projection,-0.235,0.49+bob+browLift,0.475,0.13,0.025,0.045,hair,state==="thinking"?-0.16:0.02,yaw);
     drawPart(projection,0.235,0.49+bob+browLift,0.475,0.13,0.025,0.045,hair,state==="thinking"?0.16:-0.02,yaw);
-    drawPart(projection,0,0.12+bob,0.52,0.075,0.17,0.085,skin,0,yaw);
+    // Soft cheek volume, a shaped nose bridge and separate lip surfaces add facial depth.
+    drawPart(projection,-0.34,0.04+bob,0.43,0.19,0.13,0.075,[0.78,0.47,0.36],0,yaw);
+    drawPart(projection,0.34,0.04+bob,0.43,0.19,0.13,0.075,[0.78,0.47,0.36],0,yaw);
+    drawPart(projection,0,0.13+bob,0.535,0.065,0.16,0.075,skin,0,yaw);
+    drawPart(projection,0,0.015+bob,0.59,0.085,0.065,0.075,[0.82,0.53,0.39],0,yaw);
     const open=state==="speaking"?Math.max(0.045,Math.min(0.22,(parseFloat(getComputedStyle(companion).getPropertyValue("--speech-open"))||7)/48)):0.035;
-    drawPart(projection,0,-0.12+bob,0.515,0.145,open,0.045,lip,0,yaw);
+    const smile=state==="idle"||state==="listening";
+    drawPart(projection,0,-0.12+bob,0.535,0.15,smile?0.035:open,0.045,lip,0,yaw);
+    if(!smile) drawPart(projection,0,-0.165+bob,0.548,0.09,0.018,0.025,[0.78,0.37,0.36],0,yaw);
+    else {
+      drawPart(projection,-0.145,-0.105+bob,0.53,0.025,0.025,0.025,[0.31,0.105,0.12],0,yaw);
+      drawPart(projection,0.145,-0.105+bob,0.53,0.025,0.025,0.025,[0.31,0.105,0.12],0,yaw);
+    }
   }
   portrait.querySelector(".companion-body")?.setAttribute("hidden","");
   portrait.classList.add("has-webgl-avatar");
