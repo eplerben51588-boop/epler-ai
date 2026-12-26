@@ -150,7 +150,8 @@ export async function editFreeImage(
     const serialized = new Response(form);
     const contentType = serialized.headers.get("content-type");
     if (!serialized.body || !contentType) throw new Error("Could not serialize image-edit request.");
-    const output = await env.AI.run(FREE_IMAGE_EDIT_MODEL, {
+    const ai = env.AI as unknown as { run: (model: string, input: unknown) => Promise<unknown> };
+    const output = await ai.run(FREE_IMAGE_EDIT_MODEL, {
       multipart: { body: serialized.body, contentType }
     }) as { image?: unknown };
     if (typeof output?.image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(output.image) || output.image.length > 12_000_000) {
