@@ -72,6 +72,8 @@
         </div>
         <label for="slideshow-title">Opening title (optional)</label><input id="slideshow-title" maxlength="90" placeholder="Your campaign headline">
         <canvas id="slideshow-canvas" class="media-output" width="720" height="1280" aria-label="Slideshow video frame preview"></canvas>
+        <label class="platforms"><input id="slideshow-burn-captions" type="checkbox"> Burn current subtitle cues into the video</label>
+        <p class="muted">Generate or transcribe captions in the Audio & Subtitle Studio first. Caption timing follows the current cue timeline and should be reviewed.</p>
         <div class="actions"><button id="create-slideshow" type="button">Create local video</button><a id="download-slideshow" class="linkbtn secondary hidden" download="epler-slideshow.webm">Download WebM</a></div>
         <p id="slideshow-status" class="media-status" role="status">Creates a silent WebM video from your photos. No cloud video provider or paid service is used.</p>
       </section>
