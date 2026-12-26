@@ -358,8 +358,8 @@ async function start() {
     camera.updateProjectionMatrix();
   };
   resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(portrait);
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(portrait);
   const stateObserver = new MutationObserver(() => setState(stage.dataset.state));
   stateObserver.observe(stage, { attributes: true, attributeFilter: ["data-state"] });
   setState(stage.dataset.state);
@@ -423,6 +423,10 @@ async function start() {
     event.preventDefault();
     stopped = true;
     cancelAnimationFrame(animationFrame);
+    resizeObserver.disconnect();
+    stateObserver.disconnect();
+    window.eplerRiggedAvatarReady = false;
+    renderer.dispose();
     renderer.domElement.remove();
     portrait.classList.remove("has-rigged-avatar");
     portrait.querySelector(".companion-body")?.removeAttribute("hidden");
@@ -436,6 +440,7 @@ async function start() {
 
 start().catch((error) => {
   console.warn("EPLER custom character unavailable; keeping the local CSS companion fallback.", error);
+  window.eplerRiggedAvatarReady = false;
   portrait.querySelector(".companion-rig-canvas")?.remove();
   portrait.querySelector(".companion-body")?.removeAttribute("hidden");
   portrait.classList.remove("has-rigged-avatar");
