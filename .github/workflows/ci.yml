@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# Avoid stacking multiple expensive Android builds for rapid commits on the same branch.
+# The newest commit is the one that needs the final APK and verification result.
+concurrency:
+  group: epler-ai-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
