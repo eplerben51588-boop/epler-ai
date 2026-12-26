@@ -185,9 +185,16 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     const accountHash = await digest("email:" + email);
     const now = new Date(), windowStart = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
     await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE window_started_at<=?").bind(windowStart).run();
-    const attempts = await env.MEDIA_DB.prepare("SELECT ip_hash, failures, window_started_at FROM auth_login_limits WHERE ip_hash IN (?,?)")
-      .bind(ipHash, accountHash).all<{ ip_hash: string; failures: number; window_started_at: string }>();
-    if ((attempts.results || []).some(row => row.window_started_at > windowStart && row.failures >= 8)) {
+    const recordAttempt = (key: string) => env.MEDIA_DB!.prepare(
+      "INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) " +
+      "ON CONFLICT(ip_hash) DO UPDATE SET " +
+      "failures=CASE WHEN auth_login_limits.window_started_at<=? THEN 1 ELSE auth_login_limits.failures+1 END," +
+      "window_started_at=CASE WHEN auth_login_limits.window_started_at<=? THEN excluded.window_started_at ELSE auth_login_limits.window_started_at END," +
+      "updated_at=excluded.updated_at RETURNING failures"
+    ).bind(key, now.toISOString(), now.toISOString(), windowStart, windowStart).first<{ failures: number }>();
+    const ipAttempt = await recordAttempt(ipHash);
+    const accountAttempt = await recordAttempt(accountHash);
+    if ((ipAttempt?.failures || 0) >= 8 || (accountAttempt?.failures || 0) >= 8) {
       return reply({ error: "Too many sign-in attempts. Wait 15 minutes and try again." }, 429);
     }
     const user = await env.MEDIA_DB.prepare("SELECT user_id,password_hash FROM auth_users WHERE email=? LIMIT 1")
@@ -207,9 +214,6 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
       }
     } catch { valid = false; }
     if (!valid) {
-      const recordFailure = (key: string) => env.MEDIA_DB!.prepare("INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) ON CONFLICT(ip_hash) DO UPDATE SET failures=CASE WHEN window_started_at<=? THEN 1 ELSE failures+1 END,window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,updated_at=excluded.updated_at")
-        .bind(key, now.toISOString(), now.toISOString(), windowStart, windowStart);
-      await env.MEDIA_DB.batch([recordFailure(ipHash), recordFailure(accountHash)]);
       return reply({ error: "Email or password is incorrect." }, 401);
     }
     await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash IN (?,?)").bind(ipHash, accountHash).run();
