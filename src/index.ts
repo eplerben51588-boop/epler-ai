@@ -342,12 +342,11 @@ export default {
           ]);
           if (!result[1].meta.changes) return json({ error: "Memory item could not be restored." }, 409);
         } else {
-          const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM user_memory WHERE owner_id = ?")
-            .bind(owner.ownerId).first<{ total: number }>();
-          if (Number(count?.total || 0) >= 100) return json({ error: "Memory limit reached. Delete or export an item before restoring this version." }, 409);
-          await env.MEDIA_DB.prepare(
-            "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-          ).bind(restoreMatch[1], owner.ownerId, revision.category, revision.title, revision.content, now, now).run();
+          const restored = await env.MEDIA_DB.prepare(
+            "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) " +
+            "SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM user_memory WHERE owner_id = ?) < 100"
+          ).bind(restoreMatch[1], owner.ownerId, revision.category, revision.title, revision.content, now, now, owner.ownerId).run();
+          if (restored.meta.changes !== 1) return json({ error: "Memory limit reached. Delete or export an item before restoring this version." }, 409);
         }
         await pruneMemoryHistory(env.MEDIA_DB, owner.ownerId, restoreMatch[1]);
         return json({ restored: true, memoryId: restoreMatch[1] });
