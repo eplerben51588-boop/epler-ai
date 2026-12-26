@@ -329,3 +329,187 @@ describe("EPLER sign-in throttling", () => {
     expect(statements.filter(sql => sql.includes("ON CONFLICT") && sql.includes("RETURNING failures"))).toHaveLength(2);
   });
 });
+
+describe("EPLER session expiry enforcement", () => {
+  it("rejects an expired session using the database expiry predicate", async () => {
+    let query = "";
+    let values: unknown[] = [];
+    const db = {
+      prepare(sql: string) {
+        query = sql;
+        return {
+          bind(...bound: unknown[]) {
+            values = bound;
+            return { first: async () => null };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/session", {
+      method: "GET",
+      headers: { cookie: "__Host-epler_session=" + "x".repeat(43) }
+    });
+
+    const result = await requireSessionOwner(request, env);
+    expect(result instanceof Response).toBe(true);
+    if (result instanceof Response) {
+      expect(result.status).toBe(401);
+      await expect(result.json()).resolves.toEqual({ error: "Your session expired. Sign in again." });
+    }
+    expect(query).toContain("s.expires_at>?");
+    expect(query).toContain("s.token_hash=?");
+    expect(values).toHaveLength(2);
+    expect(typeof values[0]).toBe("string");
+    expect(Date.parse(values[1] as string)).not.toBeNaN();
+  });
+
+  it("returns only the owner linked to a valid unexpired session", async () => {
+    let query = "";
+    const db = {
+      prepare(sql: string) {
+        query = sql;
+        return {
+          bind() {
+            return { first: async () => ({ owner_id: "owner-session-verified" }) };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/session", {
+      method: "GET",
+      headers: { cookie: "__Host-epler_session=" + "y".repeat(43) }
+    });
+
+    await expect(requireSessionOwner(request, env)).resolves.toEqual({ ownerId: "owner-session-verified" });
+    expect(query).toContain("JOIN auth_users u ON u.user_id=s.owner_id");
+    expect(query).toContain("s.expires_at>?");
+  });
+});
+
+describe("EPLER registration and sign-in input validation", () => {
+  it("rejects invalid first-owner details before writing an account", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            return { run: async () => ({ success: true }) };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "k".repeat(48) } as Env;
+    const request = new Request("https://epler.example/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "x-epler-setup-key": "k".repeat(48),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ email: "not-an-email", password: "short" })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    expect(statements.some(sql => sql.startsWith("INSERT INTO auth_users"))).toBe(false);
+    await expect(response.json()).resolves.toEqual({
+      error: "Use a valid email and a password of 12–128 characters."
+    });
+  });
+
+  it("rejects missing and oversized sign-in credentials before database access", async () => {
+    const db = {
+      prepare() {
+        throw new Error("Database must not be queried for invalid credentials.");
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const cases = [
+      { email: "", password: "valid-password-123" },
+      { email: "owner@example.com", password: "x".repeat(129) }
+    ];
+
+    for (const credentials of cases) {
+      const request = new Request("https://epler.example/api/auth/login", {
+        method: "POST",
+        headers: { origin: "https://epler.example", "content-type": "application/json" },
+        body: JSON.stringify(credentials)
+      });
+      const response = await handleAuthRoutes(request, env, new URL(request.url));
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+    }
+  });
+
+  it("rejects oversized declared authentication request bodies", async () => {
+    const db = {
+      prepare() {
+        throw new Error("Database must not be queried for an oversized body.");
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "content-type": "application/json",
+        "content-length": "4097"
+      },
+      body: "{}"
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+  });
+});
+
+describe("EPLER password change session safety", () => {
+  it("does not revoke sessions or change credentials when the current password is wrong", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            return {
+              first: async () => {
+                if (sql.includes("FROM auth_sessions s JOIN auth_users")) {
+                  return { owner_id: "owner-password-test" };
+                }
+                if (sql === "SELECT password_hash FROM auth_users WHERE user_id=?") {
+                  return { password_hash: "unsupported-hash-format" };
+                }
+                return null;
+              },
+              run: async () => ({ success: true, meta: { changes: 1 } })
+            };
+          }
+        };
+      },
+      batch: async () => { throw new Error("Credential writes must not occur."); }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/password", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "p".repeat(43),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        currentPassword: "incorrect-current-password",
+        newPassword: "new-strong-password-456"
+      })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: "Current password is incorrect." });
+    expect(statements.some(sql => sql.startsWith("UPDATE auth_users"))).toBe(false);
+    expect(statements.some(sql => sql.startsWith("DELETE FROM auth_sessions"))).toBe(false);
+  });
+});
