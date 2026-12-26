@@ -127,7 +127,8 @@ describe("Mission Commander activity history", () => {
     expect(cancelResponse.status).toBe(200);
     const cancelEvent = cancelFixture.calls.find(call => call.sql.includes("INSERT INTO mission_events"));
     expect(cancelEvent?.values[2]).toBe("owner-a");
-    expect(cancelEvent?.values[3]).toBe("cancelled");
+    expect(cancelEvent?.sql).toContain("'cancelled'");
+    expect(Date.parse(String(cancelEvent?.values[3]))).not.toBeNaN();
   });
 
 });
