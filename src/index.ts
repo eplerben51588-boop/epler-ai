@@ -110,7 +110,7 @@ export default {
     }
 
     if (url.pathname === "/api/missions" || url.pathname.startsWith("/api/missions/")) {
-      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
       const owner = await requireCampaignOwner(request, env);
       if (owner instanceof Response) return owner;
       if (url.pathname === "/api/missions/draft" && request.method === "POST") {
@@ -266,6 +266,24 @@ export default {
         return json({ memory: { memory_id: memoryId, category, title, content, created_at: now, updated_at: now } }, 201);
       }
       const match = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})$/i);
+      if (match && request.method === "PUT") {
+        const input = await readJsonBody(request, 12 * 1024);
+        if (input instanceof Response) return input;
+        const body = input as Record<string, unknown>;
+        const category = typeof body.category === "string" ? body.category : "";
+        const title = typeof body.title === "string" ? body.title.trim() : "";
+        const content = typeof body.content === "string" ? body.content.trim() : "";
+        if (!["profile", "preference", "project", "note"].includes(category) ||
+            !title || title.length > 120 || !content || content.length > 4000) {
+          return json({ error: "Choose a supported category and provide a title (1–120 characters) and content (1–4,000 characters)." }, 400);
+        }
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.prepare(
+          "UPDATE user_memory SET category = ?, title = ?, content = ?, updated_at = ? WHERE memory_id = ? AND owner_id = ?"
+        ).bind(category, title, content, now, match[1], owner.ownerId).run();
+        if (!result.meta.changes) return json({ error: "Memory item not found." }, 404);
+        return json({ memory: { memory_id: match[1], category, title, content, updated_at: now }, updated: true });
+      }
       if (match && request.method === "DELETE") {
         const result = await env.MEDIA_DB.prepare("DELETE FROM user_memory WHERE memory_id = ? AND owner_id = ?")
           .bind(match[1], owner.ownerId).run();
