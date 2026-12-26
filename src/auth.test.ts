@@ -35,6 +35,83 @@ describe("EPLER logout push-token validation", () => {
   });
 });
 
+describe("EPLER sign-out push-token cleanup", () => {
+  it("removes only the signing-out owner's device token before revoking the session", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              first: async () => sql.startsWith("SELECT owner_id FROM auth_sessions")
+                ? { owner_id: "owner-123" } : null,
+              run: async () => {
+                calls.push({ sql, values });
+                return { success: true, meta: { changes: 1 } };
+              }
+            };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const pushToken = "f".repeat(160);
+    const request = new Request("https://epler.example/api/auth/logout", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "s".repeat(40),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ pushToken })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: true });
+    expect(calls[0].sql).toContain("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?");
+    expect(calls[0].values).toEqual([pushToken, "owner-123"]);
+    expect(calls[1].sql).toContain("DELETE FROM auth_sessions WHERE token_hash=?");
+  });
+
+  it("still revokes the login session when push cleanup storage is unavailable", async () => {
+    const deleted: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind() {
+            return {
+              first: async () => sql.startsWith("SELECT owner_id FROM auth_sessions")
+                ? { owner_id: "owner-123" } : null,
+              run: async () => {
+                if (sql.includes("market_alert_push_devices")) throw new Error("push table unavailable");
+                deleted.push(sql);
+                return { success: true };
+              }
+            };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/logout", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "s".repeat(40),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ pushToken: "f".repeat(160) })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: false });
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0]).toContain("DELETE FROM auth_sessions");
+  });
+});
+
 describe("EPLER password change validation", () => {
   it("requires a distinct new password meeting the owner password policy", () => {
     expect(isValidPasswordChange("current-password-123", "new-password-456")).toBe(true);
