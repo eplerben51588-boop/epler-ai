@@ -19,6 +19,7 @@ $("logout-button").addEventListener("click",async()=>{
    }catch{}
   }
   await request("/api/auth/logout",{});
+  try{sessionStorage.removeItem("epler-ai-chat-session-v1")}catch{}
   location.assign("/auth.html")
  }catch(error){showError(error.message);button.disabled=false}
 });
