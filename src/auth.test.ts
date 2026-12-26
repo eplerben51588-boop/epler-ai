@@ -74,6 +74,41 @@ describe("EPLER sign-out push-token cleanup", () => {
     expect(calls[1].sql).toContain("DELETE FROM auth_sessions WHERE token_hash=?");
   });
 
+  it("still revokes the login session when owner lookup for push cleanup fails", async () => {
+    const deleted: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind() {
+            return {
+              first: async () => { throw new Error("session owner lookup unavailable"); },
+              run: async () => {
+                deleted.push(sql);
+                return { success: true };
+              }
+            };
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/logout", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=" + "s".repeat(40),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ pushToken: "f".repeat(160) })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ loggedOut: true, pushTokenUnregistered: false });
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0]).toContain("DELETE FROM auth_sessions");
+  });
+
   it("still revokes the login session when push cleanup storage is unavailable", async () => {
     const deleted: string[] = [];
     const db = {
