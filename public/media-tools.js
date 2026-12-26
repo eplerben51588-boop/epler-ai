@@ -216,7 +216,7 @@ import { getTransitionState } from "./media-transition-core.js";
     const file=byId("video-input").files?.[0];if(!file)return;
     if(file.size>250*1024*1024){setStatus("video-status","For phone memory safety, choose a video smaller than 250 MB.");byId("video-input").value="";return;}
     if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
-    setStatus("video-status","Video loaded locally. Processing exports a corrected silent WebM copy; the original file is unchanged.");
+    setStatus("video-status","Video loaded locally. You can preserve its audio and optionally mix narration/music; the original file is unchanged.");
   });
   ["video-brightness","video-contrast","video-saturation","video-sharpness","video-denoise"].forEach(id=>byId(id).addEventListener("input",()=>{
     byId(id+"-value").textContent=byId(id).value+"%";
