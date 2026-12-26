@@ -26,4 +26,4 @@ The testnet credential vault and order flow are separate from production financi
 ## Test and deployment status
 Automated tests mock Bybit responses and validate fixed-host requests, balance parsing, instrument rules, order-history lookup, and cancellation identity. These tests do not prove connectivity to a real Bybit Testnet account.
 
-This is simulated testnet plumbing only. It is not a live trading integration and must never be used with production credentials. Migration `0017_bybit_testnet_order_intents.sql` and the earlier testnet vault migration must be applied to a development database before the routes can operate. No migration, secret configuration, or deployment is performed by the code changes.
+This is simulated testnet plumbing only. It is not a live trading integration and must never be used with production credentials. Migration `0019_bybit_testnet_order_intents.sql` and `0017_bybit_testnet_vault.sql` must be applied to a development database before the routes can operate. No migration, secret configuration, or deployment is performed by the code changes.
