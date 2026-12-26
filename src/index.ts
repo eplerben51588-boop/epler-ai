@@ -432,7 +432,7 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
-      return json(getMediaReadiness({ ...env, MEDIA_DB_CONFIGURED: Boolean(env.MEDIA_DB) }));
+      return json(getMediaReadiness(env));
     }
 
     if (url.pathname === "/api/media/routing") {
