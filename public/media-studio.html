@@ -175,7 +175,7 @@
         <div class="range-row"><label for="video-denoise">Spatial noise smoothing</label><output id="video-denoise-value">0%</output><input id="video-denoise" type="range" min="0" max="40" value="0"></div>
         <div class="two">
           <div><label for="video-aspect">Output aspect ratio / crop</label><select id="video-aspect"><option value="original">Keep original framing</option><option value="vertical">Vertical · 9:16</option><option value="square">Square · 1:1</option><option value="landscape">Landscape · 16:9</option></select></div>
-          <div><label for="video-resolution">Export resolution</label><select id="video-resolution"><option value="720p" selected>720p · phone-friendly</option><option value="1080p">1080p · high detail (capped at 1280px)</option><option value="source">Source size (capped at 1280px)</option></select></div>
+          <div><label for="video-resolution">Export resolution</label><select id="video-resolution"><option value="720p" selected>720p · phone-friendly</option><option value="1080p">1080p · high detail</option><option value="source">Source size (capped at 1920px)</option></select></div>
         </div>
         <div class="two">
           <div><label for="video-frame-rate">Frame rate</label><select id="video-frame-rate"><option value="24">24 fps · cinematic</option><option value="30" selected>30 fps · smooth</option></select></div>
@@ -186,7 +186,7 @@
         <label class="platforms"><input id="video-mix-audio" type="checkbox"> Mix selected narration recording and background music into this video</label>
         <label class="platforms"><input id="video-burn-captions" type="checkbox"> Burn current subtitle cues into this video export</label>
         <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
-        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, selectable 9:16 / 1:1 / 16:9 reframing, and adjustable WebM resolution, frame rate, and bitrate preset. Output is capped at 1280px wide for phone memory safety. Original audio, additional narration/music, and subtitle burn-in are optional. True motion stabilization, temporal denoising, and AI deblur are not yet available.</p>
+        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, selectable 9:16 / 1:1 / 16:9 reframing, and adjustable WebM resolution, frame rate, and bitrate preset. Output is capped at 1920px wide for phone memory safety. Original audio, additional narration/music, and subtitle burn-in are optional. True motion stabilization, temporal denoising, and AI deblur are not yet available.</p>
       </section>
     </div>
   </section>
