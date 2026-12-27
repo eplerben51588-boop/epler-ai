@@ -217,6 +217,19 @@
     @media(hover:hover){.dashboard-tile:hover{transform:translateY(-2px);border-color:rgba(105,239,255,.48);background:linear-gradient(145deg,rgba(24,48,77,.9),rgba(13,22,42,.95))}}
     @media(prefers-reduced-motion:reduce){.dashboard-tile{transition:none}}
 
+  
+    /* Personalized module controls */
+    .module-filter-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:-2px 0 11px}
+    .module-filter{min-height:40px;padding:0 12px;border:1px solid rgba(123,177,225,.2);border-radius:999px;background:rgba(11,23,42,.72);color:#9bb2d0;font-size:.7rem;font-weight:700}
+    .module-filter.active,.module-filter[aria-pressed="true"]{border-color:rgba(105,239,255,.48);background:rgba(105,239,255,.11);color:var(--cyan)}
+    .module-count{margin-left:auto;color:#8098b7;font-size:.68rem;font-variant-numeric:tabular-nums}
+    .module-card{position:relative;min-width:0}
+    .module-card[hidden]{display:none!important}
+    .module-card .dashboard-tile{height:100%;padding-right:42px}
+    .favorite-toggle{position:absolute;right:8px;top:8px;z-index:2;display:grid;place-items:center;width:36px;height:36px;border:1px solid rgba(123,177,225,.2);border-radius:11px;background:rgba(5,13,26,.72);color:#8ea6c4;font-size:1.05rem}
+    .favorite-toggle[aria-pressed="true"]{border-color:rgba(255,211,112,.42);background:rgba(255,211,112,.1);color:#ffd370}
+    .favorite-toggle:focus-visible,.module-filter:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    @media(max-width:360px){.module-filter-bar{gap:5px}.module-filter{padding:0 9px;font-size:.66rem}.module-count{width:100%;margin:2px 0 0}}
   </style>
 </head>
 <body>
@@ -253,15 +266,23 @@
       </div>
     </section>
 
-    <nav class="dashboard-grid" id="dashboard-modules" aria-label="Command center modules">
-      <a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <a class="dashboard-tile" href="memory.html"><span class="tile-icon" aria-hidden="true">◈</span><span><span class="tile-title">Memory &amp; Intelligence</span><span class="tile-description">Knowledge graph and AI improvement</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <a class="dashboard-tile" href="media-studio.html"><span class="tile-icon" aria-hidden="true">✧</span><span><span class="tile-title">Creative Studio</span><span class="tile-description">Media tools and generated assets</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <a class="dashboard-tile" href="connections.html"><span class="tile-icon" aria-hidden="true">⌁</span><span><span class="tile-title">Connected Services</span><span class="tile-description">Manage linked accounts</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <a class="dashboard-tile" href="permissions.html"><span class="tile-icon" aria-hidden="true">⛨</span><span><span class="tile-title">Security &amp; Permissions</span><span class="tile-description">Control access and approvals</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <a class="dashboard-tile" href="auth.html"><span class="tile-icon" aria-hidden="true">◎</span><span><span class="tile-title">Account &amp; Identity</span><span class="tile-description">Sign in and manage your session</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-      <div class="empty-modules" id="empty-modules" role="status">No modules match that search. Try another keyword.</div>
-    </nav>
+    <div class="module-filter-bar" role="group" aria-label="Filter dashboard modules">
+        <button class="module-filter active" type="button" data-module-filter="all" aria-pressed="true">All modules</button>
+        <button class="module-filter" type="button" data-module-filter="plan" aria-pressed="false">Plan</button>
+        <button class="module-filter" type="button" data-module-filter="create" aria-pressed="false">Create</button>
+        <button class="module-filter" type="button" data-module-filter="manage" aria-pressed="false">Manage</button>
+        <button class="module-filter" type="button" id="favorites-filter" aria-pressed="false">☆ Favorites</button>
+        <span class="module-count" id="module-count" aria-live="polite">6 modules</span>
+      </div>
+      <nav class="dashboard-grid" id="dashboard-modules" aria-label="Command center modules">
+        <div class="module-card" data-category="plan"><a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Mission Commander" aria-pressed="false">☆</button></div>
+        <div class="module-card" data-category="manage"><a class="dashboard-tile" href="memory.html"><span class="tile-icon" aria-hidden="true">◈</span><span><span class="tile-title">Memory &amp; Intelligence</span><span class="tile-description">Knowledge graph and AI improvement</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Memory and Intelligence" aria-pressed="false">☆</button></div>
+        <div class="module-card" data-category="create"><a class="dashboard-tile" href="media-studio.html"><span class="tile-icon" aria-hidden="true">✧</span><span><span class="tile-title">Creative Studio</span><span class="tile-description">Media tools and generated assets</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Creative Studio" aria-pressed="false">☆</button></div>
+        <div class="module-card" data-category="manage"><a class="dashboard-tile" href="connections.html"><span class="tile-icon" aria-hidden="true">⌁</span><span><span class="tile-title">Connected Services</span><span class="tile-description">Manage linked accounts</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Connected Services" aria-pressed="false">☆</button></div>
+        <div class="module-card" data-category="manage"><a class="dashboard-tile" href="permissions.html"><span class="tile-icon" aria-hidden="true">⛨</span><span><span class="tile-title">Security &amp; Permissions</span><span class="tile-description">Control access and approvals</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Security and Permissions" aria-pressed="false">☆</button></div>
+        <div class="module-card" data-category="manage"><a class="dashboard-tile" href="auth.html"><span class="tile-icon" aria-hidden="true">◎</span><span><span class="tile-title">Account &amp; Identity</span><span class="tile-description">Sign in and manage your session</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Account and Identity" aria-pressed="false">☆</button></div>
+        <div class="empty-modules" id="empty-modules" role="status">No modules match these filters. Clear a filter or try another keyword.</div>
+      </nav>
 
     <section class="workspace" aria-label="EPLER AI chat">
       <div class="workspace-top">
