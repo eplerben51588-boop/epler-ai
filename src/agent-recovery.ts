@@ -1,4 +1,4 @@
-import type { MissionStepProgress } from "./mission-progress";
+import { validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 
 export type RecoveryDisposition = "ready" | "needs_review" | "completed" | "blocked";
 export interface MissionRecoveryResult {
@@ -22,6 +22,11 @@ export function recoverMissionProgress(
   if (!Array.isArray(progress) || progress.length < 1 || progress.length > 20) {
     return { disposition: "blocked", progress: [], resumableStepIndex: null, requiresFreshApproval: true, reason: "Mission progress is missing or invalid." };
   }
+  const validatedProgress = validateMissionProgress(progress, progress.length);
+  if (!validatedProgress) {
+    return { disposition: "blocked", progress: [], resumableStepIndex: null, requiresFreshApproval: true, reason: "Mission progress is malformed or out of order; inspect the mission before resuming." };
+  }
+  progress = validatedProgress;
   const completed = progress.every(step => step.state === "completed" || step.state === "skipped");
   if (completed) {
     return { disposition: "completed", progress: progress.map(step => ({ ...step })), resumableStepIndex: null, requiresFreshApproval: false, reason: "All mission steps are already complete." };

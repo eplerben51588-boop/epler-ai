@@ -55,4 +55,21 @@ describe("safe mission recovery", () => {
     expect(recoverMissionProgress([], "approved", validExpiry, now).disposition).toBe("blocked");
     expect(recoverMissionProgress(Array.from({ length: 21 }, (_, index) => ({ index, state: "pending" as const })), "approved", validExpiry, now).disposition).toBe("blocked");
   });
+
+  it("fails closed on malformed or out-of-order persisted progress before checking completion or approval", () => {
+    const malformed = recoverMissionProgress(
+      [{ index: 0, state: "skipped" }, { index: 1, state: "completed" }] as never,
+      "approved", validExpiry, now
+    );
+    expect(malformed.disposition).toBe("blocked");
+    expect(malformed.requiresFreshApproval).toBe(true);
+    expect(malformed.progress).toEqual([]);
+
+    const invalidCompleted = recoverMissionProgress(
+      [{ state: "completed" }] as never,
+      "denied", null, now
+    );
+    expect(invalidCompleted.disposition).toBe("blocked");
+    expect(invalidCompleted.requiresFreshApproval).toBe(true);
+  });
 });
