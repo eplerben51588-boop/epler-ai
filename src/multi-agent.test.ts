@@ -14,6 +14,11 @@ describe("multi-agent orchestration", () => {
   it("routes ordinary chat to one model call and complex work to specialists", () => {
     expect(shouldOrchestrate([{ role: "user", content: "Hi there." }])).toBe(false);
     expect(shouldOrchestrate(task)).toBe(true);
+    expect(shouldOrchestrate([
+      { role: "user", content: "Build a multi-agent orchestration workflow with security and tests." },
+      { role: "assistant", content: "I can build that." },
+      { role: "user", content: "Do it." }
+    ])).toBe(true);
   });
 
   it("runs planner, analyst, security/quality, then synthesis in order", async () => {
