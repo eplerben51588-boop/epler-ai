@@ -1,7 +1,7 @@
 /**
  * Deterministic, opt-in task-aware model routing.
  * The existing Llama model remains the sole automatic default.
- * Alternative IDs are drawn from the repository's evaluation catalog, but
+ * Alternative IDs must exist in the installed Workers AI type catalog, but
  * availability/free allocation must be independently confirmed by the operator.
  * No automatic inference retry is performed to avoid unexpected quota use.
  */
@@ -12,8 +12,7 @@ export type ModelRouteStrategy = "default" | "configured";
 type ModelId = keyof AiModels;
 const APPROVED_MODEL_IDS = new Set<ModelId>([
   DEFAULT_MODEL_ID,
-  "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/zai-org/glm-4.7-flash"
+  "@cf/google/gemma-3-12b-it"
 ]);
 const MODEL_ENV_BY_TASK: Record<ModelTask, "AI_MODEL_GENERAL" | "AI_MODEL_REASONING" | "AI_MODEL_CODING" | "AI_MODEL_RESEARCH" | "AI_MODEL_PLANNING"> = {
   general: "AI_MODEL_GENERAL",
