@@ -615,7 +615,7 @@ async function sendMessage() {
   setCompanionState("thinking", "I\u0027m thinking through that with you.");
   userInput.disabled = true;
   sendButton.disabled = true;
-  renderMessage("user", message);
+  renderMessage("user", attachmentIds.length ? message + "\n[Attached " + attachmentIds.length + " text file(s)]" : message);
   userInput.value = "";
   userInput.style.height = "auto";
   typingIndicator?.classList.add("visible");
