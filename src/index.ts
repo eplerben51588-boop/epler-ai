@@ -1274,6 +1274,10 @@ export function encodeChatSseEvent(data: unknown): Uint8Array {
   return new TextEncoder().encode("data: " + JSON.stringify(data) + "\n\n");
 }
 
+export function encodeChatSseDone(): Uint8Array {
+  return new TextEncoder().encode("data: [DONE]\n\n");
+}
+
 async function handleChatRequest(request: Request, env: Env): Promise<Response> {
   try {
     // Chat is private owner data: never allow anonymous access to Workers AI.
@@ -1474,11 +1478,10 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
           console.warn("EPLER automatic response observation write failed:", observationError);
         }
       }
-      const encoder = new TextEncoder();
       const coordinatedStream = new ReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(encodeChatSseEvent({ response: coordinated.answer }));
-          controller.enqueue(encodeChatSseEvent("[DONE]"));
+          controller.enqueue(encodeChatSseDone());
           controller.close();
         }
       });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeChatSseEvent } from "./index";
+import { encodeChatSseDone, encodeChatSseEvent } from "./index";
 
 describe("chat server-sent event framing", () => {
   it("encodes JSON events with actual SSE line delimiters", () => {
@@ -7,9 +7,8 @@ describe("chat server-sent event framing", () => {
       .toBe('data: {"response":"Hello"}\n\n');
   });
 
-  it("encodes the completion sentinel as a valid SSE event", () => {
-    expect(new TextDecoder().decode(encodeChatSseEvent("[DONE]")))
-      .toBe('data: "[DONE]"\n\n');
+  it("keeps the provider-compatible unquoted completion sentinel", () => {
+    expect(new TextDecoder().decode(encodeChatSseDone())).toBe("data: [DONE]\n\n");
   });
 
   it("keeps embedded newlines JSON-escaped inside a single event", () => {
