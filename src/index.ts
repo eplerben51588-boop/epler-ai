@@ -44,6 +44,7 @@ import { runCrossModelBenchmark } from "./cross-model-benchmark";
 import { listImprovementProposals, validateImprovementProposal, validateImprovementTransition, type ImprovementStatus } from "./agent-improvement-cycle";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { compactChatHistory } from "./agent-context";
+import { classifyModelTask, resolveModelRoute } from "./model-routing";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
@@ -51,7 +52,6 @@ import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQu
 import { applyMissionAction, hashMissionActionPayload, parseMissionActionPayload } from "./mission-actions";
 import { AGENT_FILE_TYPES, AGENT_TEXT_FILE_TYPES, buildAgentFileContext, decodeAgentPdfFile, decodeAgentTextFile, MAX_AGENT_PDF_FILE_BYTES, MAX_AGENT_TEXT_FILE_BYTES, validateAgentFileIds, type AgentTextAttachment } from "./agent-files";
 
-const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 12_000;
@@ -125,7 +125,8 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
-      return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
+      const route = resolveModelRoute("general", env);
+      return json({ ok: true, service: "EPLER AI API", model: route.model, modelRouting: { enabled: route.routingEnabled, strategy: route.strategy } });
     }
 
     if (url.pathname === "/api/agent/evaluations") {
@@ -308,7 +309,7 @@ export default {
           ? String((input as Record<string, unknown>).goal).trim() : "";
         if (!goal || goal.length > 1000) return json({ error: "Provide a mission goal from 1 to 1,000 characters." }, 400);
         try {
-          const generated = await env.AI.run(MODEL_ID, {
+          const generated = await env.AI.run(resolveModelRoute("planning", env).model, {
             messages: [
               { role: "system", content: "Create a practical, safe plan for the user's goal. Return only valid JSON in this exact shape: {\"steps\":[\"step 1\",\"step 2\"]}. Produce 3 to 8 concise steps, each under 250 characters. This is planning only: do not claim to perform actions, do not request credentials, and do not include instructions to bypass permissions or safety controls." },
               { role: "user", content: goal }
@@ -1451,9 +1452,12 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const compactedHistory = compactChatHistory(messages);
     const modelConversation = compactedHistory.messages;
     const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
+    const recentTaskText = messages.filter(message => message.role === "user").slice(-4).map(message => message.content).join("\n");
+    const detectedTask = classifyModelTask(recentTaskText);
+    const modelRoute = resolveModelRoute(useOrchestration && detectedTask === "general" ? "reasoning" : detectedTask, env);
     if (useOrchestration) {
       const coordinated = await runMultiAgentTask([...systemMessages, ...modelConversation], async (agentMessages, maxTokens) => {
-        const result = await env.AI.run(MODEL_ID, {
+        const result = await env.AI.run(modelRoute.model, {
           messages: agentMessages,
           max_tokens: maxTokens,
           stream: false
@@ -1493,6 +1497,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
           "x-content-type-options": "nosniff",
           "x-epler-agent-mode": "orchestrated",
           "x-epler-specialists": "planner,analyst,security_quality,synthesizer",
+          "x-epler-model-task": modelRoute.task,
+          "x-epler-model-route": modelRoute.strategy,
           ...((toolResult || researchResult) ? { "x-epler-tools-used": toolResult?.name || "wikipedia_search" } : {})
         }
       });
@@ -1533,6 +1539,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         "cache-control": "no-cache, no-store, no-transform",
         "connection": "keep-alive",
         "x-content-type-options": "nosniff",
+        "x-epler-model-task": modelRoute.task,
+        "x-epler-model-route": modelRoute.strategy,
         ...(toolResult ? { "x-epler-tools-used": toolResult.name } : {})
       }
     });

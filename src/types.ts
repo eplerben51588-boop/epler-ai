@@ -1,6 +1,15 @@
 /** Type definitions for the EPLER AI Worker. */
 export interface Env {
   AI: Ai;
+  /** Optional routing switch; off by default. */
+  AI_MODEL_ROUTING_ENABLED?: string;
+  /** Explicit operator confirmation that selected models are free-tier suitable. */
+  AI_MODEL_FREE_TIER_REVIEWED?: string;
+  AI_MODEL_GENERAL?: string;
+  AI_MODEL_REASONING?: string;
+  AI_MODEL_CODING?: string;
+  AI_MODEL_RESEARCH?: string;
+  AI_MODEL_PLANNING?: string;
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   MEDIA_DB?: D1Database;
   MEDIA_BUCKET?: R2Bucket;

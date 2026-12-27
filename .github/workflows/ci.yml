@@ -147,6 +147,8 @@ jobs:
     runs-on: ubuntu-24.04
     needs: android-debug-apk
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
       - name: Download debug APK
         uses: actions/download-artifact@v4
         with:
@@ -173,40 +175,7 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-metrics
-          script: |
-            # The emulator action executes this script with /bin/sh, not Bash.
-            set -eu
-            adb install -r app/app-debug.apk
-            # Wait for Android itself to finish booting; internet validation is
-            # environment-dependent and is not required for a native app launch check.
-            boot_ready=false
-            # Cold boots on shared GitHub-hosted runners can exceed one minute.
-            # Allow up to three minutes and print the observed property each time.
-            for attempt in $(seq 1 90); do
-              boot_state="$(adb shell getprop sys.boot_completed | tr -d '\r' | tr -d '[:space:]')"
-              if [ "$boot_state" = "1" ]; then
-                boot_ready=true
-                echo "Android emulator boot completed on attempt $attempt."
-                break
-              fi
-              echo "Waiting for Android boot completion (attempt $attempt/90; sys.boot_completed='$boot_state')..."
-              sleep 2
-            done
-            if [ "$boot_ready" != true ]; then
-              echo "Final Android boot property: $(adb shell getprop sys.boot_completed | tr -d '\r')"
-              adb shell getprop sys.boot_completed
-              echo "Android emulator did not finish booting within 180 seconds."
-              exit 1
-            fi
-            adb logcat -c
-            adb shell am force-stop ai.epler.mobile
-            adb shell monkey -p ai.epler.mobile 1
-            sleep 20
-            adb shell pidof ai.epler.mobile
-            adb shell dumpsys activity activities | grep -E 'ai.epler.mobile/.MainActivity|mResumedActivity'
-            adb logcat -d -t 5000 > /tmp/epler-android-logcat.txt
-            adb exec-out screencap -p > /tmp/epler-android-smoke.png
-            if grep -Eq 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt; then echo "Android app crashed during launch smoke test."; exit 1; fi
+          script: bash scripts/android-emulator-smoke.sh
       - name: Upload emulator smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
