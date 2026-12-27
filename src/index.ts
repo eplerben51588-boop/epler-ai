@@ -529,11 +529,18 @@ export default {
       const cancelMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/cancel$/i);
       if (cancelMatch && request.method === "POST") {
         const now = new Date().toISOString();
-        const result = await env.MEDIA_DB.prepare(
-          "UPDATE mission_tasks SET status = 'cancelled', updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status IN ('draft','queued','running')"
-        ).bind(now, cancelMatch[1], owner.ownerId).run();
-        if (!result.meta.changes) return json({ error: "Mission not found or no longer cancellable." }, 409);
-        return json({ cancelled: true, missionId: cancelMatch[1] });
+        const batch = await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare(
+            "UPDATE mission_tasks SET status = 'cancelled', updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status IN ('draft','queued','running')"
+          ).bind(now, cancelMatch[1], owner.ownerId),
+          // A cancellation also invalidates outstanding step tickets. Gate this
+          // write on the cancellation transition in this same D1 batch.
+          env.MEDIA_DB.prepare(
+            "UPDATE mission_action_approvals SET status = 'expired' WHERE mission_id = ? AND owner_id = ? AND status IN ('pending','approved') AND EXISTS (SELECT 1 FROM mission_tasks WHERE mission_id = ? AND owner_id = ? AND status = 'cancelled' AND updated_at = ?) AND changes() = 1"
+          ).bind(cancelMatch[1], owner.ownerId, cancelMatch[1], owner.ownerId, now)
+        ]);
+        if (!batch[0]?.meta?.changes) return json({ error: "Mission not found or no longer cancellable." }, 409);
+        return json({ cancelled: true, missionId: cancelMatch[1], outstandingActionsInvalidated: true });
       }
       return json({ error: "Mission route not found." }, 404);
     }
