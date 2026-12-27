@@ -27,7 +27,7 @@ describe("multi-agent orchestration", () => {
       .mockResolvedValueOnce("Analysis: identify dependencies and assumptions.")
       .mockResolvedValueOnce("Review: require permission and verify tests.")
       .mockResolvedValueOnce("Here is the coordinated result.")
-      .mockResolvedValueOnce("VERDICT: PASS\\nNo material defects found.");
+      .mockResolvedValueOnce("VERDICT: PASS\nNo material defects found.");
     const result = await runMultiAgentTask(task, runner);
     expect(runner).toHaveBeenCalledTimes(5);
     expect(result.answer).toBe("Here is the coordinated result.");
@@ -44,7 +44,7 @@ describe("multi-agent orchestration", () => {
       .mockResolvedValueOnce("Analysis")
       .mockResolvedValueOnce("Security review")
       .mockResolvedValueOnce("Draft answer with an unsupported claim.")
-      .mockResolvedValueOnce("VERDICT: REVISE\\nRemove the unsupported claim.")
+      .mockResolvedValueOnce("VERDICT: REVISE\nRemove the unsupported claim.")
       .mockResolvedValueOnce("Corrected answer with the unsupported claim removed.");
     const result = await runMultiAgentTask(task, runner);
     expect(runner).toHaveBeenCalledTimes(6);
@@ -58,7 +58,7 @@ describe("multi-agent orchestration", () => {
       .mockResolvedValueOnce("Analysis")
       .mockResolvedValueOnce("Security review")
       .mockResolvedValueOnce("Draft answer")
-      .mockResolvedValueOnce("VERDICT: PASS\\nNo material defects.");
+      .mockResolvedValueOnce("VERDICT: PASS\nNo material defects.");
     const result = await runMultiAgentTask(task, runner);
     expect(runner).toHaveBeenCalledTimes(5);
     expect(result.answer).toBe("Draft answer");
