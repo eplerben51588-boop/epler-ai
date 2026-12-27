@@ -35,6 +35,7 @@ import { buildSavedMemoryContext } from "./chat-memory";
 import { deriveMissionStatus, validateMissionProgress } from "./mission-progress";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
+import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -973,6 +974,13 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
     }
 
+    const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
+    const selectedTool = selectAgentTool(latestUserText);
+    const toolResult = selectedTool ? executeAgentTool(selectedTool) : null;
+    if (toolResult) {
+      systemMessages.push({ role: "system", content: buildToolContext(toolResult) });
+    }
+
     const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
     if (useOrchestration) {
       const coordinated = await runMultiAgentTask([...systemMessages, ...messages], async (agentMessages, maxTokens) => {
@@ -1004,7 +1012,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
           "connection": "keep-alive",
           "x-content-type-options": "nosniff",
           "x-epler-agent-mode": "orchestrated",
-          "x-epler-specialists": "planner,analyst,security_quality,synthesizer"
+          "x-epler-specialists": "planner,analyst,security_quality,synthesizer",
+          ...(toolResult ? { "x-epler-tools-used": toolResult.name } : {})
         }
       });
     }
@@ -1023,7 +1032,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache, no-store, no-transform",
         "connection": "keep-alive",
-        "x-content-type-options": "nosniff"
+        "x-content-type-options": "nosniff",
+        ...(toolResult ? { "x-epler-tools-used": toolResult.name } : {})
       }
     });
   } catch (error) {
