@@ -4,11 +4,16 @@ function readVint(view, offset, stripMarker) {
   let mask = 0x80, length = 1;
   while (length <= 8 && (first & mask) === 0) { mask >>= 1; length++; }
   if (length > 8 || offset + length > view.byteLength) throw new Error("Invalid EBML variable integer.");
-  let value = first & (stripMarker ? mask - 1 : 0xff);
-  for (let i = 1; i < length; i++) value = value * 256 + view.getUint8(offset + i);
-  if (!Number.isSafeInteger(value)) throw new Error("EBML element exceeds safe parser bounds.");
-  const unknown = stripMarker && value === Math.pow(2, 7 * length) - 1;
-  return { value, length, unknown };
+  const firstPayload = first & (stripMarker ? mask - 1 : 0xff);
+  let value = firstPayload;
+  let unknown = stripMarker && firstPayload === mask - 1;
+  for (let i = 1; i < length; i++) {
+    const byte = view.getUint8(offset + i);
+    value = value * 256 + byte;
+    if (byte !== 0xff) unknown = false;
+  }
+  if (!unknown && !Number.isSafeInteger(value)) throw new Error("EBML element exceeds safe parser bounds.");
+  return { value: unknown ? 0 : value, length, unknown };
 }
 function elementAt(view, offset, parentEnd) {
   const id = readVint(view, offset, false);
