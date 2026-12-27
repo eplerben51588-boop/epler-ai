@@ -56,7 +56,7 @@ function render(rows) {
     meta.textContent = "Status: " + mission.status + " · Approval: " + mission.approvalStatus;
     const steps = document.createElement("ol");
     const savedProgress = Array.isArray(mission.progress) ? mission.progress : [];
-    const canTrackProgress = mission.approvalStatus === "approved" && !["cancelled", "failed"].includes(mission.status);
+    const canTrackProgress = mission.approvalStatus === "approved" && !["completed", "cancelled", "failed"].includes(mission.status);
     const progress = (mission.steps || []).map((_, index) => {
       const saved = savedProgress[index];
       return saved && saved.index === index && ["pending", "in_progress", "completed", "skipped"].includes(saved.state)
