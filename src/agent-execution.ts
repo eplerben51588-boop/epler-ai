@@ -1,6 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
-export type LoggedToolName = "calculator" | "unit_converter" | "current_time" | "text_stats" | "wikipedia_search";
+export type LoggedToolName = "calculator" | "unit_converter" | "current_time" | "text_stats" | "wikipedia_search" | "public_research_search";
 export type LoggedToolStatus = "succeeded" | "failed";
 
 export interface AgentExecutionRecord {
