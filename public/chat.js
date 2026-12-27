@@ -393,7 +393,7 @@ chatFileInput?.addEventListener("change", async () => {
       }
       pendingFileAssetIds.push(result.asset.assetId);
     }
-    if (attachmentStatus) attachmentStatus.textContent = pendingFileAssetIds.length + " private text file(s) attached to your next message.";
+    if (attachmentStatus) attachmentStatus.textContent = pendingFileAssetIds.length + " private file(s) attached to your next message.";
   } catch (error) {
     if (attachmentStatus) attachmentStatus.textContent = error.message || "File upload failed.";
   } finally {
