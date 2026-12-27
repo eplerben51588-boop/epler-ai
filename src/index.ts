@@ -992,8 +992,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       const encoder = new TextEncoder();
       const coordinatedStream = new ReadableStream<Uint8Array>({
         start(controller) {
-          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\\n\\n"));
-          controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\n\n"));
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
         }
       });
