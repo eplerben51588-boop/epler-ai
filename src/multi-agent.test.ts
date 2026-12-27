@@ -35,6 +35,7 @@ describe("multi-agent orchestration", () => {
     expect(runner.mock.calls[0][1]).toBe(480);
     expect(runner.mock.calls[3][1]).toBe(1_200);
     expect(runner.mock.calls[4][1]).toBe(360);
+    expect(runner.mock.calls[4][0][0].content).toContain("not an independent model or provider");
   });
 
 
