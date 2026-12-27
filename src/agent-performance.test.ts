@@ -34,6 +34,7 @@ describe("agent performance report", () => {
     expect(report.research).toEqual({ attempts: 2, successRate: 50 });
     expect(report.orchestration).toEqual({ responses: 1, share: 33 });
     expect(report.ownerReviews).toEqual({ count: 2, averageScore: 85, passRate: 0 });
+    expect(report.recurringFailures).toEqual([{ check: "evidence_missing", count: 2 }]);
     expect(report.recommendations.map(item => item.code)).toContain("RESEARCH_RELIABILITY");
     expect(report.recommendations.map(item => item.code)).toContain("EMPTY_RESPONSE_RATE");
   });
