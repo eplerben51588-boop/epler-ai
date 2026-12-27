@@ -29,10 +29,6 @@
 	"triggers": { "crons": ["* * * * *"] },
 	"upload_source_maps": true,
 	"previews": {
-		"assets": {
-			"binding": "ASSETS",
-			"directory": "./public"
-		},
 		"ai": {
 			"binding": "AI"
 		},
