@@ -75,6 +75,7 @@ jobs:
           node --input-type=module --check < public/media-transition-core.js
           node --input-type=module --check < public/media-image-core.js
           node --input-type=module --check < public/media-webm-core.js
+          node --input-type=module --check < public/media-video-core.js
           node --input-type=module --check < public/media-diagnostics.js
           node --input-type=module --check < public/media-audio.js
           node --input-type=module --check < public/media-audio-core.js
