@@ -579,7 +579,7 @@ async function sendMessage() {
   let assistantParagraph;
   let responseText = "";
   const requestController = new AbortController();
-  const requestTimeout = window.setTimeout(() => requestController.abort(), 60_000);
+  const requestTimeout = window.setTimeout(() => requestController.abort(), 120_000);
 
   try {
     assistantParagraph = renderMessage("assistant", "");
@@ -589,6 +589,10 @@ async function sendMessage() {
       body: JSON.stringify({ messages: chatHistory }),
       signal: requestController.signal
     });
+
+    if (typingIndicator && response.headers.get("x-epler-agent-mode") === "orchestrated") {
+      typingIndicator.textContent = "EPLER AI is coordinating specialist agents";
+    }
 
     if (!response.ok) {
       let detail = "EPLER AI couldn't process that request.";
