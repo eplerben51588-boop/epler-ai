@@ -29,9 +29,7 @@ export function recoverMissionProgress(
   const interruptedIndex = progress.findIndex(step => step.state === "in_progress");
   const nextPendingIndex = progress.findIndex(step => step.state === "pending");
   const approvalValid = approvalStatus === "approved" &&
-    typeof approvalExpiresAt === "string" &&
-    Number.isFinite(Date.parse(approvalExpiresAt)) &&
-    Date.parse(approvalExpiresAt) > now.getTime();
+    (approvalExpiresAt === null || (Number.isFinite(Date.parse(approvalExpiresAt)) && Date.parse(approvalExpiresAt) > now.getTime()));
 
   if (interruptedIndex >= 0) {
     const reconciled = progress.map(step => ({ ...step }));
