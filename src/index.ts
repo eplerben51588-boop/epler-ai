@@ -39,6 +39,7 @@ import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluati
 import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
 import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
 import { buildAgentPerformanceReport } from "./agent-performance";
+import { runCapabilityBenchmark } from "./agent-benchmark";
 import { listImprovementProposals, validateImprovementProposal, validateImprovementTransition, type ImprovementStatus } from "./agent-improvement-cycle";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { compactChatHistory } from "./agent-context";
@@ -151,6 +152,13 @@ export default {
         console.error("EPLER agent evaluation history operation failed:", error);
         return json({ error: "Agent evaluation history is temporarily unavailable." }, 503);
       }
+    }
+
+    if (url.pathname === "/api/agent/benchmark") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      return json({ report: runCapabilityBenchmark() });
     }
 
     if (url.pathname === "/api/agent/performance") {
