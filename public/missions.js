@@ -81,21 +81,35 @@ function render(rows) {
       select.addEventListener("change", () => { progress[index].state = select.value; });
       selectors.push(select);
       item.append(label, select);
+      if (canTrackProgress) {
+        item.append(makeAction("Prepare / approve", "secondary", async () => {
+          const requestedState = select.value;
+          if (requestedState === "pending") throw new Error("Choose in progress, completed, or skipped.");
+          const prepared = await api("/api/missions/" + mission.missionId + "/actions", {
+            method:"POST", body:JSON.stringify({ stepIndex:index, state:requestedState })
+          });
+          const action = prepared.action;
+          const confirmation = "Approve this one-time mission update?\n\nStep: " + action.step + "\nNew state: " + action.requestedState.replace("_"," ") + "\n\nOnly mission progress will change. No external action will run.";
+          if (!window.confirm(confirmation)) {
+            await api("/api/missions/actions/" + action.actionId + "/approval", {
+              method:"POST", body:JSON.stringify({ decision:"denied" })
+            });
+            status("Action declined. No progress was changed.");
+            return;
+          }
+          await api("/api/missions/actions/" + action.actionId + "/approval", {
+            method:"POST", body:JSON.stringify({ decision:"approved" })
+          });
+          const executed = await api("/api/missions/actions/" + action.actionId + "/execute", { method:"POST" });
+          status(executed.note || "Approved mission progress update applied.");
+        }));
+      }
       steps.append(item);
     }
     card.append(heading, meta, steps);
 
     const actions = document.createElement("div");
     actions.className = "actions";
-    if ((mission.steps || []).length && canTrackProgress) {
-      actions.append(makeAction("Save progress", "secondary", async () => {
-        const result = await api("/api/missions/" + mission.missionId + "/progress", {
-          method: "POST",
-          body: JSON.stringify({ progress })
-        });
-        status(result.note || "Mission progress saved.");
-      }));
-    }
     if (mission.status === "draft" && mission.approvalStatus === "pending") {
       actions.append(
         makeAction("Approve plan", "", async () => {
@@ -129,7 +143,7 @@ async function load() {
   try {
     const data = await api("/api/missions");
     render(data.missions || []);
-    status((data.missions || []).length + " missions loaded. Approval records a decision only; it does not run a plan.");
+    status((data.missions || []).length + " missions loaded. Each step update needs its own confirmation.");
   } catch (error) {
     render([]);
     status(error.message);
