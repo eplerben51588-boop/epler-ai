@@ -42,7 +42,7 @@ function unsignedValue(view, element) {
   return value;
 }
 export function getWebmTrackTypes(buffer) {
-  if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 16) throw new Error("Recording is too small to be a WebM file.");
+  if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 8) throw new Error("Recording is too small to be a WebM file.");
   const view = new DataView(buffer);
   const top = children(view, 0, view.byteLength);
   const segment = top.find(item => item.id === 0x18538067);
