@@ -230,6 +230,32 @@
     .favorite-toggle[aria-pressed="true"]{border-color:rgba(255,211,112,.42);background:rgba(255,211,112,.1);color:#ffd370}
     .favorite-toggle:focus-visible,.module-filter:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
     @media(max-width:360px){.module-filter-bar{gap:5px}.module-filter{padding:0 9px;font-size:.66rem}.module-count{width:100%;margin:2px 0 0}}
+  
+    .command-launcher{margin-left:2px}
+    .command-dialog{width:min(620px,calc(100% - 24px));max-width:620px;max-height:min(78dvh,720px);padding:0;border:1px solid rgba(105,239,255,.3);border-radius:22px;background:#091426;color:var(--text);box-shadow:0 28px 100px rgba(0,0,0,.65)}
+    .command-dialog::backdrop{background:rgba(1,7,16,.76);backdrop-filter:blur(8px)}
+    .command-panel{padding:17px}
+    .command-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}
+    .command-heading h2{margin:5px 0 0;font-size:1.25rem;letter-spacing:-.025em}
+    .command-close{width:42px;height:42px;border:1px solid rgba(123,177,225,.2);border-radius:12px;background:rgba(255,255,255,.04);color:var(--text);font-size:1.5rem}
+    .command-search{width:100%;min-height:50px;padding:0 14px;border:1px solid rgba(105,239,255,.3);border-radius:13px;background:#050d1b;color:var(--text);font:inherit;font-size:16px}
+    .command-search:focus{outline:2px solid var(--cyan);outline-offset:2px}
+    .command-hint{margin:10px 2px;color:#8299b8;font-size:.68rem}
+    .command-results{display:grid;gap:5px;max-height:48dvh;overflow:auto}
+    .command-option{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 11px;border:1px solid transparent;border-radius:12px;background:rgba(255,255,255,.025);color:var(--text);text-align:left}
+    .command-option[hidden]{display:none}
+    .command-option>span:first-child{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border:1px solid rgba(105,239,255,.2);border-radius:10px;color:var(--cyan)}
+    .command-option>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+    .command-option strong{font-size:.78rem}.command-option small{color:#8ea5c3;font-size:.67rem}
+    .command-option kbd{padding:4px 7px;border:1px solid rgba(123,177,225,.17);border-radius:6px;color:#9db1cb;font-size:.6rem}
+    .command-option[aria-selected="true"],.command-option:focus-visible{border-color:rgba(105,239,255,.45);background:rgba(105,239,255,.09);outline:none}
+    .command-footer{display:flex;justify-content:space-between;gap:10px;margin-top:13px;color:#7189a8;font-size:.58rem;letter-spacing:.07em}
+    .dashboard-focus .dashboard-intro,.dashboard-focus .system-pulse{display:none}
+    .dashboard-compact .dashboard-grid{gap:7px}
+    .dashboard-compact .dashboard-tile{min-height:78px;padding:10px;font-size:.92em}
+    .dashboard-compact .tile-description{display:none}
+    .dashboard-compact .module-card .dashboard-tile{padding-right:39px}
+    @media(prefers-reduced-motion:no-preference){.command-dialog[open] .command-panel{animation:command-enter .16s ease-out}@keyframes command-enter{from{transform:translateY(8px);opacity:.7}to{transform:translateY(0);opacity:1}}}
   </style>
 </head>
 <body>
@@ -273,6 +299,7 @@
         <button class="module-filter" type="button" data-module-filter="manage" aria-pressed="false">Manage</button>
         <button class="module-filter" type="button" id="favorites-filter" aria-pressed="false">☆ Favorites</button>
         <span class="module-count" id="module-count" aria-live="polite">6 modules</span>
+        <button class="module-filter command-launcher" id="open-command-palette" type="button" aria-haspopup="dialog">⌘ Commands</button>
       </div>
       <nav class="dashboard-grid" id="dashboard-modules" aria-label="Command center modules">
         <div class="module-card" data-category="plan"><a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Mission Commander" aria-pressed="false">☆</button></div>
@@ -283,6 +310,29 @@
         <div class="module-card" data-category="manage"><a class="dashboard-tile" href="auth.html"><span class="tile-icon" aria-hidden="true">◎</span><span><span class="tile-title">Account &amp; Identity</span><span class="tile-description">Sign in and manage your session</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Account and Identity" aria-pressed="false">☆</button></div>
         <div class="empty-modules" id="empty-modules" role="status">No modules match these filters. Clear a filter or try another keyword.</div>
       </nav>
+
+
+    <dialog class="command-dialog" id="epler-command-dialog" aria-labelledby="command-dialog-title">
+      <div class="command-panel">
+        <div class="command-heading"><div><div class="eyebrow">EPLER QUICK CONTROL</div><h2 id="command-dialog-title">Command palette</h2></div><button class="command-close" id="close-command-palette" type="button" aria-label="Close commands">×</button></div>
+        <label class="sr-only" for="command-search">Search commands</label>
+        <input id="command-search" class="command-search" type="search" placeholder="Search modules and actions…" autocomplete="off">
+        <div class="command-hint">Use ↑ ↓ to navigate · Enter to run · Esc to close</div>
+        <div class="command-results" id="command-results" role="listbox" aria-label="Available commands">
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="missions.html"><span>⌘</span><span><strong>Mission Commander</strong><small>Open missions and approved plans</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="memory.html"><span>◈</span><span><strong>Memory &amp; Intelligence</strong><small>Explore knowledge and intelligence</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="media-studio.html"><span>✧</span><span><strong>Creative Studio</strong><small>Create and manage media</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="connections.html"><span>⌁</span><span><strong>Connected Services</strong><small>Manage connected accounts</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="permissions.html"><span>⛨</span><span><strong>Security &amp; Permissions</strong><small>Review access and approvals</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="navigate" data-href="auth.html"><span>◎</span><span><strong>Account &amp; Identity</strong><small>Manage your account session</small></span><kbd>Open</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="chat"><span>✦</span><span><strong>Focus AI conversation</strong><small>Jump to the chat composer</small></span><kbd>Go</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="refresh"><span>↻</span><span><strong>Refresh system status</strong><small>Recheck network and Cloud API</small></span><kbd>Run</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="focus"><span>◱</span><span><strong>Toggle focus mode</strong><small>Reduce dashboard distractions</small></span><kbd>View</kbd></button>
+          <button class="command-option" type="button" role="option" data-action="compact"><span>▦</span><span><strong>Toggle compact modules</strong><small>Fit more modules on screen</small></span><kbd>View</kbd></button>
+        </div>
+        <div class="command-footer"><span>LOCAL CONTROLS · NO ACCOUNT ACTIONS</span><span>Ctrl K / ⌘ K</span></div>
+      </div>
+    </dialog>
 
     <section class="workspace" aria-label="EPLER AI chat">
       <div class="workspace-top">
