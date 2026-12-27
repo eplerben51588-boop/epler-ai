@@ -58,7 +58,7 @@ describe("safe mission recovery", () => {
 
   it("fails closed on malformed or out-of-order persisted progress before checking completion or approval", () => {
     const malformed = recoverMissionProgress(
-      [{ index: 0, state: "skipped" }, { index: 1, state: "completed" }] as never,
+      [{ index: 0, state: "pending" }, { index: 1, state: "completed" }] as never,
       "approved", validExpiry, now
     );
     expect(malformed.disposition).toBe("blocked");
