@@ -36,6 +36,7 @@ import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress 
 import { recoverMissionProgress } from "./agent-recovery";
 import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluation";
 import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
+import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
@@ -145,6 +146,21 @@ export default {
       } catch (error) {
         console.error("EPLER agent evaluation history operation failed:", error);
         return json({ error: "Agent evaluation history is temporarily unavailable." }, 503);
+      }
+    }
+
+    if (url.pathname === "/api/agent/observations") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Agent observation storage is unavailable." }, 503);
+      try {
+        const requestedLimit = Number(url.searchParams.get("limit") || "25");
+        const observations = await listAgentResponseObservations(env.MEDIA_DB, owner.ownerId, requestedLimit);
+        return json({ observations, note: "Operational signals only. No prompts, responses, files, or conversation content are stored." });
+      } catch (error) {
+        console.error("EPLER agent observation history read failed:", error);
+        return json({ error: "Agent observations are temporarily unavailable." }, 503);
       }
     }
 
@@ -1229,11 +1245,23 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         if (!output.trim()) throw new Error("Workers AI returned an empty specialist response.");
         return output;
       });
+      if (env.MEDIA_DB) {
+        try {
+          await recordAgentResponseObservation(env.MEDIA_DB, owner.ownerId, {
+            responseBytes: new TextEncoder().encode(coordinated.answer).byteLength,
+            toolUsed: !!toolResult, toolSucceeded: toolResult ? toolResult.ok : null,
+            researchUsed: !!researchResult, researchSucceeded: researchResult ? researchResult.ok : null,
+            orchestrationUsed: true
+          });
+        } catch (observationError) {
+          console.warn("EPLER automatic response observation write failed:", observationError);
+        }
+      }
       const encoder = new TextEncoder();
       const coordinatedStream = new ReadableStream<Uint8Array>({
         start(controller) {
-          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\n\n"));
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\\n\\n"));
+          controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
           controller.close();
         }
       });
@@ -1257,9 +1285,29 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         max_tokens: 1536,
         stream: true
       }
-    );
+    ) as ReadableStream<Uint8Array>;
+    let responseBytes = 0;
+    const observedStream = stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        responseBytes = Math.min(2 * 1024 * 1024, responseBytes + chunk.byteLength);
+        controller.enqueue(chunk);
+      },
+      async flush() {
+        if (!env.MEDIA_DB) return;
+        try {
+          await recordAgentResponseObservation(env.MEDIA_DB, owner.ownerId, {
+            responseBytes,
+            toolUsed: !!toolResult, toolSucceeded: toolResult ? toolResult.ok : null,
+            researchUsed: !!researchResult, researchSucceeded: researchResult ? researchResult.ok : null,
+            orchestrationUsed: false
+          });
+        } catch (observationError) {
+          console.warn("EPLER automatic response observation write failed:", observationError);
+        }
+      }
+    }));
 
-    return new Response(stream, {
+    return new Response(observedStream, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache, no-store, no-transform",
