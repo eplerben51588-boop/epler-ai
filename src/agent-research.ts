@@ -224,6 +224,6 @@ export function buildPublicResearchContext(result: PublicResearchResult): string
     analysis.potentialDisagreements.length ? "Potential numeric disagreements requiring source review: " + JSON.stringify(analysis.potentialDisagreements) : "No potential numeric disagreements detected by the limited heuristic.",
     rows.join("\n\n") || "No results were retrieved.",
     result.errors.length ? "Unavailable indexes: " + result.errors.join("; ") : "",
-    "Ranking is a transparent heuristic, not a validated truth score. Source baselines are broad defaults, not journal-quality assessments. Dates may be absent or supplied at different precision. Potential disagreements are only numeric-text signals and require source-level verification. These selected records are not a complete web crawl. Attribute claims to named sources, include URLs, flag missing evidence, and do not claim live verification beyond retrieved records."
+    "Ranking is a transparent heuristic, not a validated truth score. Source baselines are broad defaults, not journal-quality assessments. Dates may be absent or supplied at different precision. Potential disagreements are only numeric-text signals and require source-level verification. These selected results are not a complete crawl of the web. Attribute claims to named sources, include URLs, flag missing evidence, and do not claim live verification beyond retrieved records."
   ].filter(Boolean).join("\n");
 }
