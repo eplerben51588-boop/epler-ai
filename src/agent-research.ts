@@ -79,7 +79,8 @@ async function searchArxiv(query: string, fetcher: typeof fetch): Promise<Public
     const title = xmlTag(block, "title");
     const summary = xmlTag(block, "summary");
     const id = block.match(/<id>(https:\/\/arxiv\.org\/abs\/[^<]+)<\/id>/i)?.[1] || "";
-    return title && id ? [{ source:"arXiv" as const, title, snippet:summary, url:id }] : [];
+    const publishedAt = xmlTag(block, "published").slice(0,10) || null;
+    return title && id ? [{ source:"arXiv" as const, title, snippet:summary, url:id, publishedAt }] : [];
   });
 }
 
