@@ -1270,6 +1270,10 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
   return json({ error: "Method not allowed" }, 405);
 }
 
+export function encodeChatSseEvent(data: unknown): Uint8Array {
+  return new TextEncoder().encode("data: " + JSON.stringify(data) + "\n\n");
+}
+
 async function handleChatRequest(request: Request, env: Env): Promise<Response> {
   try {
     // Chat is private owner data: never allow anonymous access to Workers AI.
@@ -1473,8 +1477,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       const encoder = new TextEncoder();
       const coordinatedStream = new ReadableStream<Uint8Array>({
         start(controller) {
-          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\\n\\n"));
-          controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+          controller.enqueue(encodeChatSseEvent({ response: coordinated.answer }));
+          controller.enqueue(encodeChatSseEvent("[DONE]"));
           controller.close();
         }
       });
