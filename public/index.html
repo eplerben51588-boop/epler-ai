@@ -154,6 +154,44 @@
       .composer { padding: 17px; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
+
+    /* EPLER futuristic command-center dashboard refresh */
+    :root{--panel:rgba(13,25,45,.78);--line:rgba(110,205,245,.2);--cyan:#69efff;--blue:#7ca7ff;--purple:#b49aff;--muted:#9bb2d0}
+    body{background-color:#050a15;background-image:radial-gradient(ellipse at 12% 0%,rgba(30,135,190,.24),transparent 38%),radial-gradient(ellipse at 88% 22%,rgba(110,70,190,.18),transparent 34%),linear-gradient(160deg,#070e1c,#050914 72%);background-attachment:fixed}
+    .shell{width:min(100%,1080px)}
+    header{padding:18px 4px 20px}
+    .orb{width:48px;height:48px;flex-basis:48px;box-shadow:0 0 30px rgba(99,229,244,.5),0 0 70px rgba(80,140,255,.16),inset 0 0 12px rgba(255,255,255,.5)}
+    h1{font-size:1.18rem;letter-spacing:.23em}
+    .tagline{letter-spacing:.035em}
+    .status{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+    .dashboard-intro{position:relative;overflow:hidden;margin:0 0 15px;padding:23px 22px;border:1px solid rgba(112,204,245,.22);border-radius:24px;background:linear-gradient(115deg,rgba(12,31,55,.94),rgba(18,20,47,.82));box-shadow:0 20px 55px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06)}
+    .dashboard-intro:after{content:"";position:absolute;width:230px;height:230px;right:-70px;top:-115px;border-radius:50%;border:1px solid rgba(105,239,255,.18);box-shadow:0 0 0 22px rgba(105,239,255,.025),0 0 0 48px rgba(105,239,255,.02),0 0 65px rgba(91,151,255,.12);pointer-events:none}
+    .eyebrow{color:var(--cyan);font-size:.65rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+    .dashboard-intro h2{position:relative;z-index:1;margin:9px 0 7px;font-size:clamp(1.45rem,5vw,2.2rem);letter-spacing:-.035em;line-height:1.12}
+    .dashboard-intro p{position:relative;z-index:1;max-width:590px;margin:0;color:#a7bdd8;font-size:.86rem;line-height:1.55}
+    .dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+    .dashboard-tile{position:relative;display:flex;min-height:104px;flex-direction:column;justify-content:space-between;gap:10px;padding:14px;border:1px solid rgba(123,177,225,.19);border-radius:18px;background:linear-gradient(145deg,rgba(19,35,60,.84),rgba(9,18,34,.9));color:var(--text);text-decoration:none;box-shadow:inset 0 1px rgba(255,255,255,.035);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+    .dashboard-tile:focus-visible,.studio-link:focus-visible,.clear-button:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    .dashboard-tile:active{transform:scale(.985)}
+    .tile-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(105,239,255,.2);border-radius:11px;background:rgba(105,239,255,.08);color:var(--cyan);font-size:1rem}
+    .tile-title{font-size:.82rem;font-weight:750;letter-spacing:.01em}
+    .tile-description{margin-top:3px;color:#91a8c5;font-size:.68rem;line-height:1.35}
+    .tile-arrow{position:absolute;right:13px;top:15px;color:#7898bb;font-size:.9rem}
+    .workspace{border-radius:24px;background:linear-gradient(145deg,rgba(17,30,52,.95),rgba(7,14,28,.97));box-shadow:0 25px 75px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.055)}
+    .workspace-top{padding:15px 16px;background:rgba(255,255,255,.025)}
+    .workspace-title{letter-spacing:.11em;font-size:.75rem}
+    .studio-link{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    .quick-actions{padding:12px 14px 2px}
+    .quick-actions button{min-height:38px}
+    .companion-stage{margin:10px 12px 0;border:1px solid rgba(105,239,255,.2);border-radius:19px;background:radial-gradient(ellipse at 22% 55%,rgba(51,173,218,.2),transparent 52%),linear-gradient(105deg,rgba(11,28,49,.94),rgba(27,21,56,.72))}
+    .companion-name{letter-spacing:.18em}
+    .chat-messages{scrollbar-color:rgba(105,239,255,.3) transparent}
+    .composer{background:rgba(4,10,20,.72)}
+    footer{line-height:1.6}
+    @media(min-width:640px){.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dashboard-tile{min-height:120px;padding:17px}.dashboard-intro{padding:30px}.companion-stage{margin:12px 15px 0}.workspace-top{padding:17px 20px}}
+    @media(hover:hover){.dashboard-tile:hover{transform:translateY(-2px);border-color:rgba(105,239,255,.48);background:linear-gradient(145deg,rgba(24,48,77,.9),rgba(13,22,42,.95))}}
+    @media(prefers-reduced-motion:reduce){.dashboard-tile{transition:none}}
+
   </style>
 </head>
 <body>
@@ -168,6 +206,21 @@
       </div>
       <div class="status" id="connection-status" data-state="checking" role="status">CHECKING SYSTEM</div>
     </header>
+
+    <section class="dashboard-intro" aria-labelledby="dashboard-heading">
+      <div class="eyebrow">PERSONAL AI COMMAND CENTER</div>
+      <h2 id="dashboard-heading">Your intelligence.<br>One command away.</h2>
+      <p>Chat with EPLER, launch a mission, explore your knowledge, and manage the tools that power your AI workspace.</p>
+    </section>
+
+    <nav class="dashboard-grid" aria-label="Command center modules">
+      <a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+      <a class="dashboard-tile" href="memory.html"><span class="tile-icon" aria-hidden="true">◈</span><span><span class="tile-title">Memory &amp; Intelligence</span><span class="tile-description">Knowledge graph and AI improvement</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+      <a class="dashboard-tile" href="media-studio.html"><span class="tile-icon" aria-hidden="true">✧</span><span><span class="tile-title">Creative Studio</span><span class="tile-description">Media tools and generated assets</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+      <a class="dashboard-tile" href="connections.html"><span class="tile-icon" aria-hidden="true">⌁</span><span><span class="tile-title">Connected Services</span><span class="tile-description">Manage linked accounts</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+      <a class="dashboard-tile" href="permissions.html"><span class="tile-icon" aria-hidden="true">⛨</span><span><span class="tile-title">Security &amp; Permissions</span><span class="tile-description">Control access and approvals</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+      <a class="dashboard-tile" href="auth.html"><span class="tile-icon" aria-hidden="true">◎</span><span><span class="tile-title">Account &amp; Identity</span><span class="tile-description">Sign in and manage your session</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
+    </nav>
 
     <section class="workspace" aria-label="EPLER AI chat">
       <div class="workspace-top">
