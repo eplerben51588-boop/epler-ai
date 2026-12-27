@@ -38,6 +38,7 @@ import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./mult
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
 import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery } from "./agent-research";
+import { applyMissionAction, hashMissionActionPayload, parseMissionActionPayload } from "./mission-actions";
 import { AGENT_TEXT_FILE_TYPES, buildAgentFileContext, decodeAgentTextFile, MAX_AGENT_TEXT_FILE_BYTES, validateAgentFileIds, type AgentTextAttachment } from "./agent-files";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -196,6 +197,105 @@ export default {
         return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
           note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
       }
+      const prepareActionMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/actions$/i);
+      if (prepareActionMatch && request.method === "POST") {
+        const input = await readJsonBody(request, 2 * 1024);
+        if (input instanceof Response) return input;
+        const mission = await env.MEDIA_DB.prepare(
+          "SELECT mission_id, steps_json, status, approval_status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(prepareActionMatch[1], owner.ownerId).first<{ mission_id:string; steps_json:string; status:string; approval_status:string }>();
+        if (!mission) return json({ error: "Mission not found." }, 404);
+        if (mission.approval_status !== "approved" || ["completed","cancelled","failed"].includes(mission.status)) {
+          return json({ error: "The mission must be approved and still active before preparing a step action." }, 409);
+        }
+        const steps = parseScopes(mission.steps_json);
+        const requested = parseMissionActionPayload(input, steps.length);
+        if (!requested) return json({ error: "Provide a valid stepIndex and state (in_progress, completed, or skipped)." }, 400);
+        const progressRow = await env.MEDIA_DB.prepare(
+          "SELECT progress_json FROM mission_progress WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(mission.mission_id, owner.ownerId).first<{ progress_json:string }>();
+        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" }));
+        if (!currentProgress || currentProgress.length !== steps.length) return json({ error: "Current mission progress is invalid. No action was prepared." }, 409);
+        const nextProgress = applyMissionAction(steps.length, currentProgress, requested);
+        if (!nextProgress) return json({ error: "That step change violates the mission's required order or progress rules." }, 409);
+        const payload = { action:requested, baseProgress:currentProgress };
+        const payloadHash = await hashMissionActionPayload(requested, currentProgress);
+        const actionId = crypto.randomUUID();
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+        await env.MEDIA_DB.prepare(
+          "INSERT INTO mission_action_approvals (action_id, owner_id, mission_id, payload_json, payload_hash, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)"
+        ).bind(actionId, owner.ownerId, mission.mission_id, JSON.stringify(payload), payloadHash, now.toISOString(), expiresAt).run();
+        return json({ action: { actionId, missionId:mission.mission_id, stepIndex:requested.stepIndex,
+          step:steps[requested.stepIndex], requestedState:requested.state, note:requested.note || null,
+          status:"pending", expiresAt, progressPreview:nextProgress },
+          note:"This is a one-time approval for this exact step update. It does not authorize external services, file changes, publishing, spending, or deployment." }, 201);
+      }
+
+      const actionApprovalMatch = url.pathname.match(/^\/api\/missions\/actions\/([0-9a-f-]{36})\/approval$/i);
+      if (actionApprovalMatch && request.method === "POST") {
+        const input = await readJsonBody(request, 1024);
+        if (input instanceof Response) return input;
+        const decision = (input as Record<string,unknown>).decision;
+        if (decision !== "approved" && decision !== "denied") return json({ error: "Choose approved or denied." }, 400);
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.prepare(
+          "UPDATE mission_action_approvals SET status = ?, approved_at = ? WHERE action_id = ? AND owner_id = ? AND status = 'pending' AND expires_at > ?"
+        ).bind(decision, now, actionApprovalMatch[1], owner.ownerId, now).run();
+        if (!result.meta.changes) return json({ error: "Action not found, expired, or already decided." }, 409);
+        return json({ actionId:actionApprovalMatch[1], status:decision, executionStarted:false,
+          note:decision === "approved" ? "The exact action is approved but has not run. Call its execute endpoint to apply the step update." : "The action was denied and cannot be executed." });
+      }
+
+      const executeActionMatch = url.pathname.match(/^\/api\/missions\/actions\/([0-9a-f-]{36})\/execute$/i);
+      if (executeActionMatch && request.method === "POST") {
+        const nowIso = new Date().toISOString();
+        const ticket = await env.MEDIA_DB.prepare(
+          "SELECT action_id, mission_id, payload_json, payload_hash, status, expires_at FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(executeActionMatch[1], owner.ownerId).first<{ action_id:string; mission_id:string; payload_json:string; payload_hash:string; status:string; expires_at:string }>();
+        if (!ticket || ticket.status !== "approved" || ticket.expires_at <= nowIso) {
+          return json({ error: "Action is not approved, has expired, or does not belong to this owner." }, 409);
+        }
+        let envelope: { action?:unknown; baseProgress?:unknown };
+        try { envelope = JSON.parse(ticket.payload_json); } catch { return json({ error: "Stored approval payload is invalid." }, 409); }
+        const mission = await env.MEDIA_DB.prepare(
+          "SELECT steps_json, status, approval_status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(ticket.mission_id, owner.ownerId).first<{ steps_json:string; status:string; approval_status:string }>();
+        if (!mission || mission.approval_status !== "approved" || ["completed","cancelled","failed"].includes(mission.status)) {
+          return json({ error: "The approved mission is no longer active." }, 409);
+        }
+        const steps = parseScopes(mission.steps_json);
+        const action = parseMissionActionPayload(envelope.action, steps.length);
+        const baseProgress = Array.isArray(envelope.baseProgress) ? validateMissionProgress(envelope.baseProgress, steps.length) : null;
+        if (!action || !baseProgress || await hashMissionActionPayload(action, baseProgress) !== ticket.payload_hash) {
+          return json({ error: "The approval payload failed integrity validation." }, 409);
+        }
+        const progressRow = await env.MEDIA_DB.prepare(
+          "SELECT progress_json FROM mission_progress WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(ticket.mission_id, owner.ownerId).first<{ progress_json:string }>();
+        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" }));
+        if (!currentProgress || JSON.stringify(currentProgress) !== JSON.stringify(baseProgress)) {
+          return json({ error: "Mission progress changed after approval. Prepare and approve the action again." }, 409);
+        }
+        const nextProgress = applyMissionAction(steps.length, currentProgress, action);
+        if (!nextProgress) return json({ error: "The approved step change is no longer valid." }, 409);
+        const nextStatus = deriveMissionStatus(nextProgress);
+        const batch = await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare(
+            "UPDATE mission_action_approvals SET status = 'executed', executed_at = ? WHERE action_id = ? AND owner_id = ? AND status = 'approved' AND expires_at > ?"
+          ).bind(nowIso, ticket.action_id, owner.ownerId, nowIso),
+          env.MEDIA_DB.prepare(
+            "INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at"
+          ).bind(ticket.mission_id, owner.ownerId, JSON.stringify(nextProgress), nowIso, ticket.action_id, owner.ownerId, nowIso),
+          env.MEDIA_DB.prepare(
+            "UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?)"
+          ).bind(nextStatus, nowIso, ticket.mission_id, owner.ownerId, ticket.action_id, owner.ownerId, nowIso)
+        ]);
+        if (!batch[0]?.meta?.changes) return json({ error: "The approval was already used or expired." }, 409);
+        return json({ actionId:ticket.action_id, status:"executed", missionId:ticket.mission_id,
+          progress:nextProgress, missionStatus:nextStatus, note:"Only the approved mission progress update was applied. No external action was performed." });
+      }
+
       const approvalMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/approval$/i);
       if (approvalMatch && request.method === "POST") {
         const input = await readJsonBody(request, 2 * 1024);
