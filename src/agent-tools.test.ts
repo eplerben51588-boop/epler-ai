@@ -20,6 +20,8 @@ describe("EPLER bounded agent tools", () => {
     const call = selectAgentTool("What time is it in Asia/Manila?");
     expect(call?.name).toBe("current_time");
     expect(executeAgentTool(call!).ok).toBe(true);
+    expect(selectAgentTool("What time is it?", "Asia/Manila")?.arguments.timeZone).toBe("Asia/Manila");
+    expect(selectAgentTool("What time is it in Manila?")?.arguments.timeZone).toBe("Asia/Manila");
     expect(executeAgentTool({ name:"current_time", arguments:{ timeZone:"Not/AZone" } }).ok).toBe(false);
   });
   it("counts bounded text and reports the actual tool result as context", () => {
