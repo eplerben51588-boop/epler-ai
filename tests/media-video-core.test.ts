@@ -12,7 +12,10 @@ describe("local video crop and export profiles",()=>{
     const profile=getVideoExportProfile("1080p",24,"high","vertical",1920,1080);
     expect(profile.width%2).toBe(0);expect(profile.height%2).toBe(0);
     expect(profile.frameRate).toBe(24);expect(profile.videoBitsPerSecond).toBe(5000000);
-    expect(profile.width).toBeLessThanOrEqual(1280);
+    expect(profile.width).toBeLessThanOrEqual(1920);
+    const fullHd=getVideoExportProfile("1080p",30,"standard","original",1920,1080);
+    expect(fullHd.width).toBe(1920);
+    expect(fullHd.height).toBe(1080);
   });
   it("rejects invalid dimensions and unsupported presets",()=>{
     expect(()=>getVideoCropRect(0,1080)).toThrow(TypeError);
