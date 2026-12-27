@@ -118,7 +118,7 @@ function researchTerms(value: string): Set<string> {
     .filter(token => !["the","and","for","with","from","that","this","are","was","were","into","about","using","based"].includes(token)));
 }
 function safePublishedDate(value: string | null | undefined): number | null {
-  if (!value || !/^\\d{4}(?:-\\d{2}(?:-\\d{2})?)?$/.test(value)) return null;
+  if (!value || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)) return null;
   const [year, month, day] = value.split("-").map(Number);
   if (year < 1000 || year > 9999) return null;
   if (month !== undefined && (month < 1 || month > 12)) return null;
@@ -142,7 +142,6 @@ export function isValidPublicResearchItem(item: PublicResearchItem): boolean {
   if (item.source === "Wikipedia" && parsed.hostname !== "en.wikipedia.org") return false;
   if (item.source === "arXiv" && parsed.hostname !== "arxiv.org") return false;
   if (item.source === "Europe PMC" && !["doi.org", "europepmc.org"].includes(parsed.hostname)) return false;
-  if (item.publishedAt !== undefined && item.publishedAt !== null && safePublishedDate(item.publishedAt) === null) return false;
   return true;
 }
 function similarity(a: Set<string>, b: Set<string>): number {

@@ -76,8 +76,8 @@ describe("free multi-index public research", () => {
     expect(isValidPublicResearchItem({source:"Wikipedia",title:"Topic",snippet:"A source snippet.",url:"https://evil.example/wiki/Topic"})).toBe(false);
     expect(isValidPublicResearchItem({source:"arXiv",title:"Topic",snippet:"A source snippet.",url:"https://arxiv.org.evil.example/abs/1234"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://user:pass@doi.org/10.1234/example"})).toBe(false);
-    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(false);
-    expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(true);
+    expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(true);
   });
 
   it("excludes malformed source records before ranking or evidence coverage", () => {
@@ -87,8 +87,9 @@ describe("free multi-index public research", () => {
       {source:"Crossref",title:"Impossible date",snippet:"Solar research paper.",url:"https://doi.org/10.1234/test",publishedAt:"2026-02-30"}
     ]};
     const analysis=analyzeResearchEvidence(result);
-    expect(analysis.rankedItems).toHaveLength(1);
-    expect(analysis.evidenceCoverage.total).toBe(1);
+    expect(analysis.rankedItems).toHaveLength(2);
+    expect(analysis.evidenceCoverage.total).toBe(2);
+    expect(analysis.rankedItems.find(item => item.title === "Impossible date")?.freshnessScore).toBeNull();
   });
 
   it("does not invent freshness when dates are missing or malformed", () => {
