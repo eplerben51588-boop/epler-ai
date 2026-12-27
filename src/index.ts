@@ -39,6 +39,7 @@ import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluati
 import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
 import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
 import { buildAgentPerformanceReport } from "./agent-performance";
+import { listImprovementProposals, validateImprovementProposal, validateImprovementTransition, type ImprovementStatus } from "./agent-improvement-cycle";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { compactChatHistory } from "./agent-context";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
@@ -169,6 +170,53 @@ export default {
       } catch (error) {
         console.error("EPLER agent performance report failed:", error);
         return json({ error: "Agent performance report is temporarily unavailable." }, 503);
+      }
+    }
+
+
+    if (url.pathname === "/api/agent/improvements" || url.pathname.startsWith("/api/agent/improvements/")) {
+      if (!["GET","POST","PATCH"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Improvement-cycle storage is unavailable. Apply the pending migration first." }, 503);
+      try {
+        if (url.pathname === "/api/agent/improvements" && request.method === "GET") {
+          return json({ proposals: await listImprovementProposals(env.MEDIA_DB, owner.ownerId),
+            note: "Proposals are tracking records only. No source code, model, prompt, memory, permission, or deployment is changed." });
+        }
+        if (url.pathname === "/api/agent/improvements" && request.method === "POST") {
+          const input = await readJsonBody(request, 5 * 1024);
+          if (input instanceof Response) return input;
+          if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Provide an improvement proposal." }, 400);
+          const fields = validateImprovementProposal(input as Record<string, unknown>);
+          const proposalId = crypto.randomUUID(), now = new Date().toISOString();
+          await env.MEDIA_DB.prepare(
+            "INSERT INTO agent_improvement_proposals (proposal_id,owner_id,title,weakness,proposed_change,acceptance_criteria,test_evidence,status,created_at,updated_at) VALUES (?,?,?,?,?,?,NULL,'draft',?,?)"
+          ).bind(proposalId,owner.ownerId,fields.title,fields.weakness,fields.proposedChange,fields.acceptanceCriteria,now,now).run();
+          return json({ proposalId,status:"draft",createdAt:now,note:"Saved as a draft. It has not been approved, implemented, tested, or deployed." },201);
+        }
+        const match = url.pathname.match(/^\/api\/agent\/improvements\/([0-9a-f-]{36})$/i);
+        if (!match || request.method !== "PATCH") return json({ error: "Not found." },404);
+        const input = await readJsonBody(request, 3 * 1024);
+        if (input instanceof Response) return input;
+        if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Provide a status transition." },400);
+        const body = input as Record<string,unknown>;
+        const row = await env.MEDIA_DB.prepare("SELECT status FROM agent_improvement_proposals WHERE proposal_id = ? AND owner_id = ? LIMIT 1")
+          .bind(match[1],owner.ownerId).first<{status:string}>();
+        if (!row) return json({ error:"Improvement proposal not found." },404);
+        const transition = validateImprovementTransition(row.status as ImprovementStatus,body.status,body.testEvidence);
+        const now = new Date().toISOString();
+        const result = await env.MEDIA_DB.prepare("UPDATE agent_improvement_proposals SET status = ?, test_evidence = COALESCE(?,test_evidence), updated_at = ? WHERE proposal_id = ? AND owner_id = ? AND status = ?")
+          .bind(transition.status,transition.testEvidence,now,match[1],owner.ownerId,row.status).run();
+        if (!result.meta.changes) return json({ error:"Proposal changed concurrently. Refresh and try again." },409);
+        return json({ proposalId:match[1],status:transition.status,testEvidence:transition.testEvidence,updatedAt:now,
+          note:"Status recorded only. No code or deployment action was performed." });
+      } catch (error) {
+        if (error instanceof Error && (error.message.startsWith("Invalid ") || error.message.includes("transition") || error.message.includes("evidence") || error.message.includes("approved") || error.message.includes("testing"))) {
+          return json({ error:error.message },400);
+        }
+        console.error("EPLER improvement-cycle operation failed:",error);
+        return json({ error:"Improvement-cycle operation is temporarily unavailable." },503);
       }
     }
 
