@@ -37,5 +37,14 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <label for="knowledge-search">Search saved knowledge</label><input id="knowledge-search" type="search" maxlength="120" placeholder="Search titles, findings, and source links">
 <div class="actions"><button class="secondary" type="button" id="knowledge-search-button">Search</button><button class="secondary" type="button" id="knowledge-clear-search">Clear search</button></div>
 <div id="knowledge-items" class="knowledge-grid" aria-live="polite"></div></section>
+<section class="panel" aria-labelledby="performance-heading">
+<h2 id="performance-heading">AI Performance & Improvement Center</h2>
+<p>Review operational reliability and owner-submitted quality reviews. Recommendations are advisory: EPLER AI will not silently change its model, prompts, memories, permissions, or deployment.</p>
+<div class="actions"><label for="performance-days">Time window</label><select id="performance-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select><button class="secondary" id="performance-refresh" type="button">Refresh performance</button></div>
+<div class="status" id="performance-status" role="status">Sign in to view private performance metadata.</div>
+<div id="performance-summary" class="knowledge-grid" aria-live="polite"></div>
+<h3>Suggested improvements</h3><div id="performance-recommendations" class="knowledge-grid" aria-live="polite"></div>
+<p class="help">Metrics are based on up to 50 recent operational observations and 50 review records. Small samples can be misleading. No conversation text or prompt content is collected for this report.</p>
+</section>
 <section id="items" aria-live="polite"></section>
 </main><script src="memory.js" defer></script></body></html>
