@@ -30,6 +30,7 @@ Cloudflare Access and R2 activation were blocked by a dashboard payment-card req
 - [x] First-owner authentication, PBKDF2 password hashing, secure server-side sessions, logout, and owner-scoped session checks in development code (not deployed).
 - [x] Authenticated password change with current-password verification and revocation of other active sessions (not deployed).
 - [ ] Safe owner account recovery and email verification; no recovery backdoor.
+- [x] Add owner-controlled active-session inventory and per-session revocation; current session is clearly identified and cannot be revoked from another-session controls (development branch; CI verification pending).
 - [x] Atomic per-IP and per-account sign-in limits plus first-owner bootstrap throttling (hashed identifiers, 15-minute windows; development branch only, deployed D1 integration pending).
 - [ ] Structured request/response schemas and versioned API.
 - [ ] Redacted audit events and operational health metrics.
