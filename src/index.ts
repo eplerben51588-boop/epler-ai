@@ -39,7 +39,7 @@ import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-too
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
 import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery } from "./agent-research";
 import { applyMissionAction, hashMissionActionPayload, parseMissionActionPayload } from "./mission-actions";
-import { AGENT_TEXT_FILE_TYPES, buildAgentFileContext, decodeAgentTextFile, MAX_AGENT_TEXT_FILE_BYTES, validateAgentFileIds, type AgentTextAttachment } from "./agent-files";
+import { AGENT_FILE_TYPES, AGENT_TEXT_FILE_TYPES, buildAgentFileContext, decodeAgentPdfFile, decodeAgentTextFile, MAX_AGENT_PDF_FILE_BYTES, MAX_AGENT_TEXT_FILE_BYTES, validateAgentFileIds, type AgentTextAttachment } from "./agent-files";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -859,7 +859,7 @@ async function readJsonBody(request: Request, maximumBytes: number): Promise<unk
 }
 
 const MAX_MEDIA_ASSET_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", ...AGENT_TEXT_FILE_TYPES]);
+const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", ...AGENT_FILE_TYPES]);
 
 function safeFilename(value: string): string {
   const cleaned = value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
@@ -900,7 +900,7 @@ function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
   if (type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
   if (type === "video/mp4") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp";
   if (type === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-  if (AGENT_TEXT_FILE_TYPES.has(type)) return decodeAgentTextFile(bytes, type) !== null;
+  if (AGENT_TEXT_FILE_TYPES.has(type)) return decodeAgentTextFile(bytes, type) !== null;\n  if (type === "application/pdf") return bytes.length >= 8 && String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
   return false;
 }
 
@@ -930,9 +930,9 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
     const isTextDocument = AGENT_TEXT_FILE_TYPES.has(contentType);
     const uploadLimit = isTextDocument ? MAX_AGENT_TEXT_FILE_BYTES : MAX_MEDIA_ASSET_BYTES;
     if (declaredLength > uploadLimit) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : "Media file exceeds the 8 MB limit." }, 413);
-    if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, WebM, TXT, Markdown, CSV, and JSON." }, 415);
+    if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, WebM, TXT, Markdown, CSV, JSON, and PDF." }, 415);
     const bytes = await readBoundedBody(request, uploadLimit);
-    if (!bytes) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : "Media file must be between 1 byte and 8 MB." }, 413);
+    if (!bytes) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : isPdfDocument ? "PDF documents are limited to 2 MB." : "Media file must be between 1 byte and 8 MB." }, 413);
     if (bytes.byteLength === 0) return json({ error: "Media file must not be empty." }, 400);
     if (!mediaSignatureMatches(bytes, contentType)) return json({ error: "File content does not match its declared media type." }, 415);
 
