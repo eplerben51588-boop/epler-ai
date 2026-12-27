@@ -489,9 +489,17 @@ export default {
         if (!nextProgress) return json({ error: "The approved step change is no longer valid." }, 409);
         const nextStatus = deriveMissionStatus(nextProgress);
         const batch = await env.MEDIA_DB.batch([
+          // Compare-and-swap the ticket against the exact D1 progress snapshot inside
+          // the same batch transaction. A second ticket prepared from the old snapshot
+          // must lose this race instead of overwriting the first ticket's progress.
           env.MEDIA_DB.prepare(
-            "UPDATE mission_action_approvals SET status = 'executed', executed_at = ? WHERE action_id = ? AND owner_id = ? AND status = 'approved' AND expires_at > ?"
-          ).bind(nowIso, ticket.action_id, owner.ownerId, nowIso),
+            "UPDATE mission_action_approvals SET status = 'executed', executed_at = ? WHERE action_id = ? AND owner_id = ? AND status = 'approved' AND expires_at > ? AND EXISTS (SELECT 1 FROM mission_tasks WHERE mission_id = ? AND owner_id = ? AND approval_status = 'approved' AND status NOT IN ('completed','cancelled','failed')) AND ((? = 1 AND NOT EXISTS (SELECT 1 FROM mission_progress WHERE mission_id = ? AND owner_id = ?)) OR (? = 0 AND EXISTS (SELECT 1 FROM mission_progress WHERE mission_id = ? AND owner_id = ? AND progress_json = ?)))"
+          ).bind(
+            nowIso, ticket.action_id, owner.ownerId, nowIso,
+            ticket.mission_id, owner.ownerId,
+            progressRow ? 0 : 1, ticket.mission_id, owner.ownerId,
+            progressRow ? 0 : 1, ticket.mission_id, owner.ownerId, progressRow?.progress_json ?? ""
+          ),
           env.MEDIA_DB.prepare(
             "INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at"
           ).bind(ticket.mission_id, owner.ownerId, JSON.stringify(nextProgress), nowIso, ticket.action_id, owner.ownerId, nowIso),
