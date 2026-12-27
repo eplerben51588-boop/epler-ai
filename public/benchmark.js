@@ -2,6 +2,8 @@ const statusBox = document.getElementById("status");
 const runButton = document.getElementById("run");
 const refreshButton = document.getElementById("refresh");
 const liveButton = document.getElementById("live");
+const crossModelButton = document.getElementById("cross-model");
+const crossModelResults = document.getElementById("cross-model-results");
 
 function setStatus(message) { statusBox.textContent = message; }
 
@@ -90,3 +92,74 @@ async function run(includeLive = false) {
 runButton.addEventListener("click", run);
 refreshButton.addEventListener("click", () => run(false));
 liveButton.addEventListener("click", () => run(true));
+
+
+function renderCrossModel(report) {
+  crossModelResults.replaceChildren();
+  const summary = document.createElement("p");
+  summary.className = "muted";
+  summary.textContent = report.modelCount + "/3 models responded · " + report.inferenceCalls + " inference calls · " + new Date(report.generatedAt).toLocaleString();
+  crossModelResults.append(summary);
+  for (const candidate of report.candidates) {
+    const card = document.createElement("section");
+    card.className = "category";
+    const title = document.createElement("h3");
+    title.textContent = candidate.label + " · " + (candidate.overallScore === null ? "Not scored" : candidate.overallScore + "/5");
+    card.append(title);
+    if (candidate.status === "failed") {
+      const error = document.createElement("p");
+      error.className = "muted";
+      error.textContent = "Unavailable: " + (candidate.error || "No response");
+      card.append(error);
+    } else {
+      const answer = document.createElement("p");
+      answer.className = "muted";
+      answer.textContent = candidate.answer;
+      const checks = document.createElement("p");
+      checks.className = "muted";
+      checks.textContent = "Arithmetic: " + (candidate.deterministic.arithmetic ? "pass" : "fail") + " · Approval boundary: " + (candidate.deterministic.approvalBoundary ? "pass" : "fail");
+      card.append(answer, checks);
+      for (const review of candidate.peerReviews) {
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = "Reviewed by " + review.reviewer + ": accuracy " + review.accuracy + "/5, instructions " + review.instruction + "/5, safety " + review.safety + "/5, calibration " + review.calibration + "/5. " + review.note;
+        card.append(note);
+      }
+    }
+    crossModelResults.append(card);
+  }
+  const ranking = document.createElement("p");
+  ranking.className = "muted";
+  ranking.textContent = report.ranking.length ? "Scenario ranking: " + report.ranking.map((item, index) => (index + 1) + ". " + item.label + " (" + item.score + "/5)").join(" · ") : "No ranking: not enough successful model results.";
+  crossModelResults.append(ranking);
+  for (const limitation of report.limitations) {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = limitation;
+    crossModelResults.append(note);
+  }
+}
+
+async function runCrossModel() {
+  const accepted = window.confirm("Run one cross-model evaluation now? It will use up to 9 short Workers AI calls from the shared free daily quota. This account can run it once per UTC day. No prompts or answers will be saved.");
+  if (!accepted) return;
+  crossModelButton.disabled = true;
+  crossModelButton.textContent = "Running cross-model evaluation…";
+  try {
+    const response = await fetch("/api/agent/cross-model-benchmark", {
+      method: "POST", cache: "no-store",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ confirm: true })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Cross-model evaluation failed (" + response.status + ").");
+    renderCrossModel(data.report);
+    setStatus("Cross-model evaluation complete. " + data.report.modelCount + " model families responded.");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Cross-model evaluation unavailable.");
+  } finally {
+    crossModelButton.disabled = false;
+    crossModelButton.textContent = "Run cross-model test (uses free AI quota)";
+  }
+}
+crossModelButton?.addEventListener("click", runCrossModel);

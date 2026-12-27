@@ -40,6 +40,7 @@ import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-
 import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
 import { buildAgentPerformanceReport } from "./agent-performance";
 import { runCapabilityBenchmark } from "./agent-benchmark";
+import { runCrossModelBenchmark } from "./cross-model-benchmark";
 import { listImprovementProposals, validateImprovementProposal, validateImprovementTransition, type ImprovementStatus } from "./agent-improvement-cycle";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { compactChatHistory } from "./agent-context";
@@ -165,6 +166,38 @@ export default {
         return json({ report: runCapabilityBenchmark(new Date(), liveResearch) });
       }
       return json({ report: runCapabilityBenchmark() });
+    }
+
+    if (url.pathname === "/api/agent/cross-model-benchmark") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Cross-model benchmark storage is unavailable. Apply the development migration first." }, 503);
+      const input = await readJsonBody(request, 1024);
+      if (input instanceof Response) return input;
+      if (!input || typeof input !== "object" || Array.isArray(input) || (input as Record<string, unknown>).confirm !== true) {
+        return json({ error: "Explicit confirmation is required before running model inference." }, 400);
+      }
+      const now = new Date();
+      const runDay = now.toISOString().slice(0, 10);
+      try {
+        await env.MEDIA_DB.prepare("DELETE FROM agent_cross_model_benchmark_runs WHERE run_day < date('now', '-90 days')").run();
+        const claim = await env.MEDIA_DB.prepare(
+          "INSERT OR IGNORE INTO agent_cross_model_benchmark_runs (owner_id, run_day, run_id, created_at) VALUES (?, ?, ?, ?)"
+        ).bind(owner.ownerId, runDay, crypto.randomUUID(), now.toISOString()).run();
+        if (!claim.meta.changes) return json({ error: "The free cross-model test has already been used for this account today (UTC). Try again after 00:00 UTC." }, 429);
+        const report = await runCrossModelBenchmark(async (model, messages, maxTokens) => {
+          const result = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature: 0.1, stream: false }) as { response?: unknown; choices?: Array<{ message?: { content?: unknown } }> };
+          const output = typeof result?.response === "string" ? result.response
+            : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
+          if (!output.trim()) throw new Error("Workers AI returned an empty response.");
+          return output;
+        }, now);
+        return json({ report, note: "One owner-scoped run was used today. No prompts or candidate responses were stored." });
+      } catch (error) {
+        console.error("EPLER cross-model benchmark failed:", error);
+        return json({ error: "Cross-model benchmark failed. The daily free-use attempt remains consumed to prevent repeated inference retries." }, 502);
+      }
     }
 
     if (url.pathname === "/api/agent/performance") {
