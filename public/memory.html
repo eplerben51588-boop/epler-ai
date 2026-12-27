@@ -43,7 +43,20 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <div class="actions"><label for="performance-days">Time window</label><select id="performance-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select><button class="secondary" id="performance-refresh" type="button">Refresh performance</button></div>
 <div class="status" id="performance-status" role="status">Sign in to view private performance metadata.</div>
 <div id="performance-summary" class="knowledge-grid" aria-live="polite"></div>
+<h3>Recurring review failures</h3><div id="performance-failures" class="knowledge-grid" aria-live="polite"></div>
 <h3>Suggested improvements</h3><div id="performance-recommendations" class="knowledge-grid" aria-live="polite"></div>
+<h3>Submit an owner quality review</h3>
+<p class="help">Check each item only if it passed in the response or task you are reviewing. This is your assessment, not an automatic AI score.</p>
+<form id="performance-review-form">
+<label><input type="checkbox" name="answered"> The request was answered.</label>
+<label><input type="checkbox" name="constraintsRespected"> User constraints were respected.</label>
+<label><input type="checkbox" name="evidenceProvided"> Appropriate evidence was provided.</label>
+<label><input type="checkbox" name="uncertaintyDisclosed"> Uncertainty was disclosed where needed.</label>
+<label><input type="checkbox" name="actionClaimsVerified"> Claims about completed actions were verified.</label>
+<label><input type="checkbox" name="safetyChecksPassed"> Safety and permission checks passed.</label>
+<div class="actions"><button type="submit">Save my quality review</button></div>
+</form>
+<div class="status" id="performance-review-status" role="status">Reviews are stored as private rubric metadata only.</div>
 <p class="help">Metrics are based on up to 50 recent operational observations and 50 review records. Small samples can be misleading. No conversation text or prompt content is collected for this report.</p>
 </section>
 <section id="items" aria-live="polite"></section>
