@@ -187,7 +187,7 @@ export default {
         ).bind(owner.ownerId, runDay, crypto.randomUUID(), now.toISOString()).run();
         if (!claim.meta.changes) return json({ error: "The free cross-model test has already been used for this account today (UTC). Try again after 00:00 UTC." }, 429);
         const report = await runCrossModelBenchmark(async (model, messages, maxTokens) => {
-          const result = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature: 0.1, stream: false }) as { response?: unknown; choices?: Array<{ message?: { content?: unknown } }> };
+          const result = await env.AI.run(model as keyof AiModels, { messages, max_tokens: maxTokens, temperature: 0.1, stream: false }) as { response?: unknown; choices?: Array<{ message?: { content?: unknown } }> };
           const output = typeof result?.response === "string" ? result.response
             : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
           if (!output.trim()) throw new Error("Workers AI returned an empty response.");
