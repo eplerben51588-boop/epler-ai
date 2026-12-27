@@ -179,7 +179,8 @@ export function analyzeResearchEvidence(result: PublicResearchResult, query = re
       scholarlySources:new Set(rankedItems.filter(item=>item.source!=="Wikipedia").map(item=>item.source)).size,
       datedItems:rankedItems.filter(item=>item.freshnessScore!==null).length} };
 }
-\n/** Searches four public indexes with no API key and no paid fallback. */
+
+/** Searches four public indexes with no API key and no paid fallback. */
 export async function searchPublicSources(query: string, fetcher: typeof fetch = fetch): Promise<PublicResearchResult> {
   const cleanQuery = query.trim();
   if (cleanQuery.length < 3 || cleanQuery.length > MAX_QUERY_CHARS || /[\u0000-\u001f\u007f]/.test(cleanQuery)) {
