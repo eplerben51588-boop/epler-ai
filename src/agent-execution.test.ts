@@ -33,4 +33,11 @@ describe("owner-scoped agent execution history", () => {
     expect(await listAgentExecutions(mock.db, "owner-2", NaN)).toEqual([]);
     expect(mock.bind).toHaveBeenCalledWith("owner-2", 25);
   });
+
+  it("records the new percentage and date-difference tools", async () => {
+    const mock = mockDb();
+    await recordAgentExecution(mock.db, "owner-1", "percentage", "succeeded", 2, new Date("2026-12-27T00:00:00.000Z"));
+    expect(mock.bind).toHaveBeenCalledWith(expect.any(String), "owner-1", "percentage", "succeeded", 2, "2026-12-27T00:00:00.000Z");
+  });
+
 });
