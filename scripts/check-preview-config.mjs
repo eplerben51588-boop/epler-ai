@@ -20,7 +20,7 @@ assert.equal(previewDb.database_id, migrationDb.database_id, "Preview runtime an
 assert.equal(previewDb.database_name, migrationDb.database_name, "Preview runtime and migration database names must match.");
 assert.equal(previewDb.migrations_dir, migrationDb.migrations_dir, "Preview runtime and migration directories must match.");
 assert.equal(production.previews.ai?.binding, "AI", "Preview AI binding must be declared.");
-assert.equal(production.previews.assets?.binding, "ASSETS", "Preview assets binding must be declared.");
+assert.equal(production.assets?.binding, "ASSETS", "Static assets must use the top-level binding inherited by Wrangler Previews.");
 assert.ok(!production.previews.triggers, "Cron triggers must not be configured for Worker Previews.");
 
 console.log("Preview configuration is isolated from production D1 and internally consistent.");
