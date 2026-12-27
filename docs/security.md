@@ -33,6 +33,10 @@ An approval must describe the exact action, target, and important side effects. 
 The current web client keeps chat history in page memory only. It does not persist the conversation to localStorage or a database. The Worker enforces message count and content-size limits, ignores client-supplied system messages, and returns safe error messages. This is not a complete security system: authentication, rate limiting, abuse detection, and durable audit records remain future work.
 
 
+## Owner session inventory and revocation
+
+The account security page can list the signed-in owner's unexpired sessions with creation and expiry timestamps and marks the current session. It does not expose raw session tokens, token hashes, IP addresses, or browser fingerprints. A separate same-origin, authenticated POST can revoke one other session by opaque session ID, scoped to the current owner; it refuses to revoke the current session through that control, which must use Sign out. Password changes continue to revoke all sessions and issue a fresh session to the current browser. The UI requires confirmation before revocation. This feature is implemented on the development branch and remains subject to CI and deployment verification.
+
 ## Private media API
 
 The initial private media asset API verifies Cloudflare Access JWT signatures and validates issuer, audience, expiry, and subject. It uses the verified subject to scope every D1 lookup and R2 object operation. The API fails closed unless Access configuration, D1, and R2 bindings are all present. Uploaded content is limited by size and MIME/signature checks; these checks do not replace malware scanning or full media parsing. R2 objects must remain private. Do not enable client upload controls until the Access application and storage bindings have been provisioned and tested.
