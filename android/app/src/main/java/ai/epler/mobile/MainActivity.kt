@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private val trustedOrigin = Uri.parse(BuildConfig.EPLER_AI_URL)
     private val pushPermissionRequest = 4109
     private val nativeMicPermissionRequest = 4110
+    private val nativeVideoCaptureRequest = 4111
     private var pendingOnDeviceLanguage: String? = null
     private var onDeviceRecognizer: SpeechRecognizer? = null
     private val pushTokenReceiver = object : BroadcastReceiver() {
@@ -330,6 +331,15 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun startNativeVideoCapture(): Boolean {
+            if (!isTrustedPage()) return false
+            return try {
+                startActivityForResult(Intent(this@MainActivity, NativeVideoCaptureActivity::class.java), nativeVideoCaptureRequest)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
         fun startVoiceInput(): Boolean {
             if (!isTrustedPage()) return false
             return try {
@@ -550,7 +560,18 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == voiceRequest) {
+        if (requestCode == nativeVideoCaptureRequest) {
+            if (::webView.isInitialized && isTrustedPage()) {
+                val uri = if (resultCode == RESULT_OK) data?.getStringExtra("video_uri").orEmpty() else ""
+                val supported = resultCode == RESULT_OK && data?.getBooleanExtra("stabilization_supported", false) == true
+                val requested = resultCode == RESULT_OK && data?.getBooleanExtra("stabilization_requested", false) == true
+                webView.evaluateJavascript(
+                    "window.eplerNativeVideoCaptureResult && window.eplerNativeVideoCaptureResult(" +
+                        JSONObject.quote(uri) + "," + supported + "," + requested + ")",
+                    null
+                )
+            }
+        } else if (requestCode == voiceRequest) {
             val transcript = if (resultCode == RESULT_OK && data != null) {
                 data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             } else null
