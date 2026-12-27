@@ -21,7 +21,7 @@ describe("agent performance report", () => {
     const observations = [
       observation({ toolUsed: true, toolSucceeded: true, researchUsed: true, researchSucceeded: true, orchestrationUsed: true }),
       observation({ toolUsed: true, toolSucceeded: false, researchUsed: true, researchSucceeded: false }),
-      observation({ toolUsed: true, toolSucceeded: true, responseNonempty: false })
+      observation({ toolUsed: true, toolSucceeded: true, researchUsed: true, researchSucceeded: false, responseNonempty: false })
     ];
     const evaluations: PerformanceEvaluation[] = [
       { score: 80, passed: false, failedChecks: ["evidence_missing"], reviewSource: "owner_review", createdAt: "2026-12-27T10:00:00.000Z" },
@@ -31,7 +31,7 @@ describe("agent performance report", () => {
     const report = buildAgentPerformanceReport(observations, evaluations, now);
     expect(report.response.nonemptyRate).toBe(67);
     expect(report.tools).toEqual({ attempts: 3, successRate: 67 });
-    expect(report.research).toEqual({ attempts: 2, successRate: 50 });
+    expect(report.research).toEqual({ attempts: 3, successRate: 33 });
     expect(report.orchestration).toEqual({ responses: 1, share: 33 });
     expect(report.ownerReviews).toEqual({ count: 2, averageScore: 85, passRate: 0 });
     expect(report.recurringFailures).toEqual([{ check: "evidence_missing", count: 2 }]);
