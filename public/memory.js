@@ -133,6 +133,8 @@ loadKnowledge();
 const performanceStatus=document.getElementById("performance-status");
 const performanceSummary=document.getElementById("performance-summary");
 const performanceRecommendations=document.getElementById("performance-recommendations");
+const performanceFailures=document.getElementById("performance-failures");
+const performanceReviewStatus=document.getElementById("performance-review-status");
 function metricCard(label,value,detail){
   const card=document.createElement("article");card.className="knowledge-card";
   const heading=document.createElement("h3");heading.textContent=label;
@@ -141,7 +143,7 @@ function metricCard(label,value,detail){
   card.append(heading,strong,note);return card;
 }
 function renderPerformance(report){
-  performanceSummary.replaceChildren();performanceRecommendations.replaceChildren();
+  performanceSummary.replaceChildren();performanceRecommendations.replaceChildren();performanceFailures.replaceChildren();
   const pct=value=>value===null?"Not enough data":value+"%";
   performanceSummary.append(
     metricCard("Recorded responses",String(report.sampleSize),"Within "+report.windowDays+" days"),
@@ -151,6 +153,16 @@ function renderPerformance(report){
     metricCard("Orchestrated responses",pct(report.orchestration.share),report.orchestration.responses+" responses"),
     metricCard("Owner review average",report.ownerReviews.averageScore===null?"Not reviewed":report.ownerReviews.averageScore+"/100",report.ownerReviews.count+" owner-submitted reviews")
   );
+  if(!report.recurringFailures.length){
+    const p=document.createElement("p");p.className="muted";p.textContent="No repeated failed review dimensions in this sample.";performanceFailures.append(p);
+  }else{
+    for(const item of report.recurringFailures){
+      const card=document.createElement("article");card.className="knowledge-card";
+      const heading=document.createElement("h3");heading.textContent=item.check;
+      const detail=document.createElement("p");detail.textContent="Marked as failed in "+item.count+" owner reviews in this time window.";
+      card.append(heading,detail);performanceFailures.append(card);
+    }
+  }
   if(!report.recommendations.length){
     const p=document.createElement("p");p.className="muted";p.textContent="No improvement alerts from the available sample. This is not proof that every answer is correct.";performanceRecommendations.append(p);
   }else{
@@ -174,4 +186,18 @@ async function loadPerformance(){
 }
 document.getElementById("performance-refresh")?.addEventListener("click",loadPerformance);
 document.getElementById("performance-days")?.addEventListener("change",loadPerformance);
+document.getElementById("performance-review-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const payload={};
+  for(const key of ["answered","constraintsRespected","evidenceProvided","uncertaintyDisclosed","actionClaimsVerified","safetyChecksPassed"]){
+    payload[key]=form.elements.namedItem(key).checked;
+  }
+  performanceReviewStatus.textContent="Saving your review…";
+  try{
+    const result=await api("/api/agent/evaluations",{method:"POST",body:JSON.stringify(payload)});
+    performanceReviewStatus.textContent="Review saved. Rubric score: "+result.evaluation.score+"/100. This records your assessment only.";
+    await loadPerformance();
+  }catch(error){performanceReviewStatus.textContent=error.message;}
+});
 loadPerformance();
