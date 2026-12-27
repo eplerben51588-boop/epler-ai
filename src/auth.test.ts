@@ -544,6 +544,25 @@ describe("EPLER authentication route and session lifecycle", () => {
     const listed = await sessionsResponse.json() as { sessions: Array<{ sessionId: string; current: boolean }> };
     expect(listed.sessions).toHaveLength(2);
     expect(listed.sessions.filter(session => session.current)).toHaveLength(1);
+    const currentSessionId = listed.sessions.find(session => session.current)!.sessionId;
+    const currentRevokeRequest = new Request(origin + "/api/auth/sessions/revoke", {
+      method: "POST", headers: { origin, cookie: loginCookie, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    const currentRevoke = await handleAuthRoutes(currentRevokeRequest, env, new URL(currentRevokeRequest.url));
+    expect(currentRevoke.status).toBe(400);
+    await expect(currentRevoke.json()).resolves.toMatchObject({ error: "Use Sign out to end your current session." });
+    const foreignSessionId = "11111111-1111-4111-8111-111111111111";
+    state.sessions.push({ session_id: foreignSessionId, owner_id: "another-owner", token_hash: "foreign-token-hash",
+      created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 60_000).toISOString() });
+    const foreignRevokeRequest = new Request(origin + "/api/auth/sessions/revoke", {
+      method: "POST", headers: { origin, cookie: loginCookie, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: foreignSessionId })
+    });
+    const foreignRevoke = await handleAuthRoutes(foreignRevokeRequest, env, new URL(foreignRevokeRequest.url));
+    expect(foreignRevoke.status).toBe(404);
+    expect(state.sessions.some(session => session.session_id === foreignSessionId)).toBe(true);
+    state.sessions = state.sessions.filter(session => session.session_id !== foreignSessionId);
     const revokeRequest = new Request(origin + "/api/auth/sessions/revoke", {
       method: "POST", headers: { origin, cookie: loginCookie, "content-type": "application/json" },
       body: JSON.stringify({ sessionId: listed.sessions.find(session => !session.current)!.sessionId })
