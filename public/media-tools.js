@@ -78,7 +78,7 @@ import { calculateCenteredCrop } from "./media-image-transform.js";
     if(file.size>25*1024*1024){setStatus("photo-status","For phone memory safety, choose a photo smaller than 25 MB.");return;}
     if(!/^image\/(jpeg|png|webp)$/.test(file.type)){setStatus("photo-status","Choose a JPEG, PNG, or WebP image.");return;}
     const url=URL.createObjectURL(file), image=new Image();
-    image.onload=()=>{photoImage=image;photoName=file.name.replace(/\.[^.]+$/,"")||"photo";renderPhoto();URL.revokeObjectURL(url);setStatus("photo-status","Photo loaded locally. Adjust brightness, contrast, and saturation, then export a corrected copy.");};
+    image.onload=()=>{photoImage=image;photoName=file.name.replace(/\.[^.]+$/,"")||"photo";photoQuarterTurns=0;photoFlipX=false;byId("photo-crop").value="original";renderPhoto();URL.revokeObjectURL(url);setStatus("photo-status","Photo loaded locally. Crop, rotate, flip, and adjust it before exporting a corrected copy.");};
     image.onerror=()=>{URL.revokeObjectURL(url);setStatus("photo-status","The selected image could not be decoded.");};image.src=url;
   });
   ["photo-brightness","photo-contrast","photo-saturation","photo-sharpness","photo-denoise"].forEach(id=>byId(id).addEventListener("input",renderPhoto));
