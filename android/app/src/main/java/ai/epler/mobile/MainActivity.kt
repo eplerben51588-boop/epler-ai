@@ -333,10 +333,16 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun startNativeVideoCapture(): Boolean {
             if (!isTrustedPage()) return false
-            return try {
-                startActivityForResult(Intent(this@MainActivity, NativeVideoCaptureActivity::class.java), nativeVideoCaptureRequest)
-                true
-            } catch (_: Exception) { false }
+            runOnUiThread {
+                try {
+                    startActivityForResult(Intent(this@MainActivity, NativeVideoCaptureActivity::class.java), nativeVideoCaptureRequest)
+                } catch (_: Exception) {
+                    if (::webView.isInitialized && isTrustedPage()) {
+                        webView.evaluateJavascript("window.eplerNativeVideoCaptureResult && window.eplerNativeVideoCaptureResult('',false,false)", null)
+                    }
+                }
+            }
+            return true
         }
 
         @JavascriptInterface
