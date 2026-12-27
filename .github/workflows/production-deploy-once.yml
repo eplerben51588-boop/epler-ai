@@ -1,0 +1,48 @@
+name: EPLER AI One-Time Production Deploy
+
+on:
+  push:
+    branches:
+      - epler-ai-foundation
+    paths:
+      - ".deploy/production-approved"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epler-ai-production-deploy-once
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    if: github.event.head_commit.message == 'Deploy approved EPLER AI production media feature'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out approved development branch
+        uses: actions/checkout@v4
+        with:
+          ref: epler-ai-foundation
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify Worker bundle and type safety
+        run: npm run check
+      - name: Validate D1 migration sequence
+        run: npm run check:migrations
+      - name: Run unit tests
+        run: npm run test:run
+      - name: Deploy production Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "0e78ac3f3425273fe14c8e5d89d62a62"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN repository secret is not configured. Production deployment stopped."
+            exit 1
+          fi
+          npx wrangler deploy
