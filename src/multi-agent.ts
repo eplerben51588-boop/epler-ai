@@ -146,7 +146,9 @@ export async function runMultiAgentTask(
     }
   ], 360));
 
-  const needsRevision = /^VERDICT:\s*REVISE\b/i.test(critique);
+  const criticPassed = /^VERDICT:\s*PASS\b/i.test(critique);
+  // Fail closed: an absent or malformed verdict triggers one bounded repair pass.
+  const needsRevision = !criticPassed;
   const finalAnswer = needsRevision
     ? cleanOutput(await runModel([
         {
