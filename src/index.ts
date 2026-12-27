@@ -38,6 +38,7 @@ import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluati
 import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
 import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
 import { buildAgentSystemPrompt } from "./agent-runtime";
+import { compactChatHistory } from "./agent-context";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
@@ -1229,9 +1230,11 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       systemMessages.push({ role: "system", content: buildToolContext(toolResult) });
     }
 
+    const compactedHistory = compactChatHistory(messages);
+    const modelConversation = compactedHistory.messages;
     const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
     if (useOrchestration) {
-      const coordinated = await runMultiAgentTask([...systemMessages, ...messages], async (agentMessages, maxTokens) => {
+      const coordinated = await runMultiAgentTask([...systemMessages, ...modelConversation], async (agentMessages, maxTokens) => {
         const result = await env.AI.run(MODEL_ID, {
           messages: agentMessages,
           max_tokens: maxTokens,
@@ -1281,7 +1284,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const stream = await env.AI.run(
       MODEL_ID,
       {
-        messages: [...systemMessages, ...messages],
+        messages: [...systemMessages, ...modelConversation],
         max_tokens: 1536,
         stream: true
       }
