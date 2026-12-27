@@ -3,7 +3,7 @@ import { handleAuthRoutes, isSameOriginRequest, isValidLogoutPushToken, isValidO
 import type { Env } from "./types";
 
 type AuthTestUser = { user_id: string; email: string; password_hash: string };
-type AuthTestSession = { owner_id: string; token_hash: string; expires_at: string };
+type AuthTestSession = { session_id: string; owner_id: string; token_hash: string; created_at: string; expires_at: string };
 
 function createAuthTestDatabase() {
   const state: {
@@ -105,6 +105,10 @@ function createAuthTestDatabase() {
                 const session = state.sessions.find(item => item.token_hash === tokenHash && item.expires_at > now);
                 const user = state.user;
                 result = session && user && user.user_id === session.owner_id ? { owner_id: session.owner_id } : null;
+              } else if (sql.startsWith("SELECT session_id FROM auth_sessions WHERE token_hash=? AND owner_id=?")) {
+                const [tokenHash, ownerId, now] = values as string[];
+                const session = state.sessions.find(item => item.token_hash === tokenHash && item.owner_id === ownerId && item.expires_at > now);
+                result = session ? { session_id: session.session_id } : null;
               } else if (sql.startsWith("SELECT email FROM auth_users WHERE user_id=?")) {
                 const user = state.user;
                 result = user && user.user_id === values[0] ? { email: user.email } : null;
@@ -114,10 +118,23 @@ function createAuthTestDatabase() {
               }
               return (result ?? null) as T | null;
             },
+            all: async <T>() => {
+              if (sql.startsWith("SELECT session_id, created_at, expires_at FROM auth_sessions")) {
+                const [ownerId, now] = values as string[];
+                return { results: state.sessions.filter(session => session.owner_id === ownerId && session.expires_at > now)
+                  .map(session => ({ session_id: session.session_id, created_at: session.created_at, expires_at: session.expires_at })) as T[] };
+              }
+              return { results: [] as T[] };
+            },
             run: async () => {
-              if (sql.startsWith("INSERT INTO auth_sessions")) {
-                const [, owner_id, token_hash, , expires_at] = values as string[];
-                state.sessions.push({ owner_id, token_hash, expires_at });
+              if (sql.startsWith("DELETE FROM auth_sessions WHERE session_id=? AND owner_id=?")) {
+                const [sessionId, ownerId] = values as string[];
+                const before = state.sessions.length;
+                state.sessions = state.sessions.filter(session => session.session_id !== sessionId || session.owner_id !== ownerId);
+                state.lastChanges = before - state.sessions.length;
+              } else if (sql.startsWith("INSERT INTO auth_sessions")) {
+                const [session_id, owner_id, token_hash, created_at, expires_at] = values as string[];
+                state.sessions.push({ session_id, owner_id, token_hash, created_at, expires_at });
                 state.lastChanges = 1;
               } else {
                 execute(sql, values);
@@ -520,6 +537,21 @@ describe("EPLER authentication route and session lifecycle", () => {
     expect(login.headers.get("set-cookie")).toContain("HttpOnly; SameSite=Strict");
     const loginCookie = sessionCookie(login);
     expect(state.sessions).toHaveLength(2);
+
+    const sessionsRequest = new Request(origin + "/api/auth/sessions", { headers: { cookie: loginCookie } });
+    const sessionsResponse = await handleAuthRoutes(sessionsRequest, env, new URL(sessionsRequest.url));
+    expect(sessionsResponse.status).toBe(200);
+    const listed = await sessionsResponse.json() as { sessions: Array<{ sessionId: string; current: boolean }> };
+    expect(listed.sessions).toHaveLength(2);
+    expect(listed.sessions.filter(session => session.current)).toHaveLength(1);
+    const revokeRequest = new Request(origin + "/api/auth/sessions/revoke", {
+      method: "POST", headers: { origin, cookie: loginCookie, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: listed.sessions.find(session => !session.current)!.sessionId })
+    });
+    const revoked = await handleAuthRoutes(revokeRequest, env, new URL(revokeRequest.url));
+    expect(revoked.status).toBe(200);
+    await expect(revoked.json()).resolves.toMatchObject({ revoked: true });
+    expect(state.sessions).toHaveLength(1);
 
     const changeRequest = new Request(origin + "/api/auth/password", {
       method: "POST",
