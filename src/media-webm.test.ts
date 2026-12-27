@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { getWebmTrackTypes } from "../public/media-webm-core.js";
 
-function vint(value) {
+function vint(value: number) {
   if (value < 127) return [0x80 | value];
   if (value < 16383) return [0x40 | (value >> 8), value & 255];
   throw new Error("test value too large");
 }
-function element(id, payload) {
-  const idBytes = id.length === 8 ? id.match(/../g).map(x => parseInt(x, 16)) : [parseInt(id, 16)];
+function element(id: string, payload: number[]) {
+  const idBytes = id.length === 8 ? id.match(/../g)!.map((x: string) => parseInt(x, 16)) : [parseInt(id, 16)];
   return [...idBytes, ...vint(payload.length), ...payload];
 }
-function fixture(types, unknownSegmentSize = false) {
-  const entries = types.map(type => element("ae", element("83", [type])));
+function fixture(types: number[], unknownSegmentSize = false) {
+  const entries = types.map((type: number) => element("ae", element("83", [type])));
   const tracks = element("1654ae6b", entries.flat());
   const segment = unknownSegmentSize
     ? [...[0x18,0x53,0x80,0x67,0x01,0xff,0xff,0xff,0xff,0xff,0xff], ...tracks]
