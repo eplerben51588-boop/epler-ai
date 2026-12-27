@@ -80,7 +80,7 @@ export function buildAgentPerformanceReport(
     .sort((a, b) => b.count - a.count || a.check.localeCompare(b.check));
   const recommendations: PerformanceRecommendation[] = [];
 
-  if (recentObservations.length >= 5 && nonempty / recentObservations.length < 0.98) {
+  if (recentObservations.length >= 3 && nonempty / recentObservations.length < 0.98) {
     recommendations.push({ code: "EMPTY_RESPONSE_RATE", priority: "high", reason: "Some recorded responses were empty.", suggestedAction: "Inspect Worker inference errors and streaming completion handling." });
   }
   if (toolAttempts.length >= 3 && toolAttempts.filter(item => item.toolSucceeded === true).length / toolAttempts.length < 0.8) {
