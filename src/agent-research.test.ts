@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { analyzeResearchEvidence, buildPublicResearchContext, buildPublicResearchReport, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery, type PublicResearchResult } from "./agent-research";
+import { analyzeResearchEvidence, buildPublicResearchContext, buildPublicResearchReport, isValidPublicResearchItem, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery, type PublicResearchResult } from "./agent-research";
 
 describe("free multi-index public research", () => {
   it("selects explicit research commands without hijacking ordinary chat", () => {
@@ -71,9 +71,29 @@ describe("free multi-index public research", () => {
     expect(analysis.potentialDisagreements[0].note).toContain("not proof of contradiction");
   });
 
+  it("rejects unsafe source origins, credentials, and impossible publication dates", () => {
+    expect(isValidPublicResearchItem({source:"Wikipedia",title:"Topic",snippet:"A source snippet.",url:"https://en.wikipedia.org/wiki/Topic"})).toBe(true);
+    expect(isValidPublicResearchItem({source:"Wikipedia",title:"Topic",snippet:"A source snippet.",url:"https://evil.example/wiki/Topic"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"arXiv",title:"Topic",snippet:"A source snippet.",url:"https://arxiv.org.evil.example/abs/1234"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://user:pass@doi.org/10.1234/example"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(false);
+  });
+
+  it("excludes malformed source records before ranking or evidence coverage", () => {
+    const result: PublicResearchResult = {ok:true,query:"solar research",sources:["Wikipedia","Crossref"],errors:[],items:[
+      {source:"Wikipedia",title:"Valid topic",snippet:"Solar research overview.",url:"https://en.wikipedia.org/wiki/Solar_energy"},
+      {source:"Wikipedia",title:"Spoofed topic",snippet:"Solar research result.",url:"https://en.wikipedia.org.evil.example/wiki/Solar"},
+      {source:"Crossref",title:"Impossible date",snippet:"Solar research paper.",url:"https://doi.org/10.1234/test",publishedAt:"2026-02-30"}
+    ]};
+    const analysis=analyzeResearchEvidence(result);
+    expect(analysis.rankedItems).toHaveLength(1);
+    expect(analysis.evidenceCoverage.total).toBe(1);
+  });
+
   it("does not invent freshness when dates are missing or malformed", () => {
     const result: PublicResearchResult = {ok:true,query:"test query",sources:["Wikipedia"],errors:[],
-      items:[{source:"Wikipedia",title:"Test topic",snippet:"A useful test topic.",url:"https://example.org",publishedAt:"unknown"}]};
+      items:[{source:"Wikipedia",title:"Test topic",snippet:"A useful test topic.",url:"https://en.wikipedia.org/wiki/Test_topic",publishedAt:"unknown"}]};
     expect(analyzeResearchEvidence(result).rankedItems[0].freshnessScore).toBeNull();
   });
 
