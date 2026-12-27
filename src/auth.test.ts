@@ -600,3 +600,30 @@ describe("EPLER authentication route and session lifecycle", () => {
     await expect(newSession.json()).resolves.toEqual({ authenticated: true, email: "owner@example.com" });
   });
 });
+
+describe("EPLER authentication request-body safeguards", () => {
+  it("rejects malformed JSON without attempting sign-in database queries", async () => {
+    const env = { MEDIA_DB: {} as D1Database } as Env;
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: { origin: "https://epler.example", "content-type": "application/json" },
+      body: "{not-json"
+    });
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+  });
+
+  it("rejects oversized chunked JSON bodies before any database query", async () => {
+    const env = { MEDIA_DB: {} as D1Database } as Env;
+    const body = JSON.stringify({ email: "owner@example.com", password: "x".repeat(5000) });
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: { origin: "https://epler.example", "content-type": "application/json" },
+      body
+    });
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
+  });
+});
