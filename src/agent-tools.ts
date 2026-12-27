@@ -4,7 +4,7 @@
  * Tools are deterministic, local, read-only computations. No shell, arbitrary
  * code, filesystem, network, account, trading, publishing, or database writes.
  */
-export type AgentToolName = "calculator" | "unit_converter" | "current_time" | "text_stats";
+export type AgentToolName = "calculator" | "unit_converter" | "current_time" | "text_stats" | "percentage" | "date_difference";
 export interface AgentToolCall { name: AgentToolName; arguments: Record<string, unknown>; }
 export interface AgentToolResult { name: AgentToolName; ok: boolean; output: string; }
 
@@ -94,6 +94,28 @@ function convertUnits(value: number, from: string, to: string): string {
   return String(Number(result.toPrecision(12))) + " " + to;
 }
 
+
+function percentageOf(percent: number, value: number): string {
+  if (!Number.isFinite(percent) || !Number.isFinite(value) || Math.abs(percent) > 1e6 || Math.abs(value) > 1e12) {
+    throw new Error("Provide finite percentage and value inputs within the supported range.");
+  }
+  const result = value * percent / 100;
+  if (!Number.isFinite(result)) throw new Error("Percentage calculation produced a non-finite result.");
+  return String(Number(result.toPrecision(12)));
+}
+
+function dateDifferenceDays(start: string, end: string): string {
+  const parse = (value: string): number => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Dates must use YYYY-MM-DD format.");
+    const timestamp = Date.parse(value + "T00:00:00.000Z");
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
+      throw new Error("One or both dates are invalid.");
+    }
+    return timestamp;
+  };
+  return String((parse(end) - parse(start)) / 86_400_000);
+}
+
 function executeTool(call: AgentToolCall): AgentToolResult {
   try {
     const args = call.arguments;
@@ -105,6 +127,12 @@ function executeTool(call: AgentToolCall): AgentToolResult {
     } else if (call.name === "unit_converter") {
       if (typeof args.value !== "number" || typeof args.from !== "string" || typeof args.to !== "string") throw new Error("Unit converter requires numeric value, from, and to.");
       output = convertUnits(args.value, args.from, args.to);
+    } else if (call.name === "percentage") {
+      if (typeof args.percent !== "number" || typeof args.value !== "number") throw new Error("Percentage requires numeric percent and value inputs.");
+      output = percentageOf(args.percent, args.value);
+    } else if (call.name === "date_difference") {
+      if (typeof args.start !== "string" || typeof args.end !== "string") throw new Error("Date difference requires start and end dates in YYYY-MM-DD format.");
+      output = dateDifferenceDays(args.start, args.end) + " days";
     } else if (call.name === "current_time") {
       const zone = typeof args.timeZone === "string" ? args.timeZone : "UTC";
       if (zone.length > 80) throw new Error("Time zone name is too long.");
@@ -127,6 +155,15 @@ function executeTool(call: AgentToolCall): AgentToolResult {
 /** Deterministic intent selection: the model cannot invent tool names or arguments. */
 export function selectAgentTool(latestUserText: string, defaultTimeZone = "UTC"): AgentToolCall | null {
   const text = latestUserText.trim();
+  // Resolve narrow deterministic intents before generic "what is" and "count" patterns.
+
+  const percentage = text.match(/\b(?:what\s+is\s+)?(-?\d+(?:\.\d+)?)\s*%\s+of\s+(-?\d+(?:\.\d+)?)\b/i)
+    || text.match(/\b(?:what\s+is\s+)?(-?\d+(?:\.\d+)?)\s+percent\s+of\s+(-?\d+(?:\.\d+)?)\b/i);
+  if (percentage) return { name:"percentage", arguments:{ percent:Number(percentage[1]), value:Number(percentage[2]) } };
+
+  const dateDifference = text.match(/\b(?:days?\s+between|difference\s+between)\s+(\d{4}-\d{2}-\d{2})\s+and\s+(\d{4}-\d{2}-\d{2})\b/i);
+  if (dateDifference) return { name:"date_difference", arguments:{ start:dateDifference[1], end:dateDifference[2] } };
+
   const convert = text.match(/\bconvert\s+(-?\d+(?:\.\d+)?)\s+([a-z]+)\s+(?:to|into)\s+([a-z]+)\b/i);
   if (convert) return { name:"unit_converter", arguments:{ value:Number(convert[1]), from:convert[2], to:convert[3] } };
 
