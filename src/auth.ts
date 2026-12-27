@@ -122,6 +122,23 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     return reply({ authenticated: true, email: user?.email || null });
   }
 
+  if (url.pathname === "/api/auth/sessions" && request.method === "GET") {
+    const owner = await requireSessionOwner(request, env);
+    if (owner instanceof Response) return owner;
+    const token = getCookie(request);
+    if (!token) return reply({ error: "Sign in to EPLER AI first." }, 401);
+    const current = await env.MEDIA_DB.prepare("SELECT session_id FROM auth_sessions WHERE token_hash=? AND owner_id=? AND expires_at>? LIMIT 1")
+      .bind(await digest(token), owner.ownerId, new Date().toISOString()).first<{ session_id: string }>();
+    if (!current) return reply({ error: "Your session expired. Sign in again." }, 401);
+    const result = await env.MEDIA_DB.prepare(
+      "SELECT session_id, created_at, expires_at FROM auth_sessions WHERE owner_id=? AND expires_at>? ORDER BY created_at DESC LIMIT 50"
+    ).bind(owner.ownerId, new Date().toISOString()).all<{ session_id: string; created_at: string; expires_at: string }>();
+    return reply({ sessions: (result.results || []).map(session => ({
+      sessionId: session.session_id, createdAt: session.created_at, expiresAt: session.expires_at,
+      current: session.session_id === current.session_id
+    })) });
+  }
+
   if (request.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!isSameOriginRequest(request)) return reply({ error: "A secure same-origin request is required." }, 403);
 
@@ -245,6 +262,24 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash IN (?,?)").bind(ipHash, accountHash).run();
     const session = await createSession(env.MEDIA_DB, user!.user_id);
     return reply({ authenticated: true }, 200, { "set-cookie": cookie(session.token, SESSION_SECONDS) });
+  }
+
+  if (url.pathname === "/api/auth/sessions/revoke") {
+    const owner = await requireSessionOwner(request, env);
+    if (owner instanceof Response) return owner;
+    const token = getCookie(request);
+    const body = await readBody(request);
+    const sessionId = typeof body?.sessionId === "string" && /^[0-9a-f-]{36}$/i.test(body.sessionId) ? body.sessionId : "";
+    if (!sessionId) return reply({ error: "Choose a valid session to revoke." }, 400);
+    const current = token ? await env.MEDIA_DB.prepare(
+      "SELECT session_id FROM auth_sessions WHERE token_hash=? AND owner_id=? AND expires_at>? LIMIT 1"
+    ).bind(await digest(token), owner.ownerId, new Date().toISOString()).first<{ session_id: string }>() : null;
+    if (!current) return reply({ error: "Your session expired. Sign in again." }, 401);
+    if (sessionId === current.session_id) return reply({ error: "Use Sign out to end your current session." }, 400);
+    const result = await env.MEDIA_DB.prepare("DELETE FROM auth_sessions WHERE session_id=? AND owner_id=?")
+      .bind(sessionId, owner.ownerId).run();
+    if (!(result.meta?.changes || 0)) return reply({ error: "Session not found or already revoked." }, 404);
+    return reply({ revoked: true, sessionId });
   }
 
   if (url.pathname === "/api/auth/password") {
