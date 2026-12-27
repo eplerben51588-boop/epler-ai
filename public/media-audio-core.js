@@ -39,7 +39,9 @@ export function parseSubtitleFile(raw) {
   const parseTime = value => {
     const match = String(value || "").trim().replace(",", ".").match(/^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{1,3})$/);
     if (!match) return null;
-    return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number("0." + match[4]);
+    const hours = Number(match[1] || 0), minutes = Number(match[2]), seconds = Number(match[3]);
+    if (minutes > 59 || seconds > 59) return null;
+    return hours * 3600 + minutes * 60 + seconds + Number("0." + match[4]);
   };
   for (const block of blocks) {
     const lines = block.split("\n");
