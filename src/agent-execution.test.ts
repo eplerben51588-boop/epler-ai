@@ -38,6 +38,8 @@ describe("owner-scoped agent execution history", () => {
     const mock = mockDb();
     await recordAgentExecution(mock.db, "owner-1", "percentage", "succeeded", 2, new Date("2026-12-27T00:00:00.000Z"));
     expect(mock.bind).toHaveBeenCalledWith(expect.any(String), "owner-1", "percentage", "succeeded", 2, "2026-12-27T00:00:00.000Z");
+    await recordAgentExecution(mock.db, "owner-1", "date_difference", "succeeded", 3, new Date("2026-12-27T00:00:01.000Z"));
+    expect(mock.bind).toHaveBeenLastCalledWith(expect.any(String), "owner-1", "date_difference", "succeeded", 3, "2026-12-27T00:00:01.000Z");
   });
 
 });
