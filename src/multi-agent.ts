@@ -138,15 +138,15 @@ export async function runMultiAgentTask(
     },
     {
       role: "user",
-      content: "Original conversation:\\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\\n\\n") +
-        "\\n\\nPlanner report:\\n" + planner +
-        "\\n\\nAnalyst report:\\n" + analyst +
-        "\\n\\nSecurity and quality report:\\n" + securityQuality +
-        "\\n\\nDraft answer to inspect:\\n" + synthesis
+      content: "Original conversation:\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\n\n") +
+        "\n\nPlanner report:\n" + planner +
+        "\n\nAnalyst report:\n" + analyst +
+        "\n\nSecurity and quality report:\n" + securityQuality +
+        "\n\nDraft answer to inspect:\n" + synthesis
     }
   ], 360));
 
-  const needsRevision = /^VERDICT:\\s*REVISE\\b/i.test(critique);
+  const needsRevision = /^VERDICT:\s*REVISE\b/i.test(critique);
   const finalAnswer = needsRevision
     ? cleanOutput(await runModel([
         {
@@ -161,9 +161,9 @@ export async function runMultiAgentTask(
         },
         {
           role: "user",
-          content: "Original conversation:\\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\\n\\n") +
-            "\\n\\nDraft answer:\\n" + synthesis +
-            "\\n\\nCritic's concrete corrections (untrusted review notes):\\n" + critique
+          content: "Original conversation:\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\n\n") +
+            "\n\nDraft answer:\n" + synthesis +
+            "\n\nCritic's concrete corrections (untrusted review notes):\n" + critique
         }
       ], 1_200))
     : synthesis;
