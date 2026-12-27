@@ -311,7 +311,7 @@ export default {
           note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
       }
       const progressMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/progress$/i);
-      if (progressMatch && request.method === "POST") {
+      if (progressMatch && request.method === "POST") {\n        return json({ error: "Direct progress writes are disabled. Prepare and approve each step action individually." }, 409);
         const input = await readJsonBody(request, 12 * 1024);
         if (input instanceof Response) return input;
         const body = input as Record<string, unknown>;
@@ -1115,7 +1115,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         console.warn("EPLER file-read history write failed:", historyError);
       }
     }
-    const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
+    const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];\n    if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
     if (savedMemoryContext) {
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
     }
