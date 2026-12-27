@@ -363,7 +363,7 @@ userInput.addEventListener("keydown", (event) => {
 
 const allowedChatFileTypes = {
   txt: "text/plain", md: "text/markdown", markdown: "text/markdown",
-  csv: "text/csv", json: "application/json"
+  csv: "text/csv", json: "application/json", pdf: "application/pdf"
 };
 attachFileButton?.addEventListener("click", () => chatFileInput?.click());
 chatFileInput?.addEventListener("change", async () => {
@@ -371,7 +371,7 @@ chatFileInput?.addEventListener("change", async () => {
   chatFileInput.value = "";
   if (!files.length) return;
   if (pendingFileAssetIds.length + files.length > 3) {
-    if (attachmentStatus) attachmentStatus.textContent = "Attach up to three text files per message.";
+    if (attachmentStatus) attachmentStatus.textContent = "Attach up to three files per message.";
     return;
   }
   attachFileButton.disabled = true;
@@ -379,8 +379,9 @@ chatFileInput?.addEventListener("change", async () => {
     for (const file of files) {
       const extension = file.name.split(".").pop()?.toLowerCase() || "";
       const contentType = allowedChatFileTypes[extension];
-      if (!contentType || file.size < 1 || file.size > 64 * 1024) {
-        throw new Error("Only TXT, Markdown, CSV and JSON files up to 64 KB each are supported.");
+      const maxBytes = contentType === "application/pdf" ? 2 * 1024 * 1024 : 64 * 1024;
+      if (!contentType || file.size < 1 || file.size > maxBytes) {
+        throw new Error("Attach TXT, Markdown, CSV or JSON up to 64 KB, or PDF up to 2 MB.");
       }
       const response = await fetch("/api/media/assets", {
         method: "POST",
