@@ -3,7 +3,7 @@
 CREATE TABLE IF NOT EXISTS agent_execution_log (
   execution_id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,
-  tool_name TEXT NOT NULL CHECK (tool_name IN ('calculator','unit_converter','current_time','text_stats')),
+  tool_name TEXT NOT NULL CHECK (tool_name IN ('calculator','unit_converter','current_time','text_stats','wikipedia_search')),
   status TEXT NOT NULL CHECK (status IN ('succeeded','failed')),
   duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0 AND duration_ms <= 120000),
   created_at TEXT NOT NULL,
