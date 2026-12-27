@@ -1505,7 +1505,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     }
 
     const stream = await env.AI.run(
-      MODEL_ID,
+      modelRoute.model,
       {
         messages: [...systemMessages, ...modelConversation],
         max_tokens: 1536,

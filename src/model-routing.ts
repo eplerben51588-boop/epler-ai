@@ -6,15 +6,16 @@
  * No automatic inference retry is performed to avoid unexpected quota use.
  */
 import type { Env } from "./types";
-export const DEFAULT_MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+export const DEFAULT_MODEL_ID: keyof AiModels = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export type ModelTask = "general" | "reasoning" | "coding" | "research" | "planning";
 export type ModelRouteStrategy = "default" | "configured";
-const APPROVED_MODEL_IDS = new Set<string>([
+type ModelId = keyof AiModels;
+const APPROVED_MODEL_IDS = new Set<ModelId>([
   DEFAULT_MODEL_ID,
   "@cf/google/gemma-4-26b-a4b-it",
   "@cf/zai-org/glm-4.7-flash"
 ]);
-const MODEL_ENV_BY_TASK: Record<ModelTask, keyof Env> = {
+const MODEL_ENV_BY_TASK: Record<ModelTask, "AI_MODEL_GENERAL" | "AI_MODEL_REASONING" | "AI_MODEL_CODING" | "AI_MODEL_RESEARCH" | "AI_MODEL_PLANNING"> = {
   general: "AI_MODEL_GENERAL",
   reasoning: "AI_MODEL_REASONING",
   coding: "AI_MODEL_CODING",
@@ -23,7 +24,7 @@ const MODEL_ENV_BY_TASK: Record<ModelTask, keyof Env> = {
 };
 export interface ModelRoute {
   task: ModelTask;
-  model: string;
+  model: ModelId;
   strategy: ModelRouteStrategy;
   routingEnabled: boolean;
 }
@@ -43,8 +44,8 @@ export function resolveModelRoute(task: ModelTask, env: Pick<Env,
   const routingEnabled = env.AI_MODEL_ROUTING_ENABLED === "true" && env.AI_MODEL_FREE_TIER_REVIEWED === "true";
   if (!routingEnabled) return { task, model: DEFAULT_MODEL_ID, strategy: "default", routingEnabled: false };
   const configured = env[MODEL_ENV_BY_TASK[task]];
-  if (typeof configured !== "string" || !APPROVED_MODEL_IDS.has(configured)) {
+  if (typeof configured !== "string" || !APPROVED_MODEL_IDS.has(configured as ModelId)) {
     return { task, model: DEFAULT_MODEL_ID, strategy: "default", routingEnabled: true };
   }
-  return { task, model: configured, strategy: configured === DEFAULT_MODEL_ID ? "default" : "configured", routingEnabled: true };
+  return { task, model: configured as ModelId, strategy: configured === DEFAULT_MODEL_ID ? "default" : "configured", routingEnabled: true };
 }
