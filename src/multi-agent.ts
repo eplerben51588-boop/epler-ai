@@ -110,7 +110,8 @@ export async function runMultiAgentTask(
   messages: AgentMessage[],
   runModel: AgentModelRunner
 ): Promise<{ answer: string; specialists: SpecialistResult[] }> {
-  const context = compactContext(messages);\n  const boundedRunner = createBoundedRunner(runModel);
+  const context = compactContext(messages);
+  const boundedRunner = createBoundedRunner(runModel);
   const planner = cleanOutput(await boundedRunner([
     { role: "system", content: ROLE_INSTRUCTIONS.planner },
     ...context
