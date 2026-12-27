@@ -311,7 +311,8 @@ export default {
           note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
       }
       const progressMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/progress$/i);
-      if (progressMatch && request.method === "POST") {\n        return json({ error: "Direct progress writes are disabled. Prepare and approve each step action individually." }, 409);
+      if (progressMatch && request.method === "POST") {
+        return json({ error: "Direct progress writes are disabled. Prepare and approve each step action individually." }, 409);
         const input = await readJsonBody(request, 12 * 1024);
         if (input instanceof Response) return input;
         const body = input as Record<string, unknown>;
@@ -928,6 +929,7 @@ function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
   if (type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
   if (type === "video/mp4") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp";
   if (type === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (AGENT_TEXT_FILE_TYPES.has(type)) return decodeAgentTextFile(bytes, type) !== null;
   return false;
 }
 
@@ -1115,7 +1117,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         console.warn("EPLER file-read history write failed:", historyError);
       }
     }
-    const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];\n    if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
+    const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
+    if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
     if (savedMemoryContext) {
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
     }
