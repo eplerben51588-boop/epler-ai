@@ -17,9 +17,9 @@ describe("task-aware model routing", () => {
   it("uses an allowlisted override only after explicit free-tier review", () => {
     const route = resolveModelRoute("reasoning", {
       AI_MODEL_ROUTING_ENABLED: "true", AI_MODEL_FREE_TIER_REVIEWED: "true",
-      AI_MODEL_REASONING: "@cf/google/gemma-4-26b-a4b-it"
+      AI_MODEL_REASONING: "@cf/google/gemma-3-12b-it"
     });
-    expect(route.model).toBe("@cf/google/gemma-4-26b-a4b-it");
+    expect(route.model).toBe("@cf/google/gemma-3-12b-it");
     expect(route.strategy).toBe("configured");
   });
   it("rejects unknown model IDs and safely falls back", () => {
