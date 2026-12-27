@@ -9,7 +9,12 @@ const typingIndicator = document.getElementById("typing-indicator");
 const statusIndicator = document.getElementById("connection-status");
 const clearButton = document.getElementById("clear-button");
 const voiceButton = document.getElementById("voice-button");
-const speakButton = document.getElementById("speak-button");const companion = document.getElementById("epler-companion");
+const speakButton = document.getElementById("speak-button");
+const chatFileInput = document.getElementById("chat-file-input");
+const attachFileButton = document.getElementById("attach-file-button");
+const attachmentStatus = document.getElementById("attachment-status");
+let pendingFileAssetIds = [];
+const companion = document.getElementById("epler-companion");
 const companionCaption = document.getElementById("companion-caption");
 const companionStateLabel = document.getElementById("companion-state-label");
 
@@ -356,6 +361,46 @@ userInput.addEventListener("keydown", (event) => {
   }
 });
 
+const allowedChatFileTypes = {
+  txt: "text/plain", md: "text/markdown", markdown: "text/markdown",
+  csv: "text/csv", json: "application/json"
+};
+attachFileButton?.addEventListener("click", () => chatFileInput?.click());
+chatFileInput?.addEventListener("change", async () => {
+  const files = [...(chatFileInput.files || [])];
+  chatFileInput.value = "";
+  if (!files.length) return;
+  if (pendingFileAssetIds.length + files.length > 3) {
+    if (attachmentStatus) attachmentStatus.textContent = "Attach up to three text files per message.";
+    return;
+  }
+  attachFileButton.disabled = true;
+  try {
+    for (const file of files) {
+      const extension = file.name.split(".").pop()?.toLowerCase() || "";
+      const contentType = allowedChatFileTypes[extension];
+      if (!contentType || file.size < 1 || file.size > 64 * 1024) {
+        throw new Error("Only TXT, Markdown, CSV and JSON files up to 64 KB each are supported.");
+      }
+      const response = await fetch("/api/media/assets", {
+        method: "POST",
+        headers: { "Content-Type": contentType, "X-File-Name": file.name },
+        body: file
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result?.asset?.assetId !== "string") {
+        throw new Error(typeof result?.error === "string" ? result.error : "The file could not be uploaded.");
+      }
+      pendingFileAssetIds.push(result.asset.assetId);
+    }
+    if (attachmentStatus) attachmentStatus.textContent = pendingFileAssetIds.length + " private text file(s) attached to your next message.";
+  } catch (error) {
+    if (attachmentStatus) attachmentStatus.textContent = error.message || "File upload failed.";
+  } finally {
+    attachFileButton.disabled = false;
+  }
+});
+
 document.getElementById("chat-form").addEventListener("submit", (event) => {
   event.preventDefault();
   sendMessage();
@@ -547,7 +592,8 @@ async function checkConnection() {
 }
 
 async function sendMessage() {
-  const message = userInput.value.trim();
+  const attachmentIds = [...pendingFileAssetIds];
+  const message = userInput.value.trim() || (attachmentIds.length ? "Please review the attached file(s) and summarize their contents." : "");
   if (!message || isProcessing) return;
   if (navigator.onLine === false) {
     if (statusIndicator) {
@@ -557,8 +603,8 @@ async function sendMessage() {
     setCompanionState("idle", "You're offline. Your message is still here; reconnect and try again.");
     return;
   }
-  if (handleExplicitAppCommand(message)) {
-    renderMessage("user", message);
+  if (!attachmentIds.length && handleExplicitAppCommand(message)) {
+    renderMessage("user", attachmentIds.length ? message + "\n[Attached " + attachmentIds.length + " text file(s)]" : message);
     userInput.value = "";
     userInput.style.height = "auto";
     return;
@@ -589,7 +635,7 @@ async function sendMessage() {
         "Content-Type": "application/json",
         "X-Epler-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
       },
-      body: JSON.stringify({ messages: chatHistory }),
+      body: JSON.stringify({ messages: chatHistory, ...(attachmentIds.length ? { fileAssetIds: attachmentIds } : {}) }),
       signal: requestController.signal
     });
 
@@ -657,6 +703,7 @@ async function sendMessage() {
       trimChatHistory();
       persistChatHistory();
       lastAssistantReply = responseText;
+      if (attachmentIds.length) { pendingFileAssetIds = []; if (attachmentStatus) attachmentStatus.textContent = ""; }
     }
   } catch (error) {
     console.error("EPLER AI request error:", error);
