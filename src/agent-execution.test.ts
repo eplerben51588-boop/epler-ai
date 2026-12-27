@@ -17,7 +17,8 @@ describe("owner-scoped agent execution history", () => {
     await recordAgentExecution(mock.db, "owner-1", "calculator", "succeeded", 999999, new Date("2026-12-27T00:00:00.000Z"));
     expect(mock.prepare).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO agent_execution_log"));
     expect(mock.bind).toHaveBeenCalledWith(expect.any(String), "owner-1", "calculator", "succeeded", 120000, "2026-12-27T00:00:00.000Z");
-    expect(mock.run).toHaveBeenCalledOnce();
+    expect(mock.run).toHaveBeenCalledTimes(2);
+    expect(mock.prepare).toHaveBeenLastCalledWith(expect.stringContaining("LIMIT 200"));
   });
 
   it("lists records using an owner filter and bounded page size", async () => {
