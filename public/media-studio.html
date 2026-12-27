@@ -179,6 +179,13 @@
       </section>
     </div>
   </section>
+  <section class="panel" style="margin-bottom:15px" id="media-self-test">
+    <h2>Media export compatibility self-test</h2>
+    <p class="muted">Records a short synthetic test clip with a generated tone, checks the encoded WebM for both video and audio tracks, and verifies playback metadata. Everything runs locally in this browser; no file is uploaded.</p>
+    <div class="actions"><button id="run-media-self-test" type="button">Run local media self-test</button></div>
+    <p id="media-self-test-status" class="media-status" role="status">Not tested on this device yet. Run this after opening Media Studio on the phone.</p>
+    <p id="media-self-test-details" class="muted"></p>
+  </section>
   <section class="panel" style="margin-bottom:15px">
     <h2>00 · Recurring social video campaign planner</h2>
     <div class="notice">Choose any duration. EPLER AI calculates three video posts per day. This creates a schedule preview only; it does not generate or publish videos.</div>
@@ -267,6 +274,7 @@
 </main>
 <script src="media-studio.js" defer></script>
 <script type="module" src="media-tools.js"></script>
+<script type="module" src="media-diagnostics.js"></script>
 <script type="module" src="media-audio.js"></script>
 <script type="module" src="media-storyboard.js"></script>
 </body></html>
