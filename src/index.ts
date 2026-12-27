@@ -423,7 +423,9 @@ export default {
         const nextProgress = applyMissionAction(steps.length, currentProgress, requested);
         if (!nextProgress) return json({ error: "That step change violates the mission's required order or progress rules." }, 409);
         const payload = { action:requested, baseProgress:currentProgress };
-        const payloadHash = await hashMissionActionPayload(requested, currentProgress);
+        const payloadHash = await hashMissionActionPayload(requested, currentProgress, {
+          ownerId:owner.ownerId, missionId:mission.mission_id, steps
+        });
         const actionId = crypto.randomUUID();
         const now = new Date();
         const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
@@ -471,7 +473,9 @@ export default {
         const steps = parseScopes(mission.steps_json);
         const action = parseMissionActionPayload(envelope.action, steps.length);
         const baseProgress = Array.isArray(envelope.baseProgress) ? validateMissionProgress(envelope.baseProgress, steps.length) : null;
-        if (!action || !baseProgress || await hashMissionActionPayload(action, baseProgress) !== ticket.payload_hash) {
+        if (!action || !baseProgress || await hashMissionActionPayload(action, baseProgress, {
+          ownerId:owner.ownerId, missionId:ticket.mission_id, steps
+        }) !== ticket.payload_hash) {
           return json({ error: "The approval payload failed integrity validation." }, 409);
         }
         const progressRow = await env.MEDIA_DB.prepare(

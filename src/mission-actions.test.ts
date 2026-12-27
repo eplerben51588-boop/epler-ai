@@ -38,7 +38,13 @@ describe("explicitly approved mission step actions", () => {
     const a = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }]);
     const b = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }]);
     const c = await hashMissionActionPayload({ stepIndex:0, state:"skipped", note:"done" }, [{ index:0, state:"pending" }]);
+    const scope = { ownerId:"owner-1", missionId:"mission-1", steps:["review", "approve"] };
+    const scopedA = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }], scope);
+    const changedPlan = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }], { ...scope, steps:["review", "publish"] });
+    const changedOwner = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }], { ...scope, ownerId:"owner-2" });
     expect(a).toBe(b);
     expect(a).not.toBe(c);
+    expect(scopedA).not.toBe(changedPlan);
+    expect(scopedA).not.toBe(changedOwner);
   });
 });
