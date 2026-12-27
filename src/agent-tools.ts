@@ -125,14 +125,16 @@ function executeTool(call: AgentToolCall): AgentToolResult {
 }
 
 /** Deterministic intent selection: the model cannot invent tool names or arguments. */
-export function selectAgentTool(latestUserText: string): AgentToolCall | null {
+export function selectAgentTool(latestUserText: string, defaultTimeZone = "UTC"): AgentToolCall | null {
   const text = latestUserText.trim();
   const convert = text.match(/\bconvert\s+(-?\d+(?:\.\d+)?)\s+([a-z]+)\s+(?:to|into)\s+([a-z]+)\b/i);
   if (convert) return { name:"unit_converter", arguments:{ value:Number(convert[1]), from:convert[2], to:convert[3] } };
 
   if (/\b(what time|current time|what date|today's date|current date)\b/i.test(text)) {
-    const zone = text.match(/\b(?:in|for)\s+([A-Za-z_]+(?:\/[A-Za-z_+-]+)+)\b/);
-    return { name:"current_time", arguments:{ timeZone:zone?.[1] || "UTC" } };
+    const zone = text.match(/\b(?:in|for)\s+([A-Za-z_]+(?:\/[A-Za-z_+-]+)+|Manila|Philippines)\b/i);
+    const requestedZone = zone?.[1] || defaultTimeZone;
+    const timeZone = /^(Manila|Philippines)$/i.test(requestedZone) ? "Asia/Manila" : requestedZone;
+    return { name:"current_time", arguments:{ timeZone } };
   }
 
   if (/\b(count|calculate|compute|evaluate|what is|what's)\b/i.test(text)) {
