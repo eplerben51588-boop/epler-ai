@@ -10,10 +10,12 @@ function element(id, payload) {
   const idBytes = id.length === 8 ? id.match(/../g).map(x => parseInt(x, 16)) : [parseInt(id, 16)];
   return [...idBytes, ...vint(payload.length), ...payload];
 }
-function fixture(types) {
+function fixture(types, unknownSegmentSize = false) {
   const entries = types.map(type => element("ae", element("83", [type])));
   const tracks = element("1654ae6b", entries.flat());
-  const segment = element("18538067", tracks);
+  const segment = unknownSegmentSize
+    ? [...[0x18,0x53,0x80,0x67,0x01,0xff,0xff,0xff,0xff,0xff,0xff], ...tracks]
+    : element("18538067", tracks);
   return new Uint8Array(segment).buffer;
 }
 
@@ -23,6 +25,9 @@ describe("WebM track inspection", () => {
   });
   it("detects silent video output without inventing an audio track", () => {
     expect(getWebmTrackTypes(fixture([1]))).toEqual([1]);
+  });
+  it("handles the unknown-length Segment header used by streaming WebM recorders", () => {
+    expect(getWebmTrackTypes(fixture([1, 2], true))).toEqual([1, 2]);
   });
   it("rejects malformed and truncated containers", () => {
     expect(() => getWebmTrackTypes(new ArrayBuffer(4))).toThrow();
