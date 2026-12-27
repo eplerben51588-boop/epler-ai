@@ -158,6 +158,12 @@ export default {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const owner = await requireSessionOwner(request, env);
       if (owner instanceof Response) return owner;
+      // Live research is opt-in: it contacts only the existing free public indexes.
+      // No records are persisted and no model inference or paid provider is used.
+      if (url.searchParams.get("live") === "1") {
+        const liveResearch = await searchPublicSources("renewable energy storage");
+        return json({ report: runCapabilityBenchmark(new Date(), liveResearch) });
+      }
       return json({ report: runCapabilityBenchmark() });
     }
 

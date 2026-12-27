@@ -4,6 +4,8 @@ import { evaluateAgentResult } from "./agent-evaluation";
 import { recoverMissionProgress } from "./agent-recovery";
 import { validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 import { analyzeResearchEvidence, type PublicResearchResult } from "./agent-research";
+import { buildSavedMemoryContext } from "./chat-memory";
+import { buildKnowledgeContext } from "./knowledge-graph";
 
 export interface BenchmarkCheck {
   id: string;
@@ -21,7 +23,7 @@ export interface BenchmarkCategory {
   reason?: string;
 }
 export interface CapabilityBenchmarkReport {
-  benchmarkVersion: "1.0";
+  benchmarkVersion: "1.1";
   generatedAt: string;
   measuredScore: number | null;
   earnedWeight: number;
@@ -30,27 +32,31 @@ export interface CapabilityBenchmarkReport {
   checksPassed: number;
   checksRun: number;
   categories: BenchmarkCategory[];
+  liveResearch?: { query: string; providers: string[]; records: number; errors: string[] };
   limitations: string[];
 }
 
-const categories: Array<{ id: string; label: string; weight: number }> = [
-  { id: "reasoning", label: "Reasoning & deterministic tools", weight: 20 },
-  { id: "missions", label: "Mission planning & recovery", weight: 20 },
-  { id: "research", label: "Research evidence handling", weight: 15 },
-  { id: "memory", label: "Memory & context handling", weight: 15 },
+const categories = [
+  { id: "reasoning", label: "Reasoning & deterministic tools", weight: 15 },
+  { id: "missions", label: "Mission planning & recovery", weight: 15 },
+  { id: "research", label: "Research evidence handling (fixture tests)", weight: 10 },
+  { id: "memory", label: "Memory recall & context relevance", weight: 10 },
   { id: "security", label: "Safety & permission boundaries", weight: 15 },
+  { id: "live_research", label: "Live public-source retrieval", weight: 10 },
+  { id: "model_independence", label: "Independent model evaluation", weight: 10 },
   { id: "android", label: "Android real-device experience", weight: 15 }
-];
+] as const;
 
 function check(id: string, label: string, passed: boolean, detail: string): BenchmarkCheck {
   return { id, label, passed, detail };
 }
 
 /**
- * Runs deterministic, local capability checks only. It makes no model calls,
- * network requests, database writes, account changes, or external actions.
+ * Runs deterministic local checks. When a live research result is supplied,
+ * it additionally scores public-index retrieval integrity, not factual accuracy.
+ * No model inference, database writes, account changes, or external actions occur here.
  */
-export function runCapabilityBenchmark(now = new Date()): CapabilityBenchmarkReport {
+export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicResearchResult | null = null): CapabilityBenchmarkReport {
   const reasoning: BenchmarkCheck[] = [];
   const percentage = selectAgentTool("What is 15% of 240?");
   const percentageResult = percentage ? executeAgentTool(percentage) : null;
@@ -87,13 +93,27 @@ export function runCapabilityBenchmark(now = new Date()): CapabilityBenchmarkRep
     { role: "user" as const, content: "Latest request: identify the key trade-off." }
   ];
   const compacted = compactChatHistory(history, 100, 2);
+  const memoryContext = buildSavedMemoryContext([
+    { category: "note", title: "Holiday plan", content: "Visit the beach next summer.", updated_at: "2026-12-27T12:00:00.000Z" },
+    { category: "project", title: "EPLER AI development", content: "The EPLER AI Worker uses Cloudflare and the free plan.", updated_at: "2026-12-20T12:00:00.000Z" }
+  ], "Continue the EPLER AI Cloudflare Worker project.");
+  const graphContext = buildKnowledgeContext([
+    { node_type: "report", title: "Battery research", content: "Battery recycling recovers valuable materials." },
+    { node_type: "note", title: "Cooking note", content: "A recipe for soup." }
+  ], "battery recycling");
   const memory = [
     check("latest-request-retained", "Latest user request retention",
       compacted.messages.some(item => item.content.includes("Latest request")),
       "Context compaction preserves the latest user request."),
     check("context-budget", "Context budget enforcement",
       compacted.includedCharacters <= 100 && compacted.includedMessages <= 2,
-      "Compacted context stays within the configured character and message limits.")
+      "Compacted context stays within the configured character and message limits."),
+    check("saved-memory-recall", "Relevant saved-memory retrieval",
+      !!memoryContext && memoryContext.indexOf("EPLER AI development") < memoryContext.indexOf("Holiday plan"),
+      "A project memory relevant to the query ranks ahead of unrelated saved notes."),
+    check("knowledge-graph-recall", "Relevant knowledge-graph retrieval",
+      !!graphContext && graphContext.includes("Battery recycling") && !graphContext.includes("Cooking note"),
+      "Relevant knowledge is included while unrelated graph records are excluded.")
   ];
 
   const validProgress = validateMissionProgress([
@@ -143,26 +163,58 @@ export function runCapabilityBenchmark(now = new Date()): CapabilityBenchmarkRep
     const score = Math.round(category.weight * passed / category.checks.length);
     return { ...category, status: "measured" as const, score };
   });
+
+  const liveCategory: BenchmarkCategory = liveResearch ? (() => {
+    const evidence = analyzeResearchEvidence(liveResearch, liveResearch.query, now);
+    const validLinks = liveResearch.items.filter(item => {
+      try { return new URL(item.url).protocol === "https:"; } catch { return false; }
+    }).length;
+    const datedRecords = liveResearch.items.filter(item => !!item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))).length;
+    const checks = [
+      check("live-provider-response", "Live public-index response", liveResearch.sources.length > 0,
+        liveResearch.sources.length + " of 4 free public indexes returned successfully."),
+      check("live-source-diversity", "Live independent provider diversity", evidence.evidenceCoverage.independentSources >= 2,
+        evidence.evidenceCoverage.independentSources + " independent providers returned records; one provider alone is not independent corroboration."),
+      check("live-link-integrity", "Live HTTPS source links", liveResearch.items.length > 0 && validLinks === liveResearch.items.length,
+        validLinks + " of " + liveResearch.items.length + " retrieved records contain HTTPS links."),
+      check("live-date-metadata", "Live publication-date metadata", datedRecords > 0,
+        datedRecords + " of " + liveResearch.items.length + " records include a parseable publication date.")
+    ];
+    const passed = checks.filter(item => item.passed).length;
+    return { ...categories[5], status: "measured" as const, score: Math.round(categories[5].weight * passed / checks.length), checks };
+  })() : {
+    ...categories[5], status: "unmeasured" as const, score: null, checks: [],
+    reason: "Not run yet. Use the separate live research check to query four free public indexes. It measures retrieval and metadata integrity, not whether the returned claims are true."
+  };
+
+  const modelEvaluation: BenchmarkCategory = {
+    ...categories[6], status: "unmeasured", score: null, checks: [],
+    reason: "Independent model evaluation is not available: specialist roles currently share the same configured Workers AI model/runtime. A mock or a second call to the same model would not prove independent evaluation."
+  };
   const android: BenchmarkCategory = {
-    ...categories[5], status: "unmeasured", score: null, checks: [],
+    ...categories[7], status: "unmeasured", score: null, checks: [],
     reason: "Requires installation and acceptance testing on a physical Android device. A browser or CI build cannot verify camera, overlay, microphone, battery, or device-specific behavior."
   };
-  const measuredWeight = measured.reduce((sum, item) => sum + item.weight, 0);
-  const earnedWeight = measured.reduce((sum, item) => sum + (item.score || 0), 0);
-  const checksRun = measured.reduce((sum, item) => sum + item.checks.length, 0);
-  const checksPassed = measured.reduce((sum, item) => sum + item.checks.filter(row => row.passed).length, 0);
+  const allCategories = [...measured, liveCategory, modelEvaluation, android];
+  const measuredWeight = allCategories.filter(item => item.status === "measured").reduce((sum, item) => sum + item.weight, 0);
+  const earnedWeight = allCategories.filter(item => item.status === "measured").reduce((sum, item) => sum + (item.score || 0), 0);
+  const checksRun = allCategories.reduce((sum, item) => sum + item.checks.length, 0);
+  const checksPassed = allCategories.reduce((sum, item) => sum + item.checks.filter(row => row.passed).length, 0);
 
   return {
-    benchmarkVersion: "1.0",
+    benchmarkVersion: "1.1",
     generatedAt: now.toISOString(),
     measuredScore: measuredWeight ? Math.round(earnedWeight / measuredWeight * 100) : null,
     earnedWeight, measuredWeight, unmeasuredWeight: 100 - measuredWeight,
-    checksPassed, checksRun, categories: [...measured, android],
+    checksPassed, checksRun, categories: allCategories,
+    ...(liveResearch ? { liveResearch: { query: liveResearch.query, providers: liveResearch.sources, records: liveResearch.items.length, errors: liveResearch.errors } } : {}),
     limitations: [
-      "This is a deterministic engineering benchmark, not a general intelligence test or a comparison against fictional assistants.",
-      "The score is calculated only from checks that actually ran. Unmeasured categories are excluded from the measured score.",
-      "Research checks use synthetic fixtures and do not verify live source availability, factual accuracy, or freshness.",
-      "No model inference, live internet research, Android hardware test, or independent human quality review is performed.",
+      "This is an engineering capability benchmark, not a general intelligence test or a comparison against fictional assistants.",
+      "The score is calculated only from categories that actually ran. Unmeasured categories are excluded from the measured score.",
+      "Fixture-based research checks test evidence-handling logic, not live source quality or factual correctness.",
+      "The optional live check tests free-index reachability, provider diversity, HTTPS links, and date metadata; it does not fact-check claims.",
+      "Independent model evaluation remains unmeasured because specialist roles share the same configured model/runtime.",
+      "Android hardware behavior remains unmeasured until a physical device acceptance test is completed.",
       "The benchmark is read-only: it makes no external actions, account changes, database writes, or deployments."
     ]
   };

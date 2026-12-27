@@ -1,6 +1,7 @@
 const statusBox = document.getElementById("status");
 const runButton = document.getElementById("run");
 const refreshButton = document.getElementById("refresh");
+const liveButton = document.getElementById("live");
 
 function setStatus(message) { statusBox.textContent = message; }
 
@@ -9,7 +10,7 @@ function render(report) {
   document.getElementById("coverage").textContent = report.measuredWeight + "%";
   document.getElementById("checks").textContent = report.checksPassed + "/" + report.checksRun;
   document.getElementById("unmeasured").textContent = report.unmeasuredWeight + "%";
-  document.getElementById("generated").textContent = "Run " + report.benchmarkVersion + " · " + new Date(report.generatedAt).toLocaleString();
+  document.getElementById("generated").textContent = "Run " + report.benchmarkVersion + " · " + new Date(report.generatedAt).toLocaleString() + (report.liveResearch ? " · Live query: " + report.liveResearch.query : "");
   const categories = document.getElementById("categories");
   categories.replaceChildren();
   for (const category of report.categories) {
@@ -65,15 +66,16 @@ function render(report) {
     li.textContent = item;
     list.append(li);
   }
-  setStatus("Benchmark finished. " + report.checksPassed + " of " + report.checksRun + " deterministic checks passed.");
+  setStatus("Benchmark finished. " + report.checksPassed + " of " + report.checksRun + " checks passed. " + (report.liveResearch ? "Live research retrieval was tested against " + report.liveResearch.providers.length + " free indexes." : "Live research retrieval was not run."));
 }
 
-async function run() {
+async function run(includeLive = false) {
   runButton.disabled = true;
   refreshButton.disabled = true;
-  setStatus("Running read-only capability checks…");
+  liveButton.disabled = true;
+  setStatus(includeLive ? "Querying free public research indexes…" : "Running read-only local capability checks…");
   try {
-    const response = await fetch("/api/agent/benchmark", { method: "GET", cache: "no-store", headers: { accept: "application/json" } });
+    const response = await fetch("/api/agent/benchmark" + (includeLive ? "?live=1" : ""), { method: "GET", cache: "no-store", headers: { accept: "application/json" } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Benchmark request failed (" + response.status + ").");
     render(data.report);
@@ -82,7 +84,9 @@ async function run() {
   } finally {
     runButton.disabled = false;
     refreshButton.disabled = false;
+    liveButton.disabled = false;
   }
 }
 runButton.addEventListener("click", run);
-refreshButton.addEventListener("click", run);
+refreshButton.addEventListener("click", () => run(false));
+liveButton.addEventListener("click", () => run(true));
