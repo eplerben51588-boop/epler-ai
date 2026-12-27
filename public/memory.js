@@ -199,6 +199,9 @@ document.getElementById("performance-review-form")?.addEventListener("submit",as
     performanceReviewStatus.textContent="Review saved. Rubric score: "+result.evaluation.score+"/100. This records your assessment only.";
     await loadPerformance();
 
+
+  }catch(error){performanceReviewStatus.textContent=error.message;}
+});
 const improvementForm=document.getElementById("improvement-form");
 const improvementStatus=document.getElementById("improvement-status");
 const improvementItems=document.getElementById("improvement-items");
@@ -267,6 +270,4 @@ improvementForm?.addEventListener("submit",async event=>{
 document.getElementById("improvement-refresh")?.addEventListener("click",loadImprovements);
 loadImprovements();
 
-  }catch(error){performanceReviewStatus.textContent=error.message;}
-});
 loadPerformance();
