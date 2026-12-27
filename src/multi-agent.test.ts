@@ -26,13 +26,42 @@ describe("multi-agent orchestration", () => {
       .mockResolvedValueOnce("Plan: break work into safe stages.")
       .mockResolvedValueOnce("Analysis: identify dependencies and assumptions.")
       .mockResolvedValueOnce("Review: require permission and verify tests.")
-      .mockResolvedValueOnce("Here is the coordinated result.");
+      .mockResolvedValueOnce("Here is the coordinated result.")
+      .mockResolvedValueOnce("VERDICT: PASS\\nNo material defects found.");
     const result = await runMultiAgentTask(task, runner);
-    expect(runner).toHaveBeenCalledTimes(4);
+    expect(runner).toHaveBeenCalledTimes(5);
     expect(result.answer).toBe("Here is the coordinated result.");
-    expect(result.specialists.map(item => item.role)).toEqual(["planner", "analyst", "security_quality"]);
+    expect(result.specialists.map(item => item.role)).toEqual(["planner", "analyst", "security_quality", "critic"]);
     expect(runner.mock.calls[0][1]).toBe(480);
-    expect(runner.mock.calls[3][1]).toBe(1200);
+    expect(runner.mock.calls[3][1]).toBe(1_200);
+    expect(runner.mock.calls[4][1]).toBe(360);
+  });
+
+
+  it("repairs a draft once when the critic finds a material defect", async () => {
+    const runner = vi.fn()
+      .mockResolvedValueOnce("Plan")
+      .mockResolvedValueOnce("Analysis")
+      .mockResolvedValueOnce("Security review")
+      .mockResolvedValueOnce("Draft answer with an unsupported claim.")
+      .mockResolvedValueOnce("VERDICT: REVISE\\nRemove the unsupported claim.")
+      .mockResolvedValueOnce("Corrected answer with the unsupported claim removed.");
+    const result = await runMultiAgentTask(task, runner);
+    expect(runner).toHaveBeenCalledTimes(6);
+    expect(result.answer).toBe("Corrected answer with the unsupported claim removed.");
+    expect(result.specialists.find(item => item.role === "critic")?.output).toContain("VERDICT: REVISE");
+  });
+
+  it("does not add a repair call when the critic passes the draft", async () => {
+    const runner = vi.fn()
+      .mockResolvedValueOnce("Plan")
+      .mockResolvedValueOnce("Analysis")
+      .mockResolvedValueOnce("Security review")
+      .mockResolvedValueOnce("Draft answer")
+      .mockResolvedValueOnce("VERDICT: PASS\\nNo material defects.");
+    const result = await runMultiAgentTask(task, runner);
+    expect(runner).toHaveBeenCalledTimes(5);
+    expect(result.answer).toBe("Draft answer");
   });
 
   it("fails closed if a specialist call fails rather than pretending the task succeeded", async () => {
