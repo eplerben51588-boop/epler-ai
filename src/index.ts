@@ -38,6 +38,7 @@ import { recoverMissionProgress } from "./agent-recovery";
 import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluation";
 import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
 import { listAgentResponseObservations, recordAgentResponseObservation } from "./agent-observations";
+import { buildAgentPerformanceReport } from "./agent-performance";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { compactChatHistory } from "./agent-context";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
@@ -148,6 +149,26 @@ export default {
       } catch (error) {
         console.error("EPLER agent evaluation history operation failed:", error);
         return json({ error: "Agent evaluation history is temporarily unavailable." }, 503);
+      }
+    }
+
+    if (url.pathname === "/api/agent/performance") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Agent performance storage is unavailable." }, 503);
+      try {
+        const requestedWindow = Number(url.searchParams.get("days") || "30");
+        const windowDays = Number.isFinite(requestedWindow) ? Math.max(1, Math.min(90, Math.floor(requestedWindow))) : 30;
+        const [observations, evaluations] = await Promise.all([
+          listAgentResponseObservations(env.MEDIA_DB, owner.ownerId, 50),
+          listAgentEvaluations(env.MEDIA_DB, owner.ownerId, 50)
+        ]);
+        const report = buildAgentPerformanceReport(observations, evaluations, new Date(), windowDays);
+        return json({ report });
+      } catch (error) {
+        console.error("EPLER agent performance report failed:", error);
+        return json({ error: "Agent performance report is temporarily unavailable." }, 503);
       }
     }
 
