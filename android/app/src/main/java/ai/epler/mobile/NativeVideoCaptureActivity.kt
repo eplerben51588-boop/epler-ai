@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
@@ -109,9 +110,14 @@ class NativeVideoCaptureActivity : ComponentActivity() {
                 val provider = providerFuture.get()
                 val selector = CameraSelector.DEFAULT_BACK_CAMERA
                 val cameraInfo = provider.getCameraInfo(selector)
-                stabilizationSupported = Recorder.getVideoCapabilities(cameraInfo).isStabilizationSupported
+                val capabilities = Recorder.getVideoCapabilities(cameraInfo)
+                stabilizationSupported = capabilities.isStabilizationSupported
+                val supportedQualities = capabilities.getSupportedQualities(DynamicRange.SDR)
+                val selectedQuality = listOf(Quality.FHD, Quality.HD, Quality.SD)
+                    .firstOrNull { supportedQualities.contains(it) }
+                    ?: Quality.HIGHEST
                 val recorder = Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(Quality.FHD))
+                    .setQualitySelector(QualitySelector.from(selectedQuality))
                     .build()
                 val captureBuilder = VideoCapture.Builder(recorder)
                 if (stabilizationSupported) captureBuilder.setVideoStabilizationEnabled(true)
@@ -122,7 +128,7 @@ class NativeVideoCaptureActivity : ComponentActivity() {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, selector, preview, videoCapture)
                 status.text = if (stabilizationSupported) {
-                    "CameraX reports video stabilization supported. Stabilization requested for capture. Output saves to your gallery."
+                    "CameraX reports video stabilization supported. Stabilization requested for capture at ${selectedQuality}. Output saves to your gallery."
                 } else {
                     "This camera does not report CameraX video stabilization support. Recording will use normal capture."
                 }
