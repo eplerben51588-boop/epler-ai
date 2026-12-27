@@ -42,4 +42,37 @@ describe("free multi-index public research", () => {
     expect(result.items).toHaveLength(1);
     expect(result.errors).toHaveLength(3);
   });
+
+  it("ranks relevant dated scholarly evidence and reports coverage", () => {
+    const result: PublicResearchResult = { ok:true, query:"solar cell efficiency", sources:["Crossref","Wikipedia"], errors:[],
+      items:[
+        {source:"Wikipedia",title:"Solar cells",snippet:"Solar cell efficiency converts sunlight into electricity.",url:"https://en.wikipedia.org/wiki/Solar_cell"},
+        {source:"Crossref",title:"Solar cell efficiency measurements",snippet:"Solar cell efficiency reached 26% in laboratory measurements.",url:"https://doi.org/10.1234/solar",publishedAt:"2026-01-01"}
+      ]};
+    const analysis=analyzeResearchEvidence(result,"solar cell efficiency",new Date("2026-12-01T00:00:00Z"));
+    expect(analysis.rankedItems[0].source).toBe("Crossref");
+    expect(analysis.rankedItems[0].freshnessScore).not.toBeNull();
+    expect(analysis.evidenceCoverage).toMatchObject({total:2,independentSources:2,scholarlySources:1,datedItems:1});
+  });
+
+  it("deduplicates repeated URLs and flags numeric differences as potential disagreements", () => {
+    const result: PublicResearchResult = { ok:true, query:"solar efficiency", sources:["Crossref","Europe PMC"], errors:[],
+      items:[
+        {source:"Crossref",title:"Solar panel efficiency results",snippet:"Solar panel efficiency reached 22% in tests.",url:"https://doi.org/10.1234/a"},
+        {source:"Europe PMC",title:"Solar panel efficiency results",snippet:"Solar panel efficiency reached 25% in tests.",url:"https://doi.org/10.1234/b"},
+        {source:"Crossref",title:"Duplicate record",snippet:"Same record.",url:"https://doi.org/10.1234/a"}
+      ]};
+    const analysis=analyzeResearchEvidence(result);
+    expect(analysis.rankedItems).toHaveLength(2);
+    expect(analysis.duplicateGroups).toHaveLength(1);
+    expect(analysis.potentialDisagreements).toHaveLength(1);
+    expect(analysis.potentialDisagreements[0].note).toContain("not proof of contradiction");
+  });
+
+  it("does not invent freshness when dates are missing or malformed", () => {
+    const result: PublicResearchResult = {ok:true,query:"test query",sources:["Wikipedia"],errors:[],
+      items:[{source:"Wikipedia",title:"Test topic",snippet:"A useful test topic.",url:"https://example.org",publishedAt:"unknown"}]};
+    expect(analyzeResearchEvidence(result).rankedItems[0].freshnessScore).toBeNull();
+  });
+
 });
