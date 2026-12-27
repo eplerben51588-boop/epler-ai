@@ -900,7 +900,8 @@ function mediaSignatureMatches(bytes: Uint8Array, type: string): boolean {
   if (type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
   if (type === "video/mp4") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp";
   if (type === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-  if (AGENT_TEXT_FILE_TYPES.has(type)) return decodeAgentTextFile(bytes, type) !== null;\n  if (type === "application/pdf") return bytes.length >= 8 && String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
+  if (AGENT_TEXT_FILE_TYPES.has(type)) return decodeAgentTextFile(bytes, type) !== null;
+  if (type === "application/pdf") return bytes.length >= 8 && String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
   return false;
 }
 
@@ -928,8 +929,9 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
     const declaredLength = Number(request.headers.get("content-length") || "0");
     const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     const isTextDocument = AGENT_TEXT_FILE_TYPES.has(contentType);
-    const uploadLimit = isTextDocument ? MAX_AGENT_TEXT_FILE_BYTES : MAX_MEDIA_ASSET_BYTES;
-    if (declaredLength > uploadLimit) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : "Media file exceeds the 8 MB limit." }, 413);
+    const isPdfDocument = contentType === "application/pdf";
+    const uploadLimit = isTextDocument ? MAX_AGENT_TEXT_FILE_BYTES : isPdfDocument ? MAX_AGENT_PDF_FILE_BYTES : MAX_MEDIA_ASSET_BYTES;
+    if (declaredLength > uploadLimit) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : isPdfDocument ? "PDF documents are limited to 2 MB." : "Media file exceeds the 8 MB limit." }, 413);
     if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, WebM, TXT, Markdown, CSV, JSON, and PDF." }, 415);
     const bytes = await readBoundedBody(request, uploadLimit);
     if (!bytes) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : isPdfDocument ? "PDF documents are limited to 2 MB." : "Media file must be between 1 byte and 8 MB." }, 413);
@@ -1071,15 +1073,23 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         const record = await env.MEDIA_DB.prepare(
           "SELECT object_key, filename, content_type, size_bytes FROM media_assets WHERE asset_id = ? AND owner_id = ? LIMIT 1"
         ).bind(assetId, owner.ownerId).first<{ object_key:string; filename:string; content_type:string; size_bytes:number }>();
-        if (!record || !AGENT_TEXT_FILE_TYPES.has(record.content_type) || record.size_bytes > MAX_AGENT_TEXT_FILE_BYTES) {
-          return json({ error: "One attached file is unavailable, unsupported, or too large. Attach TXT, Markdown, CSV, or JSON files up to 64 KB each." }, 404);
+        const supportedText = !!record && AGENT_TEXT_FILE_TYPES.has(record.content_type) && record.size_bytes <= MAX_AGENT_TEXT_FILE_BYTES;
+        const supportedPdf = !!record && record.content_type === "application/pdf" && record.size_bytes <= MAX_AGENT_PDF_FILE_BYTES;
+        if (!record || !AGENT_FILE_TYPES.has(record.content_type) || (!supportedText && !supportedPdf)) {
+          return json({ error: "One attached file is unavailable, unsupported, or too large. Attach text files up to 64 KB or PDFs up to 2 MB." }, 404);
         }
         const object = await env.MEDIA_BUCKET.get(record.object_key);
         if (!object) return json({ error: "An attached file could not be retrieved." }, 404);
         const bytes = new Uint8Array(await object.arrayBuffer());
-        const content = decodeAgentTextFile(bytes, record.content_type);
-        if (content === null) return json({ error: "An attached file is not valid UTF-8 text." }, 415);
-        attachedFiles.push({ assetId, filename:record.filename, contentType:record.content_type, content });
+        if (record.content_type === "application/pdf") {
+          const extracted = await decodeAgentPdfFile(bytes);
+          if (!extracted) return json({ error: "An attached PDF is malformed, encrypted, or could not be safely parsed." }, 415);
+          attachedFiles.push({ assetId, filename:record.filename, contentType:record.content_type, ...extracted });
+        } else {
+          const content = decodeAgentTextFile(bytes, record.content_type);
+          if (content === null) return json({ error: "An attached file is not valid UTF-8 text." }, 415);
+          attachedFiles.push({ assetId, filename:record.filename, contentType:record.content_type, content });
+        }
       }
     }
 
