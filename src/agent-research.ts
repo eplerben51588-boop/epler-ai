@@ -5,7 +5,8 @@ export interface PublicResearchResult { ok: boolean; query: string; items: Publi
 const MAX_QUERY_CHARS = 160;
 const MAX_SNIPPET_CHARS = 650;
 const SOURCE_TIMEOUT_MS = 8_000;
-const SAFE_SOURCES: PublicResearchSource[] = ["Wikipedia", "Crossref", "arXiv", "Europe PMC"];\nconst SOURCE_BASE_RELIABILITY: Record<PublicResearchSource, number> = { Wikipedia:55, Crossref:90, "arXiv":82, "Europe PMC":92 };
+const SAFE_SOURCES: PublicResearchSource[] = ["Wikipedia", "Crossref", "arXiv", "Europe PMC"];
+const SOURCE_BASE_RELIABILITY: Record<PublicResearchSource, number> = { Wikipedia:55, Crossref:90, "arXiv":82, "Europe PMC":92 };
 
 function cleanText(value: string, maximum = MAX_SNIPPET_CHARS): string {
   return value.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
