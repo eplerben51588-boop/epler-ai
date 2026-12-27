@@ -585,7 +585,10 @@ async function sendMessage() {
     assistantParagraph = renderMessage("assistant", "");
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Epler-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+      },
       body: JSON.stringify({ messages: chatHistory }),
       signal: requestController.signal
     });
