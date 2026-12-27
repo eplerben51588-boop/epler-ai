@@ -637,6 +637,28 @@ function setupDashboardControls() {
   let activeCategory = "all";
   let favoritesOnly = false;
 
+  // Owner-local Mission Control layout: visibility and order never grant permissions.
+  const layoutKey = "epler.dashboard.layout.v1";
+  const defaultOrder = cards.slice();
+  let hiddenModules = new Set();
+  try {
+    const savedLayout = JSON.parse(localStorage.getItem(layoutKey) || "null");
+    if (savedLayout && typeof savedLayout === "object") {
+      if (Array.isArray(savedLayout.hidden)) hiddenModules = new Set(savedLayout.hidden.filter((value) => typeof value === "string"));
+      if (Array.isArray(savedLayout.order)) {
+        const byHref = new Map(cards.map((card) => [card.querySelector(".dashboard-tile")?.getAttribute("href"), card]));
+        const ordered = savedLayout.order.map((href) => byHref.get(href)).filter(Boolean);
+        for (const card of cards) if (!ordered.includes(card)) ordered.push(card);
+        cards.splice(0, cards.length, ...ordered);
+        if (grid) grid.append(...cards, empty);
+      }
+    }
+  } catch { hiddenModules = new Set(); }
+  for (const card of cards) {
+    const href = card.querySelector(".dashboard-tile")?.getAttribute("href");
+    card.dataset.layoutHidden = String(Boolean(href && hiddenModules.has(href)));
+  }
+
   const applyFilters = () => {
     const query = search?.value.trim().toLocaleLowerCase() || "";
     let visible = 0;
@@ -646,7 +668,7 @@ function setupDashboardControls() {
       const matchesQuery = !query || card.textContent.toLocaleLowerCase().includes(query);
       const matchesCategory = activeCategory === "all" || card.dataset.category === activeCategory;
       const matchesFavorite = !favoritesOnly || favorites.has(key);
-      const show = matchesQuery && matchesCategory && matchesFavorite;
+      const show = card.dataset.layoutHidden !== "true" && matchesQuery && matchesCategory && matchesFavorite;
       card.hidden = !show;
       if (show) visible += 1;
     }
@@ -835,6 +857,78 @@ function setupDashboardControls() {
       applyFilters();
       search.blur();
     }
+  });
+
+  // Accessible layout editor uses move controls instead of drag-only interaction.
+  const layoutDialog = document.getElementById("epler-layout-dialog");
+  const layoutList = document.getElementById("layout-customizer-list");
+  const openLayout = document.getElementById("open-layout-customizer");
+  const closeLayout = document.getElementById("close-layout-customizer");
+  const saveLayout = document.getElementById("save-dashboard-layout");
+  const resetLayout = document.getElementById("reset-dashboard-layout");
+  const getHref = (card) => card.querySelector(".dashboard-tile")?.getAttribute("href") || "";
+  const persistLayout = () => {
+    try {
+      localStorage.setItem(layoutKey, JSON.stringify({ order: cards.map(getHref), hidden: cards.filter((card) => card.dataset.layoutHidden === "true").map(getHref) }));
+    } catch { /* Layout remains active for this page session if storage is blocked. */ }
+  };
+  const renderLayoutEditor = () => {
+    if (!layoutList) return;
+    layoutList.replaceChildren();
+    cards.forEach((card, index) => {
+      const href = getHref(card);
+      const title = card.querySelector(".tile-title")?.textContent?.trim() || href;
+      const row = document.createElement("div");
+      row.className = "layout-row";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = card.dataset.layoutHidden !== "true";
+      checkbox.id = "layout-visible-" + index;
+      checkbox.addEventListener("change", () => {
+        card.dataset.layoutHidden = String(!checkbox.checked);
+        applyFilters();
+      });
+      const label = document.createElement("label");
+      label.htmlFor = checkbox.id;
+      label.textContent = title;
+      const up = document.createElement("button");
+      up.type = "button"; up.className = "layout-move"; up.textContent = "↑";
+      up.setAttribute("aria-label", "Move " + title + " up"); up.disabled = index === 0;
+      up.addEventListener("click", () => moveCard(index, -1));
+      const down = document.createElement("button");
+      down.type = "button"; down.className = "layout-move"; down.textContent = "↓";
+      down.setAttribute("aria-label", "Move " + title + " down"); down.disabled = index === cards.length - 1;
+      down.addEventListener("click", () => moveCard(index, 1));
+      row.append(checkbox, label, up, down);
+      layoutList.append(row);
+    });
+  };
+  const moveCard = (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= cards.length) return;
+    [cards[index], cards[target]] = [cards[target], cards[index]];
+    if (grid) grid.append(...cards, empty);
+    renderLayoutEditor();
+    applyFilters();
+  };
+  openLayout?.addEventListener("click", () => {
+    if (!layoutDialog?.showModal) return;
+    renderLayoutEditor();
+    layoutDialog.showModal();
+  });
+  closeLayout?.addEventListener("click", () => layoutDialog?.close());
+  layoutDialog?.addEventListener("click", (event) => { if (event.target === layoutDialog) layoutDialog.close(); });
+  saveLayout?.addEventListener("click", () => {
+    persistLayout();
+    layoutDialog?.close();
+    openLayout?.focus();
+  });
+  resetLayout?.addEventListener("click", () => {
+    cards.splice(0, cards.length, ...defaultOrder);
+    for (const card of cards) card.dataset.layoutHidden = "false";
+    if (grid) grid.append(...cards, empty);
+    renderLayoutEditor();
+    applyFilters();
   });
 
   syncFavoriteButtons();
