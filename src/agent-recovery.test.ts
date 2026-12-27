@@ -28,6 +28,12 @@ describe("safe mission recovery", () => {
     expect(result.progress[1].note).toContain("inspect the external result");
   });
 
+  it("accepts an existing mission-level approval when no separate expiry is defined", () => {
+    const result = recoverMissionProgress([{ index: 0, state: "pending" }], "approved", null, now);
+    expect(result.disposition).toBe("ready");
+    expect(result.resumableStepIndex).toBe(0);
+  });
+
   it("blocks missing, denied, expired, and malformed approvals", () => {
     const progress = [{ index: 0, state: "pending" as const }];
     expect(recoverMissionProgress(progress, "pending", null, now).disposition).toBe("blocked");
