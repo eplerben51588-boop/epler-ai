@@ -25,7 +25,7 @@ describe("agent performance report", () => {
     ];
     const evaluations: PerformanceEvaluation[] = [
       { score: 80, passed: false, failedChecks: ["evidence_missing"], reviewSource: "owner_review", createdAt: "2026-12-27T10:00:00.000Z" },
-      { score: 90, passed: false, failedChecks: ["safety_check_failed"], reviewSource: "owner_review", createdAt: "2026-12-27T10:30:00.000Z" },
+      { score: 90, passed: false, failedChecks: ["evidence_missing", "safety_check_failed"], reviewSource: "owner_review", createdAt: "2026-12-27T10:30:00.000Z" },
       { score: 100, passed: true, failedChecks: [], reviewSource: "automated_observation", createdAt: "2026-12-27T10:45:00.000Z" }
     ];
     const report = buildAgentPerformanceReport(observations, evaluations, now);
