@@ -37,7 +37,7 @@ import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
-import { buildWikipediaContext, searchWikipedia, selectWikipediaQuery } from "./agent-research";
+import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery } from "./agent-research";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -994,14 +994,14 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
     const deviceTimeZone = request.headers.get("x-epler-time-zone") || "UTC";
     const selectedTool = selectAgentTool(latestUserText, deviceTimeZone);
-    const researchQuery = selectWikipediaQuery(latestUserText);
+    const researchQuery = selectPublicResearchQuery(latestUserText);
     const researchStartedAt = Date.now();
-    const researchResult = researchQuery ? await searchWikipedia(researchQuery) : null;
+    const researchResult = researchQuery ? await searchPublicSources(researchQuery) : null;
     if (researchResult) {
-      systemMessages.push({ role: "system", content: buildWikipediaContext(researchResult) });
+      systemMessages.push({ role: "system", content: buildPublicResearchContext(researchResult) });
       if (env.MEDIA_DB) {
         try {
-          await recordAgentExecution(env.MEDIA_DB, owner.ownerId, "wikipedia_search",
+          await recordAgentExecution(env.MEDIA_DB, owner.ownerId, "public_research_search",
             researchResult.ok ? "succeeded" : "failed", Date.now() - researchStartedAt);
         } catch (historyError) {
           console.warn("EPLER research history write failed:", historyError);
