@@ -45,7 +45,16 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <div id="performance-summary" class="knowledge-grid" aria-live="polite"></div>
 <h3>Recurring review failures</h3><div id="performance-failures" class="knowledge-grid" aria-live="polite"></div>
 <h3>Suggested improvements</h3><div id="performance-recommendations" class="knowledge-grid" aria-live="polite"></div>
-<h3>Submit an owner quality review</h3>
+<h3>Controlled improvement cycle</h3>
+<p class="help">Turn a performance finding into a tracked proposal. Approval, testing, and the retain/rollback decision are recorded separately. This tracker never edits code or deploys.</p>
+<form id="improvement-form">
+<label for="improvement-title">Proposal title</label><input id="improvement-title" maxlength="120" required placeholder="e.g. Improve research source reliability">
+<label for="improvement-weakness">Observed weakness</label><textarea id="improvement-weakness" maxlength="1000" required placeholder="Describe the measurable issue."></textarea>
+<label for="improvement-change">Proposed change</label><textarea id="improvement-change" maxlength="2000" required placeholder="Describe a small, reversible code or configuration change."></textarea>
+<label for="improvement-criteria">Acceptance criteria</label><textarea id="improvement-criteria" maxlength="1000" required placeholder="Specify tests and expected outcomes."></textarea>
+<div class="actions"><button type="submit">Save proposal as draft</button><button class="secondary" id="improvement-refresh" type="button">Refresh proposals</button></div>
+</form><div class="status" id="improvement-status" role="status">Sign in to manage improvement proposals.</div>
+<div id="improvement-items" class="knowledge-grid" aria-live="polite"></div>\n<h3>Submit an owner quality review</h3>
 <p class="help">Check each item only if it passed in the response or task you are reviewing. This is your assessment, not an automatic AI score.</p>
 <form id="performance-review-form">
 <label><input type="checkbox" name="answered"> The request was answered.</label>
