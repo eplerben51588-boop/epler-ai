@@ -955,11 +955,13 @@ async function handleMediaAssets(request: Request, env: Env, url: URL): Promise<
 
   if (url.pathname === "/api/media/assets" && request.method === "POST") {
     const declaredLength = Number(request.headers.get("content-length") || "0");
-    if (declaredLength > MAX_MEDIA_ASSET_BYTES) return json({ error: "Media file exceeds the 8 MB limit." }, 413);
     const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, and WebM." }, 415);
-    const bytes = await readBoundedBody(request, MAX_MEDIA_ASSET_BYTES);
-    if (!bytes) return json({ error: "Media file must be between 1 byte and 8 MB." }, 413);
+    const isTextDocument = AGENT_TEXT_FILE_TYPES.has(contentType);
+    const uploadLimit = isTextDocument ? MAX_AGENT_TEXT_FILE_BYTES : MAX_MEDIA_ASSET_BYTES;
+    if (declaredLength > uploadLimit) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : "Media file exceeds the 8 MB limit." }, 413);
+    if (!ALLOWED_MEDIA_TYPES.has(contentType)) return json({ error: "Supported formats: JPEG, PNG, WebP, MP4, WebM, TXT, Markdown, CSV, and JSON." }, 415);
+    const bytes = await readBoundedBody(request, uploadLimit);
+    if (!bytes) return json({ error: isTextDocument ? "Text documents are limited to 64 KB." : "Media file must be between 1 byte and 8 MB." }, 413);
     if (bytes.byteLength === 0) return json({ error: "Media file must not be empty." }, 400);
     if (!mediaSignatureMatches(bytes, contentType)) return json({ error: "File content does not match its declared media type." }, 415);
 
