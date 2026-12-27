@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { analyzeResearchEvidence, buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery, type PublicResearchResult } from "./agent-research";
+import { analyzeResearchEvidence, buildPublicResearchContext, buildPublicResearchReport, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery, type PublicResearchResult } from "./agent-research";
 
 describe("free multi-index public research", () => {
   it("selects explicit research commands without hijacking ordinary chat", () => {
@@ -75,6 +75,32 @@ describe("free multi-index public research", () => {
     const result: PublicResearchResult = {ok:true,query:"test query",sources:["Wikipedia"],errors:[],
       items:[{source:"Wikipedia",title:"Test topic",snippet:"A useful test topic.",url:"https://example.org",publishedAt:"unknown"}]};
     expect(analyzeResearchEvidence(result).rankedItems[0].freshnessScore).toBeNull();
+  });
+
+
+  it("builds a structured, cited report with explicit limitations and verification steps", () => {
+    const result: PublicResearchResult = {
+      ok:true, query:"solar cell efficiency", sources:["Crossref","Wikipedia"], errors:["arXiv: timeout"],
+      items:[
+        {source:"Crossref",title:"Solar cell efficiency measurements",snippet:"Solar cell efficiency reached 26% in laboratory measurements.",url:"https://doi.org/10.1234/solar",publishedAt:"2026-01-01"},
+        {source:"Wikipedia",title:"Solar cells",snippet:"Solar cell efficiency converts sunlight into electricity.",url:"https://en.wikipedia.org/wiki/Solar_cell"}
+      ]
+    };
+    const report=buildPublicResearchReport(result);
+    expect(report.title).toContain("solar cell efficiency");
+    expect(report.findings[0].citation).toMatch(/^https:\/\//);
+    expect(report.coverage.total).toBe(2);
+    expect(report.limitations.some(item=>item.includes("Unavailable indexes"))).toBe(true);
+    expect(report.nextVerificationSteps.length).toBeGreaterThanOrEqual(3);
+    expect(report.executiveSummary).toContain("not independently established facts");
+    expect(buildPublicResearchContext(result)).toContain("STRUCTURED REPORT OUTLINE");
+  });
+
+  it("does not fabricate conclusions when no sources return records", () => {
+    const report=buildPublicResearchReport({ok:false,query:"empty query",items:[],sources:[],errors:["Crossref: timeout"]});
+    expect(report.findings).toHaveLength(0);
+    expect(report.executiveSummary).toContain("No usable records");
+    expect(report.limitations.some(item=>item.includes("No records were retrieved"))).toBe(true);
   });
 
 });
