@@ -184,11 +184,7 @@ jobs:
             network_ready=false
             # Keep the polling loop on one physical line: the emulator action executes script lines separately.
             for attempt in $(seq 1 30); do if adb shell dumpsys connectivity | grep -q 'VALIDATED'; then network_ready=true; echo "Android emulator reports a validated internet network."; break; fi; echo "Waiting for Android emulator internet validation (attempt $attempt/30)..."; sleep 2; done
-            if [ "$network_ready" != true ]; then
-              adb shell dumpsys connectivity
-              echo "Android emulator never reached a validated internet state."
-              exit 1
-            fi
+            if [ "$network_ready" != true ]; then adb shell dumpsys connectivity; echo "Android emulator never reached a validated internet state."; exit 1; fi
             adb logcat -c
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
