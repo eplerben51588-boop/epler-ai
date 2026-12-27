@@ -1,5 +1,6 @@
 import { getTransitionState } from "./media-transition-core.js";
 import { enhanceImagePixels } from "./media-image-core.js";
+import { calculateCenteredCrop } from "./media-image-transform.js";
 /* EPLER AI Media Tools — free-only image inference and local browser media processing. */
 (() => {
   "use strict";
@@ -37,18 +38,31 @@ import { enhanceImagePixels } from "./media-image-core.js";
   // Local photo adjustments.
   const photoCanvas=byId("photo-canvas"), photoCtx=photoCanvas.getContext("2d",{willReadFrequently:true});
   let photoImage=null, photoName="photo";
+  let photoQuarterTurns=0, photoFlipX=false;
   function renderPhoto(){
     if(!photoImage)return;
     const max=2048,scale=Math.min(1,max/Math.max(photoImage.naturalWidth,photoImage.naturalHeight));
-    photoCanvas.width=Math.max(1,Math.round(photoImage.naturalWidth*scale));
-    photoCanvas.height=Math.max(1,Math.round(photoImage.naturalHeight*scale));
+    const baseWidth=Math.max(1,Math.round(photoImage.naturalWidth*scale));
+    const baseHeight=Math.max(1,Math.round(photoImage.naturalHeight*scale));
+    const swapped=Math.abs(photoQuarterTurns)%2===1;
+    const orientedWidth=swapped?baseHeight:baseWidth,orientedHeight=swapped?baseWidth:baseHeight;
+    const oriented=document.createElement("canvas");oriented.width=orientedWidth;oriented.height=orientedHeight;
+    const orientedCtx=oriented.getContext("2d");
+    orientedCtx.translate(orientedWidth/2,orientedHeight/2);
+    orientedCtx.rotate(photoQuarterTurns*Math.PI/2);
+    orientedCtx.scale(photoFlipX?-1:1,1);
+    orientedCtx.drawImage(photoImage,-baseWidth/2,-baseHeight/2,baseWidth,baseHeight);
+    const cropValue=byId("photo-crop").value;
+    const ratio=cropValue==="original"?null:Number(cropValue);
+    const crop=calculateCenteredCrop(orientedWidth,orientedHeight,ratio);
+    photoCanvas.width=Math.max(1,Math.round(crop.width));photoCanvas.height=Math.max(1,Math.round(crop.height));
     const b=byId("photo-brightness").value,c=byId("photo-contrast").value,s=byId("photo-saturation").value;
     const sharp=Number(byId("photo-sharpness").value)/100,denoise=Number(byId("photo-denoise").value)/100;
     byId("photo-brightness-value").textContent=b+"%";byId("photo-contrast-value").textContent=c+"%";byId("photo-saturation-value").textContent=s+"%";
     byId("photo-sharpness-value").textContent=Math.round(sharp*100)+"%";byId("photo-denoise-value").textContent=Math.round(denoise*100)+"%";
     photoCtx.clearRect(0,0,photoCanvas.width,photoCanvas.height);
     photoCtx.filter="brightness("+b+"%) contrast("+c+"%) saturate("+s+"%)";
-    photoCtx.drawImage(photoImage,0,0,photoCanvas.width,photoCanvas.height);photoCtx.filter="none";
+    photoCtx.drawImage(oriented,crop.x,crop.y,crop.width,crop.height,0,0,photoCanvas.width,photoCanvas.height);photoCtx.filter="none";
     if(sharp>0||denoise>0){
       const blurred=document.createElement("canvas");blurred.width=photoCanvas.width;blurred.height=photoCanvas.height;
       const blurCtx=blurred.getContext("2d",{willReadFrequently:true});
@@ -68,6 +82,16 @@ import { enhanceImagePixels } from "./media-image-core.js";
     image.onerror=()=>{URL.revokeObjectURL(url);setStatus("photo-status","The selected image could not be decoded.");};image.src=url;
   });
   ["photo-brightness","photo-contrast","photo-saturation","photo-sharpness","photo-denoise"].forEach(id=>byId(id).addEventListener("input",renderPhoto));
+  byId("photo-crop").addEventListener("change",renderPhoto);
+  byId("photo-rotate-left").addEventListener("click",()=>{photoQuarterTurns=(photoQuarterTurns+3)%4;renderPhoto();});
+  byId("photo-rotate-right").addEventListener("click",()=>{photoQuarterTurns=(photoQuarterTurns+1)%4;renderPhoto();});
+  byId("photo-flip").addEventListener("click",()=>{photoFlipX=!photoFlipX;renderPhoto();});
+  byId("photo-reset").addEventListener("click",()=>{
+    ["photo-brightness","photo-contrast","photo-saturation"].forEach(id=>byId(id).value=100);
+    ["photo-sharpness","photo-denoise"].forEach(id=>byId(id).value=0);
+    byId("photo-crop").value="original";photoQuarterTurns=0;photoFlipX=false;renderPhoto();
+    setStatus("photo-status","Crop, rotation, flip, and color adjustments reset. Original photo remains unchanged.");
+  });
   byId("download-photo").addEventListener("click",()=>{
     if(!photoImage)return;photoCanvas.toBlob(blob=>{if(!blob){setStatus("photo-status","Could not export the enhanced image.");return;}
       const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=photoName+"-enhanced.jpg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
