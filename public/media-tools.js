@@ -50,6 +50,9 @@ import { getVideoExportProfile } from "./media-video-core.js";
       byId("download-generated-image").disabled=false;
       setStatus("image-generation-status","Generated with "+data.model+". Remaining app generations today: "+data.remainingToday+". Download the image to keep it; this preview is not saved to cloud storage.");
     } catch(error) {
+      generatedDataUrl="";
+      const image=byId("generated-image"); image.removeAttribute("src"); image.hidden=true;
+      byId("download-generated-image").disabled=true;
       setStatus("image-generation-status",error instanceof Error?error.message:"Image generation failed. No paid fallback was attempted.");
     } finally {button.disabled=false;}
   });
