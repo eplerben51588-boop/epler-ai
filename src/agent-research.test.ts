@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery } from "./agent-research";
+import { analyzeResearchEvidence, buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery, selectWikipediaQuery, type PublicResearchResult } from "./agent-research";
 
 describe("free multi-index public research", () => {
   it("selects explicit research commands without hijacking ordinary chat", () => {
@@ -13,7 +13,7 @@ describe("free multi-index public research", () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("wikipedia.org")) return new Response(JSON.stringify({ query:{ search:[{ title:"Solar energy", snippet:"Solar energy converts sunlight." }] } }), { status:200 });
-      if (url.includes("crossref.org")) return new Response(JSON.stringify({ message:{ items:[{ title:["Solar cells"], URL:"https://doi.org/10.1000/example", "container-title":["Journal"] }] } }), { status:200 });
+      if (url.includes("crossref.org")) return new Response(JSON.stringify({ message:{ items:[{ title:["Solar cells"], URL:"https://doi.org/10.1000/example", "container-title":["Journal"], "published-print":{"date-parts":[[2025,5,1]]} }] } }), { status:200 });
       if (url.includes("export.arxiv.org")) return new Response("<feed><entry><title>Solar forecasting</title><summary>Forecasting methods</summary><id>https://arxiv.org/abs/1234.5678</id></entry></feed>", { status:200 });
       return new Response(JSON.stringify({ resultList:{ result:[{ title:"Solar medicine", pmid:"12345", abstractText:"A biomedical abstract." }] } }), { status:200 });
     });
@@ -22,7 +22,7 @@ describe("free multi-index public research", () => {
     expect(result.items.map(item => item.source)).toEqual(["Wikipedia","Crossref","arXiv","Europe PMC"]);
     const context = buildPublicResearchContext(result);
     expect(context).toContain("not a complete crawl of the web");
-    expect(context).toContain("https://doi.org/10.1000/example");
+    expect(context).toContain("https://doi.org/10.1000/example");\n    expect(context).toContain("Published: 2025-05-01");\n    expect(context).toContain("Evidence scores:");
   });
 
   it("rejects oversized input before any outbound request", async () => {
