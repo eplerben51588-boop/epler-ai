@@ -79,6 +79,7 @@ describe("free multi-index public research", () => {
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://publisher.example/article/123"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org./10.1234/example"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example"})).toBe(true);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:2026} as unknown as Parameters<typeof isValidPublicResearchItem>[0])).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(true);
     expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(true);
   });

@@ -135,6 +135,7 @@ export function isValidPublicResearchItem(item: PublicResearchItem): boolean {
   if (!item || typeof item !== "object" || typeof item.title !== "string" ||
       !item.title.trim() || item.title.length > 220 || typeof item.snippet !== "string" ||
       item.snippet.length > MAX_SNIPPET_CHARS || typeof item.url !== "string" || item.url.length > 2048 ||
+      (item.publishedAt !== undefined && item.publishedAt !== null && typeof item.publishedAt !== "string") ||
       !SAFE_SOURCES.includes(item.source)) return false;
   let parsed: URL;
   try { parsed = new URL(item.url); } catch { return false; }
