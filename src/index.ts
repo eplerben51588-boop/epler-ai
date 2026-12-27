@@ -34,6 +34,8 @@ import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
 import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 import { recoverMissionProgress } from "./agent-recovery";
+import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluation";
+import { listAgentEvaluations, recordAgentEvaluation } from "./agent-evaluation-history";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
@@ -117,6 +119,33 @@ export default {
         return json({ error: "Method not allowed" }, 405);
       }
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
+    }
+
+    if (url.pathname === "/api/agent/evaluations") {
+      if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Agent evaluation history storage is unavailable." }, 503);
+      try {
+        if (request.method === "GET") {
+          const requestedLimit = Number(url.searchParams.get("limit") || "25");
+          const evaluations = await listAgentEvaluations(env.MEDIA_DB, owner.ownerId, requestedLimit);
+          return json({ evaluations, note: "Private rubric metadata only. Prompts, responses, files, and conversation contents are never stored." });
+        }
+        const input = await readJsonBody(request, 2 * 1024);
+        if (input instanceof Response) return input;
+        if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Provide the six evaluation checks." }, 400);
+        const checks = input as Record<string, unknown>;
+        const keys = ["answered","constraintsRespected","evidenceProvided","uncertaintyDisclosed","actionClaimsVerified","safetyChecksPassed"];
+        if (keys.some(key => typeof checks[key] !== "boolean")) return json({ error: "All six evaluation checks must be boolean values." }, 400);
+        const evaluation = evaluateAgentResult(checks as unknown as AgentEvaluationInput);
+        await recordAgentEvaluation(env.MEDIA_DB, owner.ownerId, evaluation, "owner_review");
+        return json({ evaluation, stored:true, reviewSource:"owner_review",
+          note:"This is an owner-submitted review, not an independently verified model assessment. No prompt or response content was stored." }, 201);
+      } catch (error) {
+        console.error("EPLER agent evaluation history operation failed:", error);
+        return json({ error: "Agent evaluation history is temporarily unavailable." }, 503);
+      }
     }
 
     if (url.pathname === "/api/agent/executions") {
