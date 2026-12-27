@@ -23,6 +23,12 @@ export async function recordAgentExecution(
   await db.prepare(
     "INSERT INTO agent_execution_log (execution_id, owner_id, tool_name, status, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)"
   ).bind(crypto.randomUUID(), ownerId, toolName, status, safeDuration, now.toISOString()).run();
+
+  // Keep a bounded audit trail: at most 200 records per owner and 30 days.
+  const retentionCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await db.prepare(
+    "DELETE FROM agent_execution_log WHERE owner_id = ? AND (created_at < ? OR execution_id NOT IN (SELECT execution_id FROM agent_execution_log WHERE owner_id = ? ORDER BY created_at DESC LIMIT 200))"
+  ).bind(ownerId, retentionCutoff, ownerId).run();
 }
 
 export async function listAgentExecutions(
