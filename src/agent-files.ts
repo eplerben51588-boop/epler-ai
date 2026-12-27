@@ -25,7 +25,9 @@ export function validateAgentFileIds(value: unknown): string[] | null {
 export function decodeAgentTextFile(bytes: Uint8Array, contentType: string): string | null {
   if (!AGENT_TEXT_FILE_TYPES.has(contentType) || bytes.length === 0 || bytes.length > MAX_AGENT_TEXT_FILE_BYTES) return null;
   try {
-    const text = new TextDecoder("utf-8", { fatal:true }).decode(bytes);
+    const text = new TextDecoder("utf-8").decode(bytes);
+    const roundTrip = new TextEncoder().encode(text);
+    if (roundTrip.length !== bytes.length || roundTrip.some((byte,index)=>byte !== bytes[index])) return null;
     if (text.includes("\u0000")) return null;
     return text.replace(/\r\n?/g, "\n");
   } catch { return null; }
