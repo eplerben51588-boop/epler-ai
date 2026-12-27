@@ -75,7 +75,7 @@ export async function decodeAgentPdfFile(bytes: Uint8Array): Promise<AgentPdfExt
         return {
           content: "No selectable text was found in this PDF. It may be scanned or image-only. OCR is not enabled, so its page images cannot be read.",
           pageCount: document.numPages,
-          extractionNote: "No selectable text; possible scanned/image-only PDF."
+          extractionNote: "No selectable text; possible scanned/image-only PDF. OCR is not enabled."
         };
       }
       const truncated = document.numPages > MAX_PDF_PAGES || remaining <= 0;
