@@ -1008,6 +1008,13 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       }
     }
 
+    if (attachedFiles.length && env.MEDIA_DB) {
+      try {
+        await recordAgentExecution(env.MEDIA_DB, owner.ownerId, "file_read", "succeeded", 0);
+      } catch (historyError) {
+        console.warn("EPLER file-read history write failed:", historyError);
+      }
+    }
     const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
     if (savedMemoryContext) {
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
