@@ -593,6 +593,8 @@ async function sendMessage() {
     if (typingIndicator && response.headers.get("x-epler-agent-mode") === "orchestrated") {
       typingIndicator.textContent = "EPLER AI is coordinating specialist agents";
     }
+    const toolsUsed = response.headers.get("x-epler-tools-used");
+    if (typingIndicator && toolsUsed) typingIndicator.textContent = "EPLER AI is using its " + toolsUsed.replace(/_/g, " ") + " tool";
 
     if (!response.ok) {
       let detail = "EPLER AI couldn't process that request.";
