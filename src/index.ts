@@ -33,6 +33,7 @@ import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
 import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress } from "./mission-progress";
+import { recoverMissionProgress } from "./agent-recovery";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
@@ -197,6 +198,45 @@ export default {
         return json({ mission: { missionId, goal, steps, status: "draft", approvalStatus: "pending", createdAt: now, updatedAt: now },
           note: "This stores a plan only. No external action is executed. Each consequential action needs its own confirmation." }, 201);
       }
+      const recoveryMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/recover$/i);
+      if (recoveryMatch && request.method === "POST") {
+        const mission = await env.MEDIA_DB.prepare(
+          "SELECT mission_id, steps_json, status, approval_status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(recoveryMatch[1], owner.ownerId).first<{ mission_id:string; steps_json:string; status:string; approval_status:string }>();
+        if (!mission) return json({ error: "Mission not found." }, 404);
+        const steps = parseScopes(mission.steps_json);
+        const progressRow = await env.MEDIA_DB.prepare(
+          "SELECT progress_json FROM mission_progress WHERE mission_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(mission.mission_id, owner.ownerId).first<{ progress_json:string }>();
+        const current = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" as const }));
+        if (!current || current.length !== steps.length) return json({ error: "Stored mission progress is invalid; recovery is blocked." }, 409);
+        const recovery = recoverMissionProgress(current, mission.approval_status as "pending" | "approved" | "denied", null);
+        if (recovery.disposition === "blocked") return json({ recovery, error: recovery.reason }, 409);
+        if (recovery.disposition === "completed") return json({ recovery, missionId:mission.mission_id, persisted:false });
+        const now = new Date().toISOString();
+        if (recovery.disposition === "needs_review") {
+          await env.MEDIA_DB.batch([
+            env.MEDIA_DB.prepare("INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at")
+              .bind(mission.mission_id, owner.ownerId, JSON.stringify(recovery.progress), now),
+            env.MEDIA_DB.prepare("UPDATE mission_tasks SET status = 'draft', approval_status = 'pending', updated_at = ? WHERE mission_id = ? AND owner_id = ?")
+              .bind(now, mission.mission_id, owner.ownerId),
+            env.MEDIA_DB.prepare("UPDATE mission_action_approvals SET status = 'expired' WHERE mission_id = ? AND owner_id = ? AND status IN ('pending','approved')")
+              .bind(mission.mission_id, owner.ownerId)
+          ]);
+          return json({ missionId:mission.mission_id, recovery, persisted:true, approvalStatus:"pending",
+            note:"Interrupted progress was saved for review. Outstanding step tickets were invalidated. Review the external outcome, then approve the mission again before preparing a new step update." });
+        }
+        const nextStatus = deriveMissionStatus(recovery.progress);
+        await env.MEDIA_DB.batch([
+          env.MEDIA_DB.prepare("INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at")
+            .bind(mission.mission_id, owner.ownerId, JSON.stringify(recovery.progress), now),
+          env.MEDIA_DB.prepare("UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ?")
+            .bind(nextStatus, now, mission.mission_id, owner.ownerId)
+        ]);
+        return json({ missionId:mission.mission_id, recovery, persisted:true, missionStatus:nextStatus,
+          note:"Progress was reconciled. Only the next pending step may be prepared, and its own action approval is still required." });
+      }
+
       const prepareActionMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/actions$/i);
       if (prepareActionMatch && request.method === "POST") {
         const input = await readJsonBody(request, 2 * 1024);
