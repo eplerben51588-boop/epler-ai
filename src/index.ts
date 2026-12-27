@@ -34,6 +34,7 @@ import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
 import { deriveMissionStatus, validateMissionProgress } from "./mission-progress";
 import { buildAgentSystemPrompt } from "./agent-runtime";
+import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -920,6 +921,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     }
 
     const rawMessages = (payload as { messages?: unknown }).messages;
+    const agentMode = normalizeAgentMode((payload as { agentMode?: unknown }).agentMode);
     if (!Array.isArray(rawMessages) || rawMessages.length === 0) {
       return json({ error: "Send at least one message." }, 400);
     }
@@ -969,6 +971,42 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
     if (savedMemoryContext) {
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
+    }
+
+    const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
+    if (useOrchestration) {
+      const coordinated = await runMultiAgentTask([...systemMessages, ...messages], async (agentMessages, maxTokens) => {
+        const result = await env.AI.run(MODEL_ID, {
+          messages: agentMessages,
+          max_tokens: maxTokens,
+          stream: false
+        }) as { response?: unknown; choices?: Array<{ message?: { content?: unknown } }> };
+        const output = typeof result?.response === "string"
+          ? result.response
+          : typeof result?.choices?.[0]?.message?.content === "string"
+            ? result.choices[0].message.content
+            : "";
+        if (!output.trim()) throw new Error("Workers AI returned an empty specialist response.");
+        return output;
+      });
+      const encoder = new TextEncoder();
+      const coordinatedStream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode("data: " + JSON.stringify({ response: coordinated.answer }) + "\\n\\n"));
+          controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+          controller.close();
+        }
+      });
+      return new Response(coordinatedStream, {
+        headers: {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-cache, no-store, no-transform",
+          "connection": "keep-alive",
+          "x-content-type-options": "nosniff",
+          "x-epler-agent-mode": "orchestrated",
+          "x-epler-specialists": "planner,analyst,security_quality,synthesizer"
+        }
+      });
     }
 
     const stream = await env.AI.run(
