@@ -165,6 +165,24 @@
     .tagline{letter-spacing:.035em}
     .status{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
     .dashboard-intro{position:relative;overflow:hidden;margin:0 0 15px;padding:23px 22px;border:1px solid rgba(112,204,245,.22);border-radius:24px;background:linear-gradient(115deg,rgba(12,31,55,.94),rgba(18,20,47,.82));box-shadow:0 20px 55px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06)}
+    .dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0 0 12px;align-items:center}
+    .module-search{width:100%;min-width:0;min-height:48px;padding:0 15px;border:1px solid rgba(123,177,225,.22);border-radius:14px;background:rgba(9,19,36,.78);color:var(--text);font:inherit;font-size:16px}
+    .module-search::placeholder{color:#8299b8}
+    .module-search:focus{outline:2px solid var(--cyan);outline-offset:2px;border-color:var(--cyan)}
+    .refresh-status{min-height:48px;padding:0 14px;border:1px solid rgba(105,239,255,.28);border-radius:14px;background:rgba(105,239,255,.08);color:var(--cyan);font-size:.75rem;font-weight:700}
+    .system-pulse{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px}
+    .pulse-card{min-width:0;padding:12px 13px;border:1px solid rgba(123,177,225,.16);border-radius:15px;background:linear-gradient(145deg,rgba(16,31,53,.78),rgba(8,17,32,.86))}
+    .pulse-label{color:#8fa9c9;font-size:.62rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+    .pulse-value{display:flex;align-items:center;gap:7px;margin-top:7px;color:#dcecff;font-size:.82rem;font-weight:750;overflow-wrap:anywhere}
+    .pulse-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#8496ad;box-shadow:0 0 8px currentColor}
+    .pulse-card[data-state="ready"] .pulse-dot{background:#56e6bc;color:#56e6bc}
+    .pulse-card[data-state="error"] .pulse-dot{background:#ff8294;color:#ff8294}
+    .pulse-card[data-state="checking"] .pulse-dot{background:#f4c76b;color:#f4c76b}
+    .dashboard-tile[hidden]{display:none!important}
+    .empty-modules{display:none;grid-column:1/-1;padding:18px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);font-size:.82rem;text-align:center}
+    .empty-modules.visible{display:block}
+    @media(min-width:640px){.system-pulse{grid-template-columns:repeat(4,minmax(0,1fr))}.pulse-card{padding:14px}}
+    @media(max-width:360px){.dashboard-tools{grid-template-columns:1fr}.refresh-status{width:100%}}
     .dashboard-intro:after{content:"";position:absolute;width:230px;height:230px;right:-70px;top:-115px;border-radius:50%;border:1px solid rgba(105,239,255,.18);box-shadow:0 0 0 22px rgba(105,239,255,.025),0 0 0 48px rgba(105,239,255,.02),0 0 65px rgba(91,151,255,.12);pointer-events:none}
     .eyebrow{color:var(--cyan);font-size:.65rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
     .dashboard-intro h2{position:relative;z-index:1;margin:9px 0 7px;font-size:clamp(1.45rem,5vw,2.2rem);letter-spacing:-.035em;line-height:1.12}
@@ -213,7 +231,20 @@
       <p>Chat with EPLER, launch a mission, explore your knowledge, and manage the tools that power your AI workspace.</p>
     </section>
 
-    <nav class="dashboard-grid" aria-label="Command center modules">
+    <section aria-label="Live system overview">
+      <div class="dashboard-tools">
+        <input class="module-search" id="module-search" type="search" placeholder="Search your modules…" aria-label="Search command center modules" autocomplete="off">
+        <button class="refresh-status" id="refresh-system-status" type="button">↻ Refresh status</button>
+      </div>
+      <div class="system-pulse" aria-live="polite" aria-label="Live system status">
+        <div class="pulse-card" id="pulse-network" data-state="checking"><div class="pulse-label">Network</div><div class="pulse-value"><span class="pulse-dot" aria-hidden="true"></span><span id="pulse-network-value">Checking…</span></div></div>
+        <div class="pulse-card" id="pulse-api" data-state="checking"><div class="pulse-label">Cloud API</div><div class="pulse-value"><span class="pulse-dot" aria-hidden="true"></span><span id="pulse-api-value">Checking…</span></div></div>
+        <div class="pulse-card" id="pulse-voice" data-state="checking"><div class="pulse-label">Voice tools</div><div class="pulse-value"><span class="pulse-dot" aria-hidden="true"></span><span id="pulse-voice-value">Checking…</span></div></div>
+        <div class="pulse-card" id="pulse-runtime" data-state="checking"><div class="pulse-label">Runtime</div><div class="pulse-value"><span class="pulse-dot" aria-hidden="true"></span><span id="pulse-runtime-value">Checking…</span></div></div>
+      </div>
+    </section>
+
+    <nav class="dashboard-grid" id="dashboard-modules" aria-label="Command center modules">
       <a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
       <a class="dashboard-tile" href="memory.html"><span class="tile-icon" aria-hidden="true">◈</span><span><span class="tile-title">Memory &amp; Intelligence</span><span class="tile-description">Knowledge graph and AI improvement</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
       <a class="dashboard-tile" href="media-studio.html"><span class="tile-icon" aria-hidden="true">✧</span><span><span class="tile-title">Creative Studio</span><span class="tile-description">Media tools and generated assets</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a>
