@@ -129,3 +129,49 @@ document.getElementById("knowledge-search-button")?.addEventListener("click",()=
 document.getElementById("knowledge-clear-search")?.addEventListener("click",()=>{if(knowledgeSearch)knowledgeSearch.value="";loadKnowledge();});
 knowledgeSearch?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();loadKnowledge(knowledgeSearch.value.trim());}});
 loadKnowledge();
+
+const performanceStatus=document.getElementById("performance-status");
+const performanceSummary=document.getElementById("performance-summary");
+const performanceRecommendations=document.getElementById("performance-recommendations");
+function metricCard(label,value,detail){
+  const card=document.createElement("article");card.className="knowledge-card";
+  const heading=document.createElement("h3");heading.textContent=label;
+  const strong=document.createElement("p");strong.style.fontSize="1.35rem";strong.style.fontWeight="700";strong.textContent=value;
+  const note=document.createElement("div");note.className="knowledge-meta";note.textContent=detail||"";
+  card.append(heading,strong,note);return card;
+}
+function renderPerformance(report){
+  performanceSummary.replaceChildren();performanceRecommendations.replaceChildren();
+  const pct=value=>value===null?"Not enough data":value+"%";
+  performanceSummary.append(
+    metricCard("Recorded responses",String(report.sampleSize),"Within "+report.windowDays+" days"),
+    metricCard("Non-empty responses",pct(report.response.nonemptyRate),"Response completion signal"),
+    metricCard("Tool success",pct(report.tools.successRate),report.tools.attempts+" recorded attempts"),
+    metricCard("Research success",pct(report.research.successRate),report.research.attempts+" recorded attempts"),
+    metricCard("Orchestrated responses",pct(report.orchestration.share),report.orchestration.responses+" responses"),
+    metricCard("Owner review average",report.ownerReviews.averageScore===null?"Not reviewed":report.ownerReviews.averageScore+"/100",report.ownerReviews.count+" owner-submitted reviews")
+  );
+  if(!report.recommendations.length){
+    const p=document.createElement("p");p.className="muted";p.textContent="No improvement alerts from the available sample. This is not proof that every answer is correct.";performanceRecommendations.append(p);
+  }else{
+    for(const item of report.recommendations){
+      const card=document.createElement("article");card.className="knowledge-card";
+      const heading=document.createElement("h3");heading.textContent=item.priority.toUpperCase()+" · "+item.code;
+      const reason=document.createElement("p");reason.textContent=item.reason;
+      const action=document.createElement("p");action.textContent="Suggested next step: "+item.suggestedAction;
+      card.append(heading,reason,action);performanceRecommendations.append(card);
+    }
+  }
+}
+async function loadPerformance(){
+  const days=document.getElementById("performance-days").value;
+  performanceStatus.textContent="Loading private performance metadata…";
+  try{
+    const data=await api("/api/agent/performance?days="+encodeURIComponent(days));
+    renderPerformance(data.report);
+    performanceStatus.textContent="Updated "+new Date(data.report.generatedAt).toLocaleString()+". These are operational indicators, not an intelligence score.";
+  }catch(error){performanceSummary.replaceChildren();performanceRecommendations.replaceChildren();performanceStatus.textContent=error.message;}
+}
+document.getElementById("performance-refresh")?.addEventListener("click",loadPerformance);
+document.getElementById("performance-days")?.addEventListener("change",loadPerformance);
+loadPerformance();
