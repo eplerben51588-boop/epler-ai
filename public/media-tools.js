@@ -13,6 +13,28 @@ import { getVideoExportProfile } from "./media-video-core.js";
   };
   const supportsRecorder = () => typeof MediaRecorder !== "undefined" && HTMLCanvasElement.prototype.captureStream;
 
+  const nativeCaptureButton=byId("native-video-capture");
+  if(nativeCaptureButton){
+    nativeCaptureButton.addEventListener("click",()=>{
+      if(!window.EplerNative||typeof window.EplerNative.startNativeVideoCapture!=="function"){
+        setStatus("native-video-capture-status","Native stabilized capture is available only in the updated EPLER AI Android app, not in a regular browser.");
+        return;
+      }
+      nativeCaptureButton.disabled=true;
+      setStatus("native-video-capture-status","Opening Android CameraX. Camera and microphone permission will be requested by Android if needed.");
+      const started=window.EplerNative.startNativeVideoCapture();
+      if(!started){nativeCaptureButton.disabled=false;setStatus("native-video-capture-status","Android could not open the native camera. Check camera permission and try again.");}
+    });
+    window.eplerNativeVideoCaptureResult=(uri,supported,requested)=>{
+      nativeCaptureButton.disabled=false;
+      if(uri){
+        setStatus("native-video-capture-status","Native recording saved to your gallery. CameraX stabilization support: "+(supported?"supported":"not reported")+". Stabilization requested: "+(requested?"yes":"no")+". Open the gallery to preview or import the new clip into the editor.");
+      }else{
+        setStatus("native-video-capture-status","Native camera closed without a completed recording.");
+      }
+    };
+  }
+
   // Cloudflare Workers AI generation: same-origin authenticated endpoint; never sends provider credentials to the browser.
   let generatedDataUrl = "";
   byId("generate-image").addEventListener("click", async () => {
