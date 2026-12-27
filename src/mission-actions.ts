@@ -32,8 +32,11 @@ export function applyMissionAction(
   return validateMissionProgress(progress, stepCount);
 }
 
-export async function hashMissionActionPayload(payload: MissionActionPayload): Promise<string> {
-  const canonical = JSON.stringify({ stepIndex:payload.stepIndex, state:payload.state, ...(payload.note ? { note:payload.note } : {}) });
+export async function hashMissionActionPayload(payload: MissionActionPayload, baseProgress: MissionStepProgress[]): Promise<string> {
+  const canonical = JSON.stringify({
+    action:{ stepIndex:payload.stepIndex, state:payload.state, ...(payload.note ? { note:payload.note } : {}) },
+    baseProgress
+  });
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)));
   return [...digest].map(byte => byte.toString(16).padStart(2,"0")).join("");
 }
