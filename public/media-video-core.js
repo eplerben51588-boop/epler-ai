@@ -11,7 +11,7 @@ export function getVideoCropRect(sourceWidth, sourceHeight, aspect = "original")
   const cropHeight=width/ratio;return{x:0,y:(height-cropHeight)/2,width,height:cropHeight};
 }
 export function getVideoExportProfile(resolution="720p",frameRate=30,quality="standard",aspect="original",sourceWidth=1280,sourceHeight=720) {
-  const widths={720p:1280,1080p:1920,source:1920};
+  const widths={"720p":1280,"1080p":1920,source:1920};
   const rates=[24,30];
   const bitrates={standard:2500000,high:5000000};
   if(!(resolution in widths)||!rates.includes(Number(frameRate))||!(quality in bitrates)) throw new TypeError("Unsupported video export profile.");
