@@ -32,6 +32,7 @@ import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
+import { buildKnowledgeContext, validateResearchReportForSave } from "./knowledge-graph";
 import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 import { recoverMissionProgress } from "./agent-recovery";
 import { evaluateAgentResult, type AgentEvaluationInput } from "./agent-evaluation";
@@ -406,6 +407,84 @@ export default {
         return json({ cancelled: true, missionId: cancelMatch[1] });
       }
       return json({ error: "Mission route not found." }, 404);
+    }
+
+    if (url.pathname === "/api/knowledge" || url.pathname === "/api/knowledge/research-reports" || url.pathname.startsWith("/api/knowledge/")) {
+      if (!["GET","POST","DELETE"].includes(request.method)) return json({ error:"Method not allowed" },405);
+      const owner=await requireCampaignOwner(request,env);
+      if(owner instanceof Response) return owner;
+      if(!env.MEDIA_DB) return json({error:"Knowledge graph storage is not configured."},503);
+      if(url.pathname==="/api/knowledge" && request.method==="GET"){
+        const query=(url.searchParams.get("q")||"").trim();
+        if(query.length>120) return json({error:"Search query must be at most 120 characters."},400);
+        const nodes=await env.MEDIA_DB.prepare(
+          query
+            ? "SELECT node_id, report_id, node_type, title, content, source_url, created_at FROM knowledge_nodes WHERE owner_id = ? AND instr(lower(title || ' ' || content || ' ' || coalesce(source_url,'')), lower(?)) > 0 ORDER BY created_at DESC LIMIT 100"
+            : "SELECT node_id, report_id, node_type, title, content, source_url, created_at FROM knowledge_nodes WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(...(query?[owner.ownerId,query]:[owner.ownerId])).all();
+        const edges=await env.MEDIA_DB.prepare(
+          "SELECT edge_id, from_node_id, to_node_id, relation, created_at FROM knowledge_edges WHERE owner_id = ? ORDER BY created_at DESC LIMIT 300"
+        ).bind(owner.ownerId).all();
+        return json({nodes:nodes.results||[],edges:edges.results||[],query,limit:100,
+          note:"Only owner-saved research is included. Save and delete actions are explicit; search does not modify memory."});
+      }
+      if(url.pathname==="/api/knowledge/research-reports" && request.method==="POST"){
+        const input=await readJsonBody(request,32*1024);
+        if(input instanceof Response) return input;
+        const body=input as Record<string,unknown>;
+        const report=validateResearchReportForSave(body?.report);
+        if(!report) return json({error:"Research report is invalid or too large to save."},400);
+        const count=await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM knowledge_nodes WHERE owner_id = ? AND node_type = 'report'").bind(owner.ownerId).first<{total:number}>();
+        if((count?.total||0)>=100) return json({error:"Knowledge report limit reached. Delete an old report before saving another."},409);
+        const reportId=crypto.randomUUID(), now=new Date().toISOString();
+        const statements: D1PreparedStatement[]=[];
+        const reportContent=[report.executiveSummary,"Coverage: "+JSON.stringify(report.coverage),
+          "Competing viewpoints: "+JSON.stringify(report.competingViewpoints),"Limitations: "+report.limitations.join(" | "),
+          "Next verification: "+report.nextVerificationSteps.join(" | ")].join("\n").slice(0,4000);
+        statements.push(env.MEDIA_DB.prepare(
+          "INSERT INTO knowledge_nodes (node_id, owner_id, report_id, node_type, title, content, source_url, created_at) VALUES (?, ?, NULL, 'report', ?, ?, NULL, ?)"
+        ).bind(reportId,owner.ownerId,report.title,reportContent,now));
+        const sourceIds=new Map<string,string>();
+        for(const finding of report.findings){
+          const findingId=crypto.randomUUID();
+          const content=[finding.claim,"Source: "+finding.source,"Published: "+(finding.publishedAt||"unknown"),
+            "Evidence signal: "+finding.evidenceSignal+"/100",finding.caveat].join("\n").slice(0,4000);
+          statements.push(env.MEDIA_DB.prepare(
+            "INSERT INTO knowledge_nodes (node_id, owner_id, report_id, node_type, title, content, source_url, created_at) VALUES (?, ?, ?, 'finding', ?, ?, NULL, ?)"
+          ).bind(findingId,owner.ownerId,reportId,finding.claim.slice(0,240),content,now));
+          statements.push(env.MEDIA_DB.prepare(
+            "INSERT INTO knowledge_edges (edge_id, owner_id, from_node_id, to_node_id, relation, created_at) VALUES (?, ?, ?, ?, 'contains', ?)"
+          ).bind(crypto.randomUUID(),owner.ownerId,reportId,findingId,now));
+          let sourceId=sourceIds.get(finding.citation);
+          if(!sourceId){
+            sourceId=crypto.randomUUID();sourceIds.set(finding.citation,sourceId);
+            statements.push(env.MEDIA_DB.prepare(
+              "INSERT INTO knowledge_nodes (node_id, owner_id, report_id, node_type, title, content, source_url, created_at) VALUES (?, ?, ?, 'source', ?, ?, ?, ?)"
+            ).bind(sourceId,owner.ownerId,reportId,finding.source,"Cited by saved research report.",finding.citation,now));
+          }
+          statements.push(env.MEDIA_DB.prepare(
+            "INSERT INTO knowledge_edges (edge_id, owner_id, from_node_id, to_node_id, relation, created_at) VALUES (?, ?, ?, ?, 'cites', ?)"
+          ).bind(crypto.randomUUID(),owner.ownerId,findingId,sourceId,now));
+        }
+        await env.MEDIA_DB.batch(statements);
+        return json({saved:true,reportId,nodeCount:1+report.findings.length+sourceIds.size,edgeCount:report.findings.length*2,
+          note:"Saved only after your explicit request. The report and its source relationships are private to this account and can be deleted from the knowledge graph."},201);
+      }
+      const match=url.pathname.match(/^\/api\/knowledge\/([0-9a-f-]{36})$/i);
+      if(match && request.method==="DELETE"){
+        const node=await env.MEDIA_DB.prepare("SELECT node_id, node_type FROM knowledge_nodes WHERE node_id = ? AND owner_id = ? LIMIT 1")
+          .bind(match[1],owner.ownerId).first<{node_id:string;node_type:string}>();
+        if(!node) return json({error:"Knowledge item not found."},404);
+        if(node.node_type==="report"){
+          await env.MEDIA_DB.prepare("DELETE FROM knowledge_nodes WHERE owner_id = ? AND (node_id = ? OR report_id = ?)")
+            .bind(owner.ownerId,node.node_id,node.node_id).run();
+        }else{
+          await env.MEDIA_DB.prepare("DELETE FROM knowledge_nodes WHERE node_id = ? AND owner_id = ?").bind(node.node_id,owner.ownerId).run();
+        }
+        return json({deleted:true,nodeId:node.node_id,deletedReport:node.node_type==="report",
+          note:"The selected owner-scoped knowledge item was deleted; related edges are removed by database cascade."});
+      }
+      return json({error:"Knowledge route not found."},404);
     }
 
     if (url.pathname === "/api/memory" || url.pathname === "/api/memory/export" || url.pathname.startsWith("/api/memory/")) {
@@ -1150,6 +1229,18 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         console.warn("EPLER AI saved memory is unavailable; continuing without memory:", memoryError);
       }
     }
+    let savedKnowledgeContext: string | null = null;
+    if (env.MEDIA_DB) {
+      try {
+        const graph = await env.MEDIA_DB.prepare(
+          "SELECT node_type, title, content, source_url, created_at FROM knowledge_nodes WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(owner.ownerId).all();
+        const latestUserRequest = [...messages].reverse().find(message => message.role === "user")?.content || "";
+        savedKnowledgeContext = buildKnowledgeContext(graph.results || [], latestUserRequest);
+      } catch (knowledgeError) {
+        console.warn("EPLER AI saved knowledge is unavailable; continuing without graph context:", knowledgeError);
+      }
+    }
 
     const attachmentIds = validateAgentFileIds((payload as { fileAssetIds?: unknown }).fileAssetIds);
     if (!attachmentIds) return json({ error: "Attach up to three valid, unique file IDs." }, 400);
@@ -1191,6 +1282,9 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
     if (savedMemoryContext) {
       systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
+    }
+    if (savedKnowledgeContext) {
+      systemMessages.push({ role:"system", content:savedKnowledgeContext });
     }
 
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
