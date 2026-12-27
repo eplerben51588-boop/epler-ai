@@ -50,9 +50,12 @@ export function normalizeAgentMode(value: unknown): AgentMode {
 
 /** Conservative deterministic routing; ordinary chat stays on one inference call. */
 export function shouldOrchestrate(messages: AgentMessage[]): boolean {
-  const latest = [...messages].reverse().find(message => message.role === "user")?.content || "";
-  const text = latest.toLowerCase();
-  if (latest.length >= 700) return true;
+  const recentUserMessages = messages.filter(message => message.role === "user").slice(-4);
+  const latest = recentUserMessages[recentUserMessages.length - 1]?.content || "";
+  // Short confirmations such as "do it" inherit the task complexity from recent context.
+  const taskContext = recentUserMessages.map(message => message.content).join("\\n").slice(-4_000);
+  const text = taskContext.toLowerCase();
+  if (taskContext.length >= 700) return true;
   const complexSignals = [
     /\b(step[- ]by[- ]step|multi[- ]step|roadmap|architecture|workflow|strategy|project plan)\b/,
     /\b(build|implement|upgrade|debug|design|create|compare|evaluate|analy[sz]e|research)\b.{0,100}\b(and|with|including|across|multiple|complete|end[- ]to[- ]end)\b/,
