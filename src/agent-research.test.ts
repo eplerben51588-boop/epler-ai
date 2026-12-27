@@ -22,7 +22,9 @@ describe("free multi-index public research", () => {
     expect(result.items.map(item => item.source)).toEqual(["Wikipedia","Crossref","arXiv","Europe PMC"]);
     const context = buildPublicResearchContext(result);
     expect(context).toContain("not a complete crawl of the web");
-    expect(context).toContain("https://doi.org/10.1000/example");\n    expect(context).toContain("Published: 2025-05-01");\n    expect(context).toContain("Evidence scores:");
+    expect(context).toContain("https://doi.org/10.1000/example");
+    expect(context).toContain("Published: 2025-05-01");
+    expect(context).toContain("Evidence scores:");
   });
 
   it("rejects oversized input before any outbound request", async () => {
