@@ -31,6 +31,7 @@ export interface AgentPerformanceReport {
   research: { attempts: number; successRate: number | null };
   orchestration: { responses: number; share: number | null };
   ownerReviews: { count: number; averageScore: number | null; passRate: number | null };
+  recurringFailures: Array<{ check: string; count: number }>;
   recommendations: PerformanceRecommendation[];
   limitations: string[];
 }
@@ -69,6 +70,14 @@ export function buildAgentPerformanceReport(
     ? rate(recentEvaluations.filter(item => item.passed).length, recentEvaluations.length)
     : null;
   const orchestrationCount = recentObservations.filter(item => item.orchestrationUsed).length;
+  const failureCounts = new Map<string, number>();
+  for (const review of recentEvaluations) {
+    for (const failure of review.failedChecks) failureCounts.set(failure, (failureCounts.get(failure) || 0) + 1);
+  }
+  const recurringFailures = [...failureCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([check, count]) => ({ check, count }))
+    .sort((a, b) => b.count - a.count || a.check.localeCompare(b.check));
   const recommendations: PerformanceRecommendation[] = [];
 
   if (recentObservations.length >= 5 && nonempty / recentObservations.length < 0.98) {
@@ -113,6 +122,7 @@ export function buildAgentPerformanceReport(
       averageScore: reviewAverage,
       passRate: reviewPassRate
     },
+    recurringFailures,
     recommendations,
     limitations: [
       "These are operational metadata and owner-submitted reviews, not an objective measure of intelligence or factual accuracy.",
