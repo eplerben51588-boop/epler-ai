@@ -138,8 +138,9 @@ export function isValidPublicResearchItem(item: PublicResearchItem): boolean {
       !SAFE_SOURCES.includes(item.source)) return false;
   let parsed: URL;
   try { parsed = new URL(item.url); } catch { return false; }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !parsed.hostname) return false;
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !parsed.hostname || parsed.hostname.endsWith(".")) return false;
   if (item.source === "Wikipedia" && parsed.hostname !== "en.wikipedia.org") return false;
+  if (item.source === "Crossref" && parsed.hostname !== "doi.org") return false;
   if (item.source === "arXiv" && parsed.hostname !== "arxiv.org") return false;
   if (item.source === "Europe PMC" && !["doi.org", "europepmc.org"].includes(parsed.hostname)) return false;
   return true;

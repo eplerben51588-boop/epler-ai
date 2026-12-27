@@ -76,6 +76,9 @@ describe("free multi-index public research", () => {
     expect(isValidPublicResearchItem({source:"Wikipedia",title:"Topic",snippet:"A source snippet.",url:"https://evil.example/wiki/Topic"})).toBe(false);
     expect(isValidPublicResearchItem({source:"arXiv",title:"Topic",snippet:"A source snippet.",url:"https://arxiv.org.evil.example/abs/1234"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://user:pass@doi.org/10.1234/example"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://publisher.example/article/123"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org./10.1234/example"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example"})).toBe(true);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(true);
     expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(true);
   });
