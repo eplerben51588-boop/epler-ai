@@ -9,22 +9,22 @@ const html = readFileSync(join(publicDir, "media-studio.html"), "utf8");
 
 describe("Media Studio page contract", () => {
   it("has unique element IDs and loads existing local modules", () => {
-    const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+    const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
     expect(ids.length).toBeGreaterThan(80);
     expect(new Set(ids).size).toBe(ids.length);
 
-    const scripts = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+    const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
     expect(scripts.length).toBeGreaterThanOrEqual(5);
     for (const src of scripts) {
-      expect(src.startsWith("http:" ) || src.startsWith("https:")).toBe(false);
+      expect(src.startsWith("http:") || src.startsWith("https:")).toBe(false);
       expect(existsSync(join(publicDir, src))).toBe(true);
     }
   });
 
   it("keeps statically referenced controls present in the page", () => {
-    const ids = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
-    const scripts = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
-    const selector = /(?:byId|\\$|getElementById)\\(\\s*["']([^"']+)["']\\s*\\)/g;
+    const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+    const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+    const selector = /(?:byId|\$|getElementById)\(\s*["']([^"']+)["']\s*\)/g;
     for (const src of scripts) {
       const code = readFileSync(join(publicDir, src), "utf8");
       for (const match of code.matchAll(selector)) {
