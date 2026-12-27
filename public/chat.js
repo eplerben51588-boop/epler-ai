@@ -620,33 +620,115 @@ function setupDashboardControls() {
   const grid = document.getElementById("dashboard-modules");
   const empty = document.getElementById("empty-modules");
   const refresh = document.getElementById("refresh-system-status");
-  if (search && grid) {
-    const tiles = [...grid.querySelectorAll(".dashboard-tile")];
-    const filterModules = () => {
-      const query = search.value.trim().toLocaleLowerCase();
-      let visible = 0;
-      for (const tile of tiles) {
-        const matches = !query || tile.textContent.toLocaleLowerCase().includes(query);
-        tile.hidden = !matches;
-        if (matches) visible += 1;
+  const favoritesFilter = document.getElementById("favorites-filter");
+  const count = document.getElementById("module-count");
+  const filters = [...document.querySelectorAll("[data-module-filter]")];
+  const cards = grid ? [...grid.querySelectorAll(".module-card")] : [];
+  const favoritesKey = "epler.dashboard.favorites.v1";
+  let favorites = new Set();
+
+  try {
+    const stored = JSON.parse(localStorage.getItem(favoritesKey) || "[]");
+    if (Array.isArray(stored)) favorites = new Set(stored.filter((value) => typeof value === "string"));
+  } catch {
+    favorites = new Set();
+  }
+
+  let activeCategory = "all";
+  let favoritesOnly = false;
+
+  const applyFilters = () => {
+    const query = search?.value.trim().toLocaleLowerCase() || "";
+    let visible = 0;
+    for (const card of cards) {
+      const link = card.querySelector(".dashboard-tile");
+      const key = link?.getAttribute("href") || "";
+      const matchesQuery = !query || card.textContent.toLocaleLowerCase().includes(query);
+      const matchesCategory = activeCategory === "all" || card.dataset.category === activeCategory;
+      const matchesFavorite = !favoritesOnly || favorites.has(key);
+      const show = matchesQuery && matchesCategory && matchesFavorite;
+      card.hidden = !show;
+      if (show) visible += 1;
+    }
+    if (empty) empty.classList.toggle("visible", visible === 0);
+    if (count) count.textContent = visible + (visible === 1 ? " module" : " modules");
+  };
+
+  const syncFavoriteButtons = () => {
+    for (const card of cards) {
+      const link = card.querySelector(".dashboard-tile");
+      const button = card.querySelector(".favorite-toggle");
+      if (!link || !button) continue;
+      const selected = favorites.has(link.getAttribute("href"));
+      button.setAttribute("aria-pressed", String(selected));
+      button.textContent = selected ? "★" : "☆";
+      button.title = selected ? "Remove from favorites" : "Pin to favorites";
+    }
+  };
+
+  for (const card of cards) {
+    const link = card.querySelector(".dashboard-tile");
+    const button = card.querySelector(".favorite-toggle");
+    button?.addEventListener("click", () => {
+      const key = link?.getAttribute("href");
+      if (!key) return;
+      if (favorites.has(key)) favorites.delete(key);
+      else favorites.add(key);
+      try {
+        localStorage.setItem(favoritesKey, JSON.stringify([...favorites]));
+      } catch {
+        // Favorites remain available for this page session if storage is blocked.
       }
-      empty?.classList.toggle("visible", visible === 0);
-    };
-    search.addEventListener("input", filterModules);
-    document.addEventListener("keydown", (event) => {
-      const target = event.target;
-      const typing = target instanceof HTMLElement &&
-        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.preventDefault();
-        search.focus();
-      } else if (event.key === "Escape" && document.activeElement === search) {
-        search.value = "";
-        filterModules();
-        search.blur();
-      }
+      syncFavoriteButtons();
+      applyFilters();
     });
   }
+
+  for (const filter of filters) {
+    filter.addEventListener("click", () => {
+      const category = filter.dataset.moduleFilter;
+      activeCategory = category || "all";
+      favoritesOnly = false;
+      if (favoritesFilter) favoritesFilter.setAttribute("aria-pressed", "false");
+      filters.forEach((item) => {
+        const active = item === filter;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", String(active));
+      });
+      applyFilters();
+    });
+  }
+
+  favoritesFilter?.addEventListener("click", () => {
+    favoritesOnly = !favoritesOnly;
+    activeCategory = "all";
+    favoritesFilter.classList.toggle("active", favoritesOnly);
+    favoritesFilter.setAttribute("aria-pressed", String(favoritesOnly));
+    filters.filter((item) => item !== favoritesFilter).forEach((item) => {
+      const active = item.dataset.moduleFilter === "all" && !favoritesOnly;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    applyFilters();
+  });
+
+  search?.addEventListener("input", applyFilters);
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing = target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && search) {
+      event.preventDefault();
+      search.focus();
+    } else if (event.key === "Escape" && document.activeElement === search) {
+      search.value = "";
+      applyFilters();
+      search.blur();
+    }
+  });
+
+  syncFavoriteButtons();
+  applyFilters();
   refresh?.addEventListener("click", () => {
     refreshLocalDashboardStatus();
     checkConnection();
