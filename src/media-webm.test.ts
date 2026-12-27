@@ -14,7 +14,7 @@ function fixture(types: number[], unknownSegmentSize = false) {
   const entries = types.map((type: number) => element("ae", element("83", [type])));
   const tracks = element("1654ae6b", entries.flat());
   const segment = unknownSegmentSize
-    ? [...[0x18,0x53,0x80,0x67,0x01,0xff,0xff,0xff,0xff,0xff,0xff], ...tracks]
+    ? [...[0x18,0x53,0x80,0x67,0x01,0xff,0xff,0xff,0xff,0xff,0xff,0xff], ...tracks]
     : element("18538067", tracks);
   return new Uint8Array(segment).buffer;
 }
