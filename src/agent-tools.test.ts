@@ -34,4 +34,18 @@ describe("EPLER bounded agent tools", () => {
     expect(selectAgentTool("Tell me about artificial intelligence.")).toBeNull();
     expect(selectAgentTool("Run arbitrary JavaScript from this text")).toBeNull();
   });
+
+  it("routes percentage questions to a bounded deterministic tool before generic calculation", () => {
+    const call = selectAgentTool("What is 15% of 240?");
+    expect(call).toEqual({ name:"percentage", arguments:{ percent:15, value:240 } });
+    expect(executeAgentTool(call!).output).toBe("36");
+    expect(executeAgentTool({ name:"percentage", arguments:{ percent:Infinity, value:10 } }).ok).toBe(false);
+  });
+  it("calculates signed calendar-day differences and rejects invalid dates", () => {
+    const call = selectAgentTool("Days between 2026-01-01 and 2026-01-11");
+    expect(call?.name).toBe("date_difference");
+    expect(executeAgentTool(call!).output).toBe("10 days");
+    expect(executeAgentTool({ name:"date_difference", arguments:{ start:"2026-02-30", end:"2026-03-01" } }).ok).toBe(false);
+    expect(executeAgentTool({ name:"date_difference", arguments:{ start:"2026-01-10", end:"2026-01-01" } }).output).toBe("-9 days");
+  });
 });
