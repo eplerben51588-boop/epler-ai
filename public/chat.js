@@ -556,16 +556,80 @@ function clearConversation() {
   userInput.focus();
 }
 
+function setPulseCard(name, value, state = "ready") {
+  const card = document.getElementById("pulse-" + name);
+  const output = document.getElementById("pulse-" + name + "-value");
+  if (card) card.dataset.state = state;
+  if (output) output.textContent = value;
+}
+
+function refreshLocalDashboardStatus() {
+  const online = navigator.onLine !== false;
+  setPulseCard("network", online ? "Online" : "Offline", online ? "ready" : "error");
+  const recognitionAvailable = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const speechAvailable = "speechSynthesis" in window;
+  const voiceState = recognitionAvailable && speechAvailable
+    ? "Input & output ready"
+    : recognitionAvailable || speechAvailable ? "Partially available" : "Unavailable";
+  setPulseCard("voice", voiceState, recognitionAvailable && speechAvailable ? "ready" : "checking");
+  const nativeAndroid = Boolean(window.EplerNative);
+  const runtime = nativeAndroid ? "Android app" : window.matchMedia?.("(display-mode: standalone)")?.matches ? "Installed web app" : "Web browser";
+  setPulseCard("runtime", runtime, "ready");
+}
+
+function setupDashboardControls() {
+  const search = document.getElementById("module-search");
+  const grid = document.getElementById("dashboard-modules");
+  const empty = document.getElementById("empty-modules");
+  const refresh = document.getElementById("refresh-system-status");
+  if (search && grid) {
+    const tiles = [...grid.querySelectorAll(".dashboard-tile")];
+    const filterModules = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const tile of tiles) {
+        const matches = !query || tile.textContent.toLocaleLowerCase().includes(query);
+        tile.hidden = !matches;
+        if (matches) visible += 1;
+      }
+      empty?.classList.toggle("visible", visible === 0);
+    };
+    search.addEventListener("input", filterModules);
+    document.addEventListener("keydown", (event) => {
+      const target = event.target;
+      const typing = target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        search.focus();
+      } else if (event.key === "Escape" && document.activeElement === search) {
+        search.value = "";
+        filterModules();
+        search.blur();
+      }
+    });
+  }
+  refresh?.addEventListener("click", () => {
+    refreshLocalDashboardStatus();
+    checkConnection();
+  });
+  refreshLocalDashboardStatus();
+}
+
 async function checkConnection() {
   if (!statusIndicator) return;
+  refreshLocalDashboardStatus();
   if (navigator.onLine === false) {
     statusIndicator.textContent = "OFFLINE — CHAT UNAVAILABLE";
     statusIndicator.dataset.state = "error";
+    setPulseCard("api", "Offline", "error");
     return;
   }
+  setPulseCard("api", "Checking…", "checking");
   try {
     const health = await fetch("/api/health", { cache: "no-store" });
     if (!health.ok) throw new Error("API unavailable");
+    setPulseCard("api", "API reachable", "ready");
 
     // The chat API is owner-only. Check the session before enabling the composer
     // so signed-out users get a clear sign-in path instead of a failed chat turn.
@@ -576,6 +640,7 @@ async function checkConnection() {
     if (!sessionResponse.ok) throw new Error("Session check unavailable");
     const session = await sessionResponse.json();
     if (session.authenticated !== true) {
+      setPulseCard("api", "Sign-in required", "error");
       discardChatHistory();
       statusIndicator.textContent = "SIGN IN REQUIRED";
       statusIndicator.dataset.state = "error";
@@ -584,9 +649,11 @@ async function checkConnection() {
     }
 
     restoreChatHistory();
+    setPulseCard("api", "Connected & signed in", "ready");
     statusIndicator.textContent = "SYSTEM READY";
     statusIndicator.dataset.state = "ready";
   } catch {
+    setPulseCard("api", "Unavailable", "error");
     statusIndicator.textContent = "CONNECTION CHECK FAILED";
     statusIndicator.dataset.state = "error";
   }
@@ -747,9 +814,15 @@ function consumeSseEvents(input, flush = false) {
 }
 
 renderMessage("assistant", welcomeMessage);
+setupDashboardControls();
 checkConnection();
-window.addEventListener("online", checkConnection);
+window.addEventListener("online", () => {
+  refreshLocalDashboardStatus();
+  checkConnection();
+});
 window.addEventListener("offline", () => {
+  setPulseCard("network", "Offline", "error");
+  setPulseCard("api", "Offline", "error");
   if (statusIndicator) {
     statusIndicator.textContent = "OFFLINE — CHAT UNAVAILABLE";
     statusIndicator.dataset.state = "error";
