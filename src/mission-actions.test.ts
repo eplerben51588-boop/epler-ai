@@ -21,6 +21,19 @@ describe("explicitly approved mission step actions", () => {
     expect(next?.map(x=>x.state)).toEqual(["completed","in_progress"]);
   });
 
+  it("never rewrites completed or skipped steps", () => {
+    const completed = [{ index:0, state:"completed" as const }, { index:1, state:"pending" as const }];
+    const skipped = [{ index:0, state:"skipped" as const }, { index:1, state:"pending" as const }];
+    expect(applyMissionAction(2, completed, { stepIndex:0, state:"in_progress" })).toBeNull();
+    expect(applyMissionAction(2, completed, { stepIndex:0, state:"skipped" })).toBeNull();
+    expect(applyMissionAction(2, skipped, { stepIndex:0, state:"completed" })).toBeNull();
+  });
+
+  it("rejects malformed persisted progress instead of silently resetting it", () => {
+    expect(applyMissionAction(2, [{ index:1, state:"pending" }], { stepIndex:0, state:"in_progress" })).toBeNull();
+    expect(applyMissionAction(2, [{ index:0, state:"pending" }], { stepIndex:0, state:"in_progress" })).toBeNull();
+  });
+
   it("creates stable payload hashes for the exact approved action", async () => {
     const a = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }]);
     const b = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }]);

@@ -21,9 +21,19 @@ export function applyMissionAction(
   action: MissionActionPayload
 ): MissionStepProgress[] | null {
   if (stepCount < 1 || stepCount > 20 || action.stepIndex < 0 || action.stepIndex >= stepCount) return null;
-  const progress = current?.length === stepCount
-    ? current.map(item => ({ ...item }))
-    : Array.from({ length:stepCount }, (_,index) => ({ index, state:"pending" as const }));
+  const progress = current === null
+    ? Array.from({ length:stepCount }, (_,index) => ({ index, state:"pending" as const }))
+    : validateMissionProgress(current, stepCount);
+  if (!progress) return null;
+
+  const previousState = progress[action.stepIndex].state;
+  // Completed and skipped steps are terminal: never rewrite their history.
+  if (previousState === "completed" || previousState === "skipped") return null;
+  // A running step may only remain running or reach a terminal state.
+  if (previousState === "in_progress" && action.state === "in_progress") {
+    return progress;
+  }
+
   progress[action.stepIndex] = {
     index:action.stepIndex,
     state:action.state,
