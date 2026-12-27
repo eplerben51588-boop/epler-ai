@@ -32,7 +32,7 @@ import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
-import { deriveMissionStatus, validateMissionProgress } from "./mission-progress";
+import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
@@ -838,15 +838,14 @@ function parseScopes(value: unknown): string[] {
   catch { return []; }
 }
 
-function parseMissionProgress(value: unknown): Array<{ index: number; state: string; note?: string }> | null {
+function parseMissionProgress(value: unknown): MissionStepProgress[] | null {
   try {
     const parsed: unknown = JSON.parse(String(value || "null"));
     if (!Array.isArray(parsed)) return null;
-    return parsed.filter((item): item is { index: number; state: string; note?: string } =>
-      !!item && typeof item === "object" && Number.isInteger((item as Record<string, unknown>).index) &&
-      typeof (item as Record<string, unknown>).state === "string");
+    return validateMissionProgress(parsed, parsed.length);
   } catch { return null; }
 }
+
 async function readJsonBody(request: Request, maximumBytes: number): Promise<unknown | Response> {
   const declared = Number(request.headers.get("content-length") || "0");
   if (declared > maximumBytes) return json({ error: "Request body is too large." }, 413);
