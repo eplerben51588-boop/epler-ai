@@ -57,3 +57,75 @@ document.getElementById("export").addEventListener("click",async()=>{
   }catch(error){status(error.message)}
 });
 load();
+
+
+const knowledgeForm=document.getElementById("knowledge-form");
+const knowledgeStatus=document.getElementById("knowledge-status");
+const knowledgeItems=document.getElementById("knowledge-items");
+const knowledgeSearch=document.getElementById("knowledge-search");
+function knowledgeMessage(message){if(knowledgeStatus)knowledgeStatus.textContent=message;}
+function knowledgeButton(label,kind,handler){
+  const button=document.createElement("button");button.type="button";button.textContent=label;
+  if(kind)button.className=kind;button.addEventListener("click",handler);return button;
+}
+function renderKnowledge(nodes){
+  knowledgeItems.replaceChildren();
+  if(!nodes.length){const p=document.createElement("p");p.className="muted";p.textContent="No matching saved research knowledge.";knowledgeItems.append(p);return;}
+  for(const node of nodes){
+    const card=document.createElement("article");card.className="knowledge-card";
+    const title=document.createElement("h3");title.textContent=node.title||"Untitled knowledge item";
+    const meta=document.createElement("div");meta.className="knowledge-meta";
+    meta.textContent=(node.node_type||"item").toUpperCase()+" · "+(node.created_at||"date unavailable");
+    const body=document.createElement("p");body.textContent=node.content||"";
+    card.append(title,meta,body);
+    if(typeof node.source_url==="string"&&node.source_url.startsWith("https://")){
+      const link=document.createElement("a");link.className="source-link";link.href=node.source_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open cited source";card.append(link);
+    }
+    if(node.node_type==="report"&&typeof node.node_id==="string"){
+      const remove=knowledgeButton("Delete report and linked evidence","danger",async()=>{
+        if(!confirm("Delete this report and all its saved findings and source links?"))return;
+        try{await api("/api/knowledge/"+encodeURIComponent(node.node_id),{method:"DELETE"});await loadKnowledge();knowledgeMessage("Research report and linked graph items deleted.");}
+        catch(error){knowledgeMessage(error.message);}
+      });
+      card.append(remove);
+    }
+    knowledgeItems.append(card);
+  }
+}
+async function loadKnowledge(query=""){
+  try{
+    const suffix=query?"?q="+encodeURIComponent(query):"";
+    const data=await api("/api/knowledge"+suffix);
+    renderKnowledge(data.nodes||[]);
+    knowledgeMessage((data.nodes||[]).length+" knowledge items shown. Results are private to your account.");
+  }catch(error){renderKnowledge([]);knowledgeMessage(error.message);}
+}
+knowledgeForm?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const title=document.getElementById("knowledge-title").value.trim();
+  const summary=document.getElementById("knowledge-summary").value.trim();
+  const rawFindings=document.getElementById("knowledge-findings").value.trim();
+  if(!title||!summary){knowledgeMessage("A title and summary are required.");return;}
+  let findings=[];
+  if(rawFindings){
+    try{findings=JSON.parse(rawFindings);if(!Array.isArray(findings))throw new Error("Findings must be a JSON array.");}
+    catch(error){knowledgeMessage("Could not read findings JSON: "+error.message);return;}
+  }
+  const sources=new Set(findings.map(item=>item&&typeof item.source==="string"?item.source:null).filter(Boolean));
+  const report={
+    title,executiveSummary:summary,findings,competingViewpoints:[],
+    coverage:{total:findings.length,independentSources:sources.size,scholarlySources:0,datedItems:findings.filter(item=>item&&typeof item.publishedAt==="string").length},
+    limitations:rawFindings?[]:["Owner-authored note; no source-backed findings were supplied."],
+    nextVerificationSteps:rawFindings?["Open and verify each cited primary source."]:[]
+  };
+  try{
+    const result=await api("/api/knowledge/research-reports",{method:"POST",body:JSON.stringify({report})});
+    knowledgeForm.reset();await loadKnowledge();
+    knowledgeMessage("Saved. "+result.nodeCount+" graph nodes and "+result.edgeCount+" relationships created.");
+  }catch(error){knowledgeMessage(error.message);}
+});
+document.getElementById("knowledge-refresh")?.addEventListener("click",()=>loadKnowledge(knowledgeSearch?.value.trim()||""));
+document.getElementById("knowledge-search-button")?.addEventListener("click",()=>loadKnowledge(knowledgeSearch?.value.trim()||""));
+document.getElementById("knowledge-clear-search")?.addEventListener("click",()=>{if(knowledgeSearch)knowledgeSearch.value="";loadKnowledge();});
+knowledgeSearch?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();loadKnowledge(knowledgeSearch.value.trim());}});
+loadKnowledge();
