@@ -250,6 +250,22 @@
     .command-option kbd{padding:4px 7px;border:1px solid rgba(123,177,225,.17);border-radius:6px;color:#9db1cb;font-size:.6rem}
     .command-option[aria-selected="true"],.command-option:focus-visible{border-color:rgba(105,239,255,.45);background:rgba(105,239,255,.09);outline:none}
     .command-footer{display:flex;justify-content:space-between;gap:10px;margin-top:13px;color:#7189a8;font-size:.58rem;letter-spacing:.07em}
+    .layout-dialog{width:min(560px,calc(100% - 24px));max-height:min(82vh,720px);padding:0;border:1px solid rgba(105,239,255,.3);border-radius:20px;background:#0b172a;color:var(--text);box-shadow:0 28px 90px rgba(0,0,0,.65)}
+    .layout-dialog::backdrop{background:rgba(2,7,16,.78);backdrop-filter:blur(8px)}
+    .layout-panel{padding:18px}
+    .layout-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+    .layout-heading h2{margin:5px 0;font-size:1.12rem}
+    .layout-help{margin:0 0 14px;color:var(--muted);font-size:.75rem;line-height:1.5}
+    .layout-list{display:grid;gap:7px;max-height:48vh;overflow:auto}
+    .layout-row{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid rgba(123,177,225,.15);border-radius:12px;background:rgba(255,255,255,.025)}
+    .layout-row label{flex:1;min-width:0;font-size:.78rem;font-weight:650}
+    .layout-row input{width:18px;height:18px;accent-color:var(--cyan)}
+    .layout-move{width:36px;height:36px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);color:var(--cyan)}
+    .layout-move:disabled{opacity:.3;cursor:not-allowed}
+    .layout-actions{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+    .layout-actions button,.layout-close{min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);color:var(--text);font-size:.75rem}
+    .layout-actions .layout-save{background:rgba(105,239,255,.12);border-color:rgba(105,239,255,.35);color:var(--cyan);font-weight:750}
+    .layout-row:focus-within{border-color:rgba(105,239,255,.45)}
     .dashboard-focus .dashboard-intro,.dashboard-focus .system-pulse{display:none}
     .dashboard-compact .dashboard-grid{gap:7px}
     .dashboard-compact .dashboard-tile{min-height:78px;padding:10px;font-size:.92em}
@@ -300,6 +316,7 @@
         <button class="module-filter" type="button" id="favorites-filter" aria-pressed="false">☆ Favorites</button>
         <span class="module-count" id="module-count" aria-live="polite">6 modules</span>
         <button class="module-filter command-launcher" id="open-command-palette" type="button" aria-haspopup="dialog">⌘ Commands</button>
+        <button class="module-filter command-launcher" id="open-layout-customizer" type="button" aria-haspopup="dialog">⚙ Customize</button>
       </div>
       <nav class="dashboard-grid" id="dashboard-modules" aria-label="Command center modules">
         <div class="module-card" data-category="plan"><a class="dashboard-tile" href="missions.html"><span class="tile-icon" aria-hidden="true">⌘</span><span><span class="tile-title">Mission Commander</span><span class="tile-description">Plan and track approved actions</span></span><span class="tile-arrow" aria-hidden="true">↗</span></a><button class="favorite-toggle" type="button" aria-label="Pin Mission Commander" aria-pressed="false">☆</button></div>
@@ -311,6 +328,15 @@
         <div class="empty-modules" id="empty-modules" role="status">No modules match these filters. Clear a filter or try another keyword.</div>
       </nav>
 
+
+    <dialog class="layout-dialog" id="epler-layout-dialog" aria-labelledby="layout-dialog-title">
+      <div class="layout-panel">
+        <div class="layout-heading"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2 id="layout-dialog-title">Customize Mission Control</h2></div><button class="layout-close" id="close-layout-customizer" type="button" aria-label="Close layout settings">×</button></div>
+        <p class="layout-help">Choose which modules appear and arrange their order. These preferences stay on this device and do not change account permissions.</p>
+        <div class="layout-list" id="layout-customizer-list" aria-label="Dashboard module settings"></div>
+        <div class="layout-actions"><button id="reset-dashboard-layout" type="button">Reset layout</button><button class="layout-save" id="save-dashboard-layout" type="button">Save layout</button></div>
+      </div>
+    </dialog>
 
     <dialog class="command-dialog" id="epler-command-dialog" aria-labelledby="command-dialog-title">
       <div class="command-panel">
