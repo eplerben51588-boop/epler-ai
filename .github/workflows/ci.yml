@@ -180,8 +180,24 @@ jobs:
             # Wait for Android itself to finish booting; internet validation is
             # environment-dependent and is not required for a native app launch check.
             boot_ready=false
-            for attempt in $(seq 1 30); do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then boot_ready=true; echo "Android emulator boot completed."; break; fi; echo "Waiting for Android boot completion (attempt $attempt/30)..."; sleep 2; done
-            if [ "$boot_ready" != true ]; then adb shell getprop; echo "Android emulator did not finish booting."; exit 1; fi
+            # Cold boots on shared GitHub-hosted runners can exceed one minute.
+            # Allow up to three minutes and print the observed property each time.
+            for attempt in $(seq 1 90); do
+              boot_state="$(adb shell getprop sys.boot_completed | tr -d '\r' | tr -d '[:space:]')"
+              if [ "$boot_state" = "1" ]; then
+                boot_ready=true
+                echo "Android emulator boot completed on attempt $attempt."
+                break
+              fi
+              echo "Waiting for Android boot completion (attempt $attempt/90; sys.boot_completed='$boot_state')..."
+              sleep 2
+            done
+            if [ "$boot_ready" != true ]; then
+              echo "Final Android boot property: $(adb shell getprop sys.boot_completed | tr -d '\r')"
+              adb shell getprop sys.boot_completed
+              echo "Android emulator did not finish booting within 180 seconds."
+              exit 1
+            fi
             adb logcat -c
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
