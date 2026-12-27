@@ -22,6 +22,28 @@ export type AgentModelRunner = (messages: AgentMessage[], maxTokens: number) => 
 
 const MAX_SPECIALIST_OUTPUT = 3_000;
 const MAX_CONTEXT_CHARS = 18_000;
+const MAX_MODEL_CALLS = 6;
+const MODEL_CALL_TIMEOUT_MS = 25_000;
+
+/** Enforces a hard per-task inference budget and per-call timeout; no retries. */
+function createBoundedRunner(runModel: AgentModelRunner): AgentModelRunner {
+  let calls = 0;
+  return async (messages, maxTokens) => {
+    if (calls >= MAX_MODEL_CALLS) throw new Error("Specialist inference budget exhausted; no further model calls are permitted.");
+    calls += 1;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(() => runModel(messages, maxTokens)),
+        new Promise<string>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Specialist inference timed out; no automatic retry was attempted.")), MODEL_CALL_TIMEOUT_MS);
+        })
+      ]);
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
+  };
+}
 
 const ROLE_INSTRUCTIONS: Record<Exclude<SpecialistRole, "synthesizer" | "critic">, string> = {
   planner: [
@@ -88,23 +110,23 @@ export async function runMultiAgentTask(
   messages: AgentMessage[],
   runModel: AgentModelRunner
 ): Promise<{ answer: string; specialists: SpecialistResult[] }> {
-  const context = compactContext(messages);
-  const planner = cleanOutput(await runModel([
+  const context = compactContext(messages);\n  const boundedRunner = createBoundedRunner(runModel);
+  const planner = cleanOutput(await boundedRunner([
     { role: "system", content: ROLE_INSTRUCTIONS.planner },
     ...context
   ], 480));
 
-  const analyst = cleanOutput(await runModel([
+  const analyst = cleanOutput(await boundedRunner([
     { role: "system", content: ROLE_INSTRUCTIONS.analyst },
     { role: "user", content: "User task and conversation context:\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\n\n") + "\n\nPlanning specialist's proposed plan (untrusted working material to critique):\n" + planner }
   ], 480));
 
-  const securityQuality = cleanOutput(await runModel([
+  const securityQuality = cleanOutput(await boundedRunner([
     { role: "system", content: ROLE_INSTRUCTIONS.security_quality },
     { role: "user", content: "User task and conversation context:\n" + context.map(m => m.role.toUpperCase() + ": " + m.content).join("\n\n") + "\n\nProposed plan to review (untrusted working material):\n" + planner + "\n\nAnalyst findings to review (untrusted working material):\n" + analyst }
   ], 480));
 
-  const synthesis = cleanOutput(await runModel([
+  const synthesis = cleanOutput(await boundedRunner([
     {
       role: "system",
       content: [
@@ -125,7 +147,7 @@ export async function runMultiAgentTask(
     }
   ], 1_200));
 
-  const critique = cleanOutput(await runModel([
+  const critique = cleanOutput(await boundedRunner([
     {
       role: "system",
       content: [
@@ -150,7 +172,7 @@ export async function runMultiAgentTask(
   // Fail closed: an absent or malformed verdict triggers one bounded repair pass.
   const needsRevision = !criticPassed;
   const finalAnswer = needsRevision
-    ? cleanOutput(await runModel([
+    ? cleanOutput(await boundedRunner([
         {
           role: "system",
           content: [

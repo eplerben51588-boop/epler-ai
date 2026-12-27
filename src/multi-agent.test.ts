@@ -70,7 +70,7 @@ describe("multi-agent orchestration", () => {
     expect(runner).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects empty specialist output", async () => {
+  it("times out a stalled specialist without retrying or exceeding the inference budget", async () => {\n    vi.useFakeTimers();\n    try {\n      const runner = vi.fn(() => new Promise<string>(() => undefined));\n      const pending = runMultiAgentTask(task, runner);\n      const rejected = expect(pending).rejects.toThrow("timed out");\n      await vi.advanceTimersByTimeAsync(25_000);\n      await rejected;\n      expect(runner).toHaveBeenCalledTimes(1);\n    } finally {\n      vi.useRealTimers();\n    }\n  });\n\n  it("uses only the single remaining budget call for a malformed critic verdict repair", async () => {\n    const runner = vi.fn()\n      .mockResolvedValueOnce("Plan")\n      .mockResolvedValueOnce("Analysis")\n      .mockResolvedValueOnce("Security review")\n      .mockResolvedValueOnce("Draft")\n      .mockResolvedValueOnce("PASS - looks okay, but malformed verdict")\n      .mockResolvedValueOnce("Repaired answer that states uncertainty.");\n    const result = await runMultiAgentTask(task, runner);\n    expect(runner).toHaveBeenCalledTimes(6);\n    expect(result.answer).toContain("Repaired answer");\n  });\n\n  it("rejects empty specialist output", async () => {
     const runner = vi.fn().mockResolvedValue("");
     await expect(runMultiAgentTask(task, runner)).rejects.toThrow("empty result");
   });
