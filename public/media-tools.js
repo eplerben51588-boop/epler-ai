@@ -1,4 +1,5 @@
 import { getTransitionState } from "./media-transition-core.js";
+import { enhanceImagePixels } from "./media-image-core.js";
 /* EPLER AI Media Tools — free-only image inference and local browser media processing. */
 (() => {
   "use strict";
@@ -53,13 +54,7 @@ import { getTransitionState } from "./media-transition-core.js";
       const blurCtx=blurred.getContext("2d",{willReadFrequently:true});
       blurCtx.filter="blur(1px)";blurCtx.drawImage(photoCanvas,0,0);blurCtx.filter="none";
       const base=photoCtx.getImageData(0,0,photoCanvas.width,photoCanvas.height),soft=blurCtx.getImageData(0,0,photoCanvas.width,photoCanvas.height);
-      for(let i=0;i<base.data.length;i+=4){
-        for(let channel=0;channel<3;channel++){
-          const original=base.data[i+channel],low=soft.data[i+channel];
-          const smoothed=original*(1-denoise)+low*denoise;
-          base.data[i+channel]=Math.max(0,Math.min(255,smoothed+(smoothed-low)*sharp));
-        }
-      }
+      base.data.set(enhanceImagePixels(base.data,soft.data,sharp,denoise));
       photoCtx.putImageData(base,0,0);
     }
     byId("download-photo").disabled=false;
