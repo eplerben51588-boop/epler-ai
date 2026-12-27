@@ -6,7 +6,7 @@
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#08111f;color:#eaf2ff}
 *{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:760px;margin:auto}
-header,.panel,.memory{border:1px solid #263b58;border-radius:16px;background:#101d31;padding:16px;margin-bottom:13px}
+header,.panel,.memory{border:1px solid #263b58;border-radius:16px;background:#101d31;padding:16px;margin-bottom:13px}.knowledge-grid{display:grid;grid-template-columns:1fr;gap:10px}.knowledge-card{border:1px solid #2a4565;border-radius:13px;padding:13px;background:#0c192b}.knowledge-card h3{font-size:.98rem;margin:0 0 7px}.knowledge-card p{white-space:pre-wrap;overflow-wrap:anywhere}.knowledge-meta{font-size:.72rem;color:#91a8c5}.source-link{display:block;overflow-wrap:anywhere;margin:7px 0}.help{font-size:.78rem;color:#91a8c5}
 h1{font-size:1.2rem;margin:0 0 5px}p,.muted{color:#9db0ca;font-size:.88rem;line-height:1.5}
 a{color:#83e8f4}label{display:block;margin:10px 0 5px;font-size:.83rem;color:#c4d3e7}
 input,textarea,select{width:100%;border:1px solid #344c6b;border-radius:10px;background:#091526;color:#fff;padding:11px;font:inherit}
@@ -24,5 +24,18 @@ button.secondary{background:#263b58;color:#eaf2ff}button.danger{background:#512b
 <label for="content">What should EPLER AI remember?</label><textarea id="content" maxlength="4000" required placeholder="Write only what you want saved."></textarea>
 <div class="actions"><button type="submit">Save memory</button><button class="secondary" type="button" id="refresh">Refresh</button><button class="secondary" type="button" id="export">Export JSON</button></div>
 </form><div class="status" id="status" role="status">Sign in through the configured access gateway to use private memory.</div>
-</section><section id="items" aria-live="polite"></section>
+</section><section class="panel" aria-labelledby="knowledge-heading">
+<h2 id="knowledge-heading">Research Knowledge Graph</h2>
+<p>Save research notes and source-backed reports only when you choose. Saved items can be searched and deleted. EPLER AI may recall them when relevant.</p>
+<form id="knowledge-form">
+<label for="knowledge-title">Report or note title</label><input id="knowledge-title" maxlength="240" required placeholder="e.g. Renewable energy market research">
+<label for="knowledge-summary">Summary / key information</label><textarea id="knowledge-summary" maxlength="1800" required placeholder="Write the information you want EPLER AI to retain."></textarea>
+<label for="knowledge-findings">Optional source-backed findings (JSON array)</label><textarea id="knowledge-findings" maxlength="12000" placeholder='[{"claim":"Finding text","source":"Crossref","publishedAt":"2026-01-01","evidenceSignal":70,"citation":"https://doi.org/...","caveat":"Verify the full source."}]'></textarea>
+<p class="help">Each finding needs a claim, source, HTTPS citation, caveat, publication date (or null), and an evidence signal from 0–100. Signals are heuristic, not proof of accuracy. Leave blank to save a personal research note.</p>
+<div class="actions"><button type="submit">Save to knowledge graph</button><button class="secondary" type="button" id="knowledge-refresh">Refresh graph</button></div>
+</form><div class="status" id="knowledge-status" role="status">Sign in to manage private research knowledge.</div>
+<label for="knowledge-search">Search saved knowledge</label><input id="knowledge-search" type="search" maxlength="120" placeholder="Search titles, findings, and source links">
+<div class="actions"><button class="secondary" type="button" id="knowledge-search-button">Search</button><button class="secondary" type="button" id="knowledge-clear-search">Clear search</button></div>
+<div id="knowledge-items" class="knowledge-grid" aria-live="polite"></div></section>
+<section id="items" aria-live="polite"></section>
 </main><script src="memory.js" defer></script></body></html>
