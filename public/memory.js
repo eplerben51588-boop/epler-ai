@@ -197,7 +197,75 @@ document.getElementById("performance-review-form")?.addEventListener("submit",as
   try{
     const result=await api("/api/agent/evaluations",{method:"POST",body:JSON.stringify(payload)});
     performanceReviewStatus.textContent="Review saved. Rubric score: "+result.evaluation.score+"/100. This records your assessment only.";
-    await loadPerformance();
+    await loadPerformance();\n
+const improvementForm=document.getElementById("improvement-form");
+const improvementStatus=document.getElementById("improvement-status");
+const improvementItems=document.getElementById("improvement-items");
+function improvementAction(label,proposal,status,evidence){
+  return knowledgeButton(label,"secondary",async()=>{
+    let testEvidence=evidence;
+    if(status==="retained"||status==="rolled_back"){
+      testEvidence=prompt(status==="retained"?"Summarize passing test evidence:":"Summarize the regression and rollback evidence:");
+      if(testEvidence===null)return;
+    }
+    if(!confirm("Record proposal status as "+status+"? This does not change source code or deploy anything."))return;
+    try{
+      await api("/api/agent/improvements/"+encodeURIComponent(proposal.proposalId),{
+        method:"PATCH",body:JSON.stringify({status,testEvidence})
+      });
+      await loadImprovements();improvementStatus.textContent="Proposal status recorded: "+status+". No code was changed.";
+    }catch(error){improvementStatus.textContent=error.message;}
+  });
+}
+function renderImprovements(proposals){
+  improvementItems.replaceChildren();
+  if(!proposals.length){const p=document.createElement("p");p.className="muted";p.textContent="No improvement proposals yet.";improvementItems.append(p);return;}
+  for(const proposal of proposals){
+    const card=document.createElement("article");card.className="knowledge-card";
+    const title=document.createElement("h3");title.textContent=proposal.title+" · "+proposal.status.toUpperCase();
+    const weakness=document.createElement("p");weakness.textContent="Weakness: "+proposal.weakness;
+    const change=document.createElement("p");change.textContent="Proposed change: "+proposal.proposedChange;
+    const criteria=document.createElement("p");criteria.textContent="Acceptance criteria: "+proposal.acceptanceCriteria;
+    card.append(title,weakness,change,criteria);
+    if(proposal.testEvidence){const evidence=document.createElement("p");evidence.textContent="Test/decision evidence: "+proposal.testEvidence;card.append(evidence);}
+    if(proposal.status==="draft"){
+      card.append(improvementAction("Approve for testing",proposal,"approved"));
+      card.append(improvementAction("Reject proposal",proposal,"rejected"));
+    }else if(proposal.status==="approved"){
+      card.append(improvementAction("Mark testing started",proposal,"testing"));
+      card.append(improvementAction("Reject proposal",proposal,"rejected"));
+    }else if(proposal.status==="testing"){
+      card.append(improvementAction("Retain after passing tests",proposal,"retained"));
+      card.append(improvementAction("Rollback after regression",proposal,"rolled_back"));
+    }
+    improvementItems.append(card);
+  }
+}
+async function loadImprovements(){
+  improvementStatus.textContent="Loading improvement proposals…";
+  try{
+    const data=await api("/api/agent/improvements");
+    renderImprovements(data.proposals||[]);
+    improvementStatus.textContent=(data.proposals||[]).length+" proposals. Approval and test evidence are owner-controlled; no code is executed.";
+  }catch(error){improvementItems.replaceChildren();improvementStatus.textContent=error.message;}
+}
+improvementForm?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const payload={
+    title:document.getElementById("improvement-title").value,
+    weakness:document.getElementById("improvement-weakness").value,
+    proposedChange:document.getElementById("improvement-change").value,
+    acceptanceCriteria:document.getElementById("improvement-criteria").value
+  };
+  try{
+    await api("/api/agent/improvements",{method:"POST",body:JSON.stringify(payload)});
+    improvementForm.reset();await loadImprovements();
+    improvementStatus.textContent="Proposal saved as draft. It must be approved and tested before any retain decision.";
+  }catch(error){improvementStatus.textContent=error.message;}
+});
+document.getElementById("improvement-refresh")?.addEventListener("click",loadImprovements);
+loadImprovements();
+
   }catch(error){performanceReviewStatus.textContent=error.message;}
 });
 loadPerformance();
