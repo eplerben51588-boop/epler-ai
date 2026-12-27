@@ -660,3 +660,15 @@ Implementation note: source-video audio capture and mixed-track export depend on
 - [ ] Add browser integration tests using synthetic video/audio streams to verify actual encoded transition frames, WebM audio tracks, audio fade behavior, and source-audio preservation.
 - [ ] Verify transition rendering, audio fades, export playback, and memory/thermal behavior on the TECNO Camon 50 Ultra.
 - [ ] Add editable slide ordering and per-slide duration controls after the transition renderer is validated on Android.
+
+
+### Media export diagnostics and on-device validation — 2026-12-27
+
+- [x] Add a browser-local Media Studio self-test that creates a synthetic canvas video and generated Web Audio tone, records a WebM with an audio-capable codec, and makes no network media requests.
+- [x] Inspect the actual encoded WebM EBML Tracks metadata to confirm that both video (TrackType 1) and audio (TrackType 2) tracks exist; fail rather than silently accepting a video-only result.
+- [x] Verify the recorded WebM decodes to playable video frames and report codec, output size, elapsed test time, and approximate JS heap when the browser exposes it.
+- [x] Add unit tests for WebM track parsing, silent-video detection, malformed/truncated files, and unknown-length Segment headers used by streaming recorders.
+- [x] Add CI syntax checks for the diagnostic and WebM parser modules.
+- [ ] Run the Media Studio self-test on the TECNO Camon 50 Ultra and record WebView/Chrome version, codec support, audio/video track results, playback, memory, and elapsed time.
+- [ ] Validate real user-selected video exports with original source audio plus optional narration/music, including WebM playback and subtitle overlays.
+- [ ] Capture phone thermal and memory observations for representative 1–3 minute clips before raising export resolution or frame-rate limits.
