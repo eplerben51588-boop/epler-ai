@@ -501,10 +501,10 @@ export default {
             progressRow ? 0 : 1, ticket.mission_id, owner.ownerId, progressRow?.progress_json ?? ""
           ),
           env.MEDIA_DB.prepare(
-            "INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at"
+            "INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?) AND changes() = 1 ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at"
           ).bind(ticket.mission_id, owner.ownerId, JSON.stringify(nextProgress), nowIso, ticket.action_id, owner.ownerId, nowIso),
           env.MEDIA_DB.prepare(
-            "UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?)"
+            "UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND EXISTS (SELECT 1 FROM mission_action_approvals WHERE action_id = ? AND owner_id = ? AND status = 'executed' AND executed_at = ?) AND changes() = 1"
           ).bind(nextStatus, nowIso, ticket.mission_id, owner.ownerId, ticket.action_id, owner.ownerId, nowIso)
         ]);
         if (!batch[0]?.meta?.changes) return json({ error: "The approval was already used or expired." }, 409);
