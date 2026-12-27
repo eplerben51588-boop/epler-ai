@@ -727,6 +727,116 @@ function setupDashboardControls() {
     }
   });
 
+  // Fast command palette and locally persisted display preferences.
+  const dialog = document.getElementById("epler-command-dialog");
+  const openPalette = document.getElementById("open-command-palette");
+  const closePalette = document.getElementById("close-command-palette");
+  const commandSearch = document.getElementById("command-search");
+  const commandResults = document.getElementById("command-results");
+  const commandItems = commandResults ? [...commandResults.querySelectorAll(".command-option")] : [];
+  let selectedCommand = 0;
+
+  const setPreferenceClass = (key, className) => {
+    let enabled = false;
+    try { enabled = localStorage.getItem(key) === "true"; } catch { /* session-only fallback */ }
+    document.body.classList.toggle(className, enabled);
+    return enabled;
+  };
+  let focusMode = setPreferenceClass("epler.dashboard.focus-mode.v1", "dashboard-focus");
+  let compactMode = setPreferenceClass("epler.dashboard.compact-mode.v1", "dashboard-compact");
+
+  const persistPreference = (key, enabled) => {
+    try { localStorage.setItem(key, String(enabled)); } catch { /* keep current session state */ }
+  };
+  const visibleCommands = () => commandItems.filter((item) => !item.hidden);
+  const selectCommand = (index) => {
+    const visible = visibleCommands();
+    if (!visible.length) { selectedCommand = 0; return; }
+    selectedCommand = (index + visible.length) % visible.length;
+    commandItems.forEach((item) => item.setAttribute("aria-selected", String(item === visible[selectedCommand])));
+    visible[selectedCommand].scrollIntoView({ block: "nearest" });
+  };
+  const filterCommands = () => {
+    const query = commandSearch?.value.trim().toLocaleLowerCase() || "";
+    for (const item of commandItems) item.hidden = !item.textContent.toLocaleLowerCase().includes(query);
+    selectCommand(0);
+  };
+  const closeCommandPalette = () => {
+    if (dialog?.open) dialog.close();
+    openPalette?.focus();
+  };
+  const runCommand = (item) => {
+    if (!item) return;
+    const action = item.dataset.action;
+    if (action === "navigate" && item.dataset.href) window.location.assign(item.dataset.href);
+    else if (action === "chat") {
+      closeCommandPalette();
+      const composer = document.getElementById("message-input") || document.querySelector("textarea");
+      composer?.focus();
+      document.querySelector(".workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (action === "refresh") {
+      closeCommandPalette();
+      refreshLocalDashboardStatus();
+      checkConnection();
+    } else if (action === "focus") {
+      focusMode = !focusMode;
+      document.body.classList.toggle("dashboard-focus", focusMode);
+      persistPreference("epler.dashboard.focus-mode.v1", focusMode);
+      closeCommandPalette();
+    } else if (action === "compact") {
+      compactMode = !compactMode;
+      document.body.classList.toggle("dashboard-compact", compactMode);
+      persistPreference("epler.dashboard.compact-mode.v1", compactMode);
+      closeCommandPalette();
+    }
+  };
+
+  openPalette?.addEventListener("click", () => {
+    if (!dialog?.showModal) return;
+    dialog.showModal();
+    if (commandSearch) { commandSearch.value = ""; filterCommands(); commandSearch.focus(); }
+  });
+  closePalette?.addEventListener("click", closeCommandPalette);
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) closeCommandPalette();
+  });
+  commandSearch?.addEventListener("input", filterCommands);
+  commandSearch?.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      selectCommand(selectedCommand + (event.key === "ArrowDown" ? 1 : -1));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      runCommand(visibleCommands()[selectedCommand]);
+    }
+  });
+  commandItems.forEach((item) => {
+    item.addEventListener("click", () => runCommand(item));
+    item.addEventListener("mouseenter", () => {
+      const index = visibleCommands().indexOf(item);
+      if (index >= 0) selectCommand(index);
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing = target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (dialog?.showModal && !dialog.open) openPalette?.click();
+    } else if (event.key === "Escape" && dialog?.open) {
+      closeCommandPalette();
+    } else if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && search) {
+      event.preventDefault();
+      search.focus();
+    } else if (event.key === "Escape" && document.activeElement === search) {
+      search.value = "";
+      applyFilters();
+      search.blur();
+    }
+  });
+
   syncFavoriteButtons();
   applyFilters();
   refresh?.addEventListener("click", () => {
