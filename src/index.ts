@@ -975,7 +975,8 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     }
 
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
-    const selectedTool = selectAgentTool(latestUserText);
+    const deviceTimeZone = request.headers.get("x-epler-time-zone") || "UTC";
+    const selectedTool = selectAgentTool(latestUserText, deviceTimeZone);
     const toolResult = selectedTool ? executeAgentTool(selectedTool) : null;
     if (toolResult) {
       systemMessages.push({ role: "system", content: buildToolContext(toolResult) });
