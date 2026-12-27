@@ -186,7 +186,13 @@
         <label class="platforms"><input id="video-mix-audio" type="checkbox"> Mix selected narration recording and background music into this video</label>
         <label class="platforms"><input id="video-burn-captions" type="checkbox"> Burn current subtitle cues into this video export</label>
         <div class="actions"><button id="enhance-video" type="button">Process local video</button><a id="download-video" class="linkbtn secondary hidden" download="epler-enhanced.webm">Download WebM</a></div>
-        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, selectable 9:16 / 1:1 / 16:9 reframing, and adjustable WebM resolution, frame rate, and bitrate preset. Output is capped at 1920px wide for phone memory safety. Original audio, additional narration/music, and subtitle burn-in are optional. True motion stabilization, temporal denoising, and AI deblur are not yet available.</p>
+        <p id="video-status" class="media-status" role="status">Applies color correction, optional spatial smoothing/sharpening, selectable 9:16 / 1:1 / 16:9 reframing, and adjustable WebM resolution, frame rate, and bitrate preset. Output is capped at 1920px wide for phone memory safety. Original audio, additional narration/music, and subtitle burn-in are optional. Imported-video stabilization is not available in this browser editor.</p>
+        <div class="notice" style="margin-top:12px">
+          <strong>Native Android camera · hardware stabilization when supported</strong>
+          <p class="muted">Inside the EPLER AI Android app, record a new clip through CameraX. Stabilization is enabled only when the active back camera reports support. The clip is saved to your device gallery; this does not stabilize previously recorded imports.</p>
+          <div class="actions"><button id="native-video-capture" type="button">Open native stabilized camera</button></div>
+          <p id="native-video-capture-status" class="media-status" role="status">Available in the Android app build. A physical-device test is still required to confirm camera support and output quality.</p>
+        </div>
       </section>
     </div>
   </section>
