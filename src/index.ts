@@ -214,7 +214,7 @@ export default {
         const progressRow = await env.MEDIA_DB.prepare(
           "SELECT progress_json FROM mission_progress WHERE mission_id = ? AND owner_id = ? LIMIT 1"
         ).bind(mission.mission_id, owner.ownerId).first<{ progress_json:string }>();
-        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" }));
+        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" as const }));
         if (!currentProgress || currentProgress.length !== steps.length) return json({ error: "Current mission progress is invalid. No action was prepared." }, 409);
         const nextProgress = applyMissionAction(steps.length, currentProgress, requested);
         if (!nextProgress) return json({ error: "That step change violates the mission's required order or progress rules." }, 409);
@@ -273,7 +273,7 @@ export default {
         const progressRow = await env.MEDIA_DB.prepare(
           "SELECT progress_json FROM mission_progress WHERE mission_id = ? AND owner_id = ? LIMIT 1"
         ).bind(ticket.mission_id, owner.ownerId).first<{ progress_json:string }>();
-        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" }));
+        const currentProgress = progressRow ? parseMissionProgress(progressRow.progress_json) : Array.from({ length:steps.length }, (_,index)=>({ index, state:"pending" as const }));
         if (!currentProgress || JSON.stringify(currentProgress) !== JSON.stringify(baseProgress)) {
           return json({ error: "Mission progress changed after approval. Prepare and approve the action again." }, 409);
         }
@@ -309,34 +309,6 @@ export default {
         if (!result.meta.changes) return json({ error: "Mission not found or its approval has already been decided." }, 409);
         return json({ missionId: approvalMatch[1], approvalStatus: decision, executionStarted: false,
           note: "The owner decision is recorded. This approval does not execute the plan or authorize external actions." });
-      }
-      const progressMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/progress$/i);
-      if (progressMatch && request.method === "POST") {
-        return json({ error: "Direct progress writes are disabled. Prepare and approve each step action individually." }, 409);
-        const input = await readJsonBody(request, 12 * 1024);
-        if (input instanceof Response) return input;
-        const body = input as Record<string, unknown>;
-        const mission = await env.MEDIA_DB.prepare(
-          "SELECT mission_id, steps_json, status, approval_status FROM mission_tasks WHERE mission_id = ? AND owner_id = ? LIMIT 1"
-        ).bind(progressMatch[1], owner.ownerId).first<{ mission_id: string; steps_json: string; status: string; approval_status: string }>();
-        if (!mission) return json({ error: "Mission not found." }, 404);
-        if (mission.approval_status !== "approved") return json({ error: "Approve the mission plan before recording progress." }, 409);
-        if (mission.status === "cancelled" || mission.status === "failed") return json({ error: "Cancelled or failed missions cannot be updated." }, 409);
-        const steps = parseScopes(mission.steps_json);
-        const progress = validateMissionProgress(body.progress, steps.length);
-        if (!progress) return json({ error: "Progress must include one valid state for every step, in order, with at most one active step and no skipped prerequisites." }, 400);
-        const now = new Date().toISOString();
-        const nextStatus = deriveMissionStatus(progress);
-        await env.MEDIA_DB.batch([
-          env.MEDIA_DB.prepare(
-            "INSERT INTO mission_progress (mission_id, owner_id, progress_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(mission_id) DO UPDATE SET owner_id = excluded.owner_id, progress_json = excluded.progress_json, updated_at = excluded.updated_at"
-          ).bind(mission.mission_id, owner.ownerId, JSON.stringify(progress), now),
-          env.MEDIA_DB.prepare(
-            "UPDATE mission_tasks SET status = ?, updated_at = ? WHERE mission_id = ? AND owner_id = ? AND status NOT IN ('cancelled','failed')"
-          ).bind(nextStatus, now, mission.mission_id, owner.ownerId)
-        ]);
-        return json({ missionId: mission.mission_id, status: nextStatus, progress, executionStarted: false,
-          note: "Progress was recorded manually. No steps, external actions, or connected accounts were executed." });
       }
       const cancelMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/cancel$/i);
       if (cancelMatch && request.method === "POST") {
