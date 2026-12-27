@@ -41,4 +41,23 @@ describe("saved memory chat context", () => {
   it("rejects a non-array input", () => {
     expect(buildSavedMemoryContext({ category: "note" })).toBeNull();
   });
+
+  it("ranks memories relevant to the current request ahead of newer unrelated notes", () => {
+    const context = buildSavedMemoryContext([
+      { category:"note", title:"Holiday idea", content:"Visit the beach next summer.", updated_at:"2026-12-27T12:00:00.000Z" },
+      { category:"project", title:"EPLER AI deployment", content:"The Cloudflare Worker uses a free plan and GitHub Actions.", updated_at:"2026-12-20T12:00:00.000Z" },
+      { category:"preference", title:"Writing style", content:"Prefer short, direct answers.", updated_at:"2026-12-26T12:00:00.000Z" }
+    ], "Help me continue the Cloudflare Worker deployment for EPLER AI.");
+    expect(context).not.toBeNull();
+    expect(context!.indexOf("EPLER AI deployment")).toBeLessThan(context!.indexOf("Holiday idea"));
+  });
+
+  it("falls back to most recently updated memories when no query terms match", () => {
+    const context = buildSavedMemoryContext([
+      { category:"note", title:"Older note", content:"A completely unrelated entry.", updated_at:"2026-01-01T00:00:00.000Z" },
+      { category:"note", title:"Recent note", content:"Another unrelated entry.", updated_at:"2026-12-01T00:00:00.000Z" }
+    ], "zzqv unmatched query");
+    expect(context!.indexOf("Recent note")).toBeLessThan(context!.indexOf("Older note"));
+  });
+
 });
