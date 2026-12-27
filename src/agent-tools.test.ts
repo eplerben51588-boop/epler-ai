@@ -25,7 +25,7 @@ describe("EPLER bounded agent tools", () => {
   it("counts bounded text and reports the actual tool result as context", () => {
     const call = selectAgentTool('Count words in "hello from EPLER AI"');
     const result = executeAgentTool(call!);
-    expect(JSON.parse(result.output)).toMatchObject({ words:4, characters:20 });
+    expect(JSON.parse(result.output)).toMatchObject({ words:4, characters:19 });
     expect(buildToolContext(result)).toContain("Status: success");
   });
   it("does not select a tool for ordinary chat or arbitrary execution requests", () => {
