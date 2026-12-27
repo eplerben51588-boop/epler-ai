@@ -577,6 +577,44 @@ function refreshLocalDashboardStatus() {
   setPulseCard("runtime", runtime, "ready");
 }
 
+function setupInstallPrompt() {
+  const button = document.getElementById("install-app-button");
+  if (!button) return;
+
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredPrompt = event;
+    button.hidden = false;
+    button.textContent = "＋ Install app";
+  });
+
+  button.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    button.disabled = true;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice?.outcome === "accepted") {
+        button.hidden = true;
+      } else {
+        button.textContent = "Install later";
+      }
+    } catch {
+      button.textContent = "Install unavailable";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    button.hidden = true;
+  });
+}
+
 function setupDashboardControls() {
   const search = document.getElementById("module-search");
   const grid = document.getElementById("dashboard-modules");
@@ -815,6 +853,7 @@ function consumeSseEvents(input, flush = false) {
 
 renderMessage("assistant", welcomeMessage);
 setupDashboardControls();
+setupInstallPrompt();
 checkConnection();
 window.addEventListener("online", () => {
   refreshLocalDashboardStatus();
