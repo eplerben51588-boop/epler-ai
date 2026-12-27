@@ -73,6 +73,8 @@ jobs:
           node --check public/media-studio.js
           node --input-type=module --check < public/media-tools.js
           node --input-type=module --check < public/media-transition-core.js
+          node --input-type=module --check < public/media-webm-core.js
+          node --input-type=module --check < public/media-diagnostics.js
           node --input-type=module --check < public/media-audio.js
           node --input-type=module --check < public/media-audio-core.js
           node --input-type=module --check < public/media-storyboard.js
