@@ -57,7 +57,9 @@ async function searchCrossref(query: string, fetcher: typeof fetch): Promise<Pub
     if (!title || !link.startsWith("https://")) return [];
     const venue = Array.isArray(row["container-title"]) && typeof row["container-title"][0] === "string" ? row["container-title"][0] : "";
     const abstract = typeof row.abstract === "string" ? cleanText(row.abstract) : "";
-    const dateParts = row["published-print"]?.["date-parts"]?.[0] || row["published-online"]?.["date-parts"]?.[0];\n    const publishedAt = Array.isArray(dateParts) && dateParts.length >= 1 ? dateParts.map(part => String(part).padStart(2,"0")).join("-") : null;\n    return [{ source:"Crossref" as const, title, snippet:cleanText([venue, abstract].filter(Boolean).join(". ")) || "Scholarly publication record.", url:link, publishedAt }];
+    const dateParts = row["published-print"]?.["date-parts"]?.[0] || row["published-online"]?.["date-parts"]?.[0];
+    const publishedAt = Array.isArray(dateParts) && dateParts.length >= 1 ? dateParts.map(part => String(part).padStart(2,"0")).join("-") : null;
+    return [{ source:"Crossref" as const, title, snippet:cleanText([venue, abstract].filter(Boolean).join(". ")) || "Scholarly publication record.", url:link, publishedAt }];
   });
 }
 
@@ -91,7 +93,8 @@ async function searchEuropePmc(query: string, fetcher: typeof fetch): Promise<Pu
     const pmid = typeof row.pmid === "string" ? row.pmid : "";
     const url = doi ? "https://doi.org/" + encodeURIComponent(doi) : pmid ? "https://europepmc.org/article/MED/" + encodeURIComponent(pmid) : "";
     if (!title || !url) return [];
-    const publishedAt = typeof row.firstPublicationDate === "string" ? row.firstPublicationDate : typeof row.pubYear === "string" ? row.pubYear : null;\n    return [{ source:"Europe PMC" as const, title, snippet:cleanText(typeof row.abstractText === "string" ? row.abstractText : typeof row.authorString === "string" ? row.authorString : "Biomedical research record."), url, publishedAt }];
+    const publishedAt = typeof row.firstPublicationDate === "string" ? row.firstPublicationDate : typeof row.pubYear === "string" ? row.pubYear : null;
+    return [{ source:"Europe PMC" as const, title, snippet:cleanText(typeof row.abstractText === "string" ? row.abstractText : typeof row.authorString === "string" ? row.authorString : "Biomedical research record."), url, publishedAt }];
   });
 }
 
