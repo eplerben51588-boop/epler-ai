@@ -1056,9 +1056,10 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     if (env.MEDIA_DB) {
       try {
         const saved = await env.MEDIA_DB.prepare(
-          "SELECT category, title, content FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 20"
+          "SELECT category, title, content, updated_at FROM user_memory WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100"
         ).bind(owner.ownerId).all();
-        savedMemoryContext = buildSavedMemoryContext(saved.results || []);
+        const latestUserRequest = [...messages].reverse().find(message => message.role === "user")?.content || "";
+        savedMemoryContext = buildSavedMemoryContext(saved.results || [], latestUserRequest);
       } catch (memoryError) {
         console.warn("EPLER AI saved memory is unavailable; continuing without memory:", memoryError);
       }
