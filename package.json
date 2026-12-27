@@ -33,5 +33,8 @@
     "test:run": "vitest run",
     "check:migrations": "node scripts/check-migrations.mjs",
     "check:preview-config": "node scripts/check-preview-config.mjs"
+  },
+  "dependencies": {
+    "pdfjs-serverless": "2.1.2"
   }
 }
