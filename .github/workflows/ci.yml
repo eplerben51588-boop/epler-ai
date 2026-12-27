@@ -177,14 +177,35 @@ jobs:
             # The emulator action executes this script with /bin/sh, not Bash.
             set -eu
             adb install -r app/app-debug.apk
+            # Wait for the emulator's virtual Wi-Fi to become internet-validated.
+            # The emulator can report itself offline during its first boot even though
+            # the runner has network access; launching WebView before this point causes
+            # a false-negative ERR_INTERNET_DISCONNECTED screen.
+            network_ready=false
+            for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+              if adb shell dumpsys connectivity | grep -q 'VALIDATED'; then
+                network_ready=true
+                echo "Android emulator reports a validated internet network."
+                break
+              fi
+              echo "Waiting for Android emulator internet validation (attempt $attempt/30)..."
+              sleep 2
+            done
+            if [ "$network_ready" != true ]; then
+              adb shell dumpsys connectivity
+              echo "Android emulator never reached a validated internet state."
+              exit 1
+            fi
+            adb logcat -c
             adb shell am force-stop ai.epler.mobile
             adb shell monkey -p ai.epler.mobile 1
             sleep 20
             adb shell pidof ai.epler.mobile
             adb shell dumpsys activity activities | grep -E 'ai.epler.mobile/.MainActivity|mResumedActivity'
-            adb logcat -d -t 3000 > /tmp/epler-android-logcat.txt
+            adb logcat -d -t 5000 > /tmp/epler-android-logcat.txt
             adb exec-out screencap -p > /tmp/epler-android-smoke.png
             if grep -Eq 'FATAL EXCEPTION|Process: ai.epler.mobile.*has died' /tmp/epler-android-logcat.txt; then echo "Android app crashed during launch smoke test."; exit 1; fi
+            if grep -q 'net::ERR_INTERNET_DISCONNECTED' /tmp/epler-android-logcat.txt; then echo "Android WebView could not reach the configured Preview URL."; exit 1; fi
       - name: Upload emulator smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
