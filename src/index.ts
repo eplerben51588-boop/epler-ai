@@ -38,6 +38,7 @@ import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./mult
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
 import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
 import { buildPublicResearchContext, searchPublicSources, selectPublicResearchQuery } from "./agent-research";
+import { AGENT_TEXT_FILE_TYPES, buildAgentFileContext, decodeAgentTextFile, MAX_AGENT_TEXT_FILE_BYTES, validateAgentFileIds, type AgentTextAttachment } from "./agent-files";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -786,7 +787,7 @@ async function readJsonBody(request: Request, maximumBytes: number): Promise<unk
 }
 
 const MAX_MEDIA_ASSET_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
+const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", ...AGENT_TEXT_FILE_TYPES]);
 
 function safeFilename(value: string): string {
   const cleaned = value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
@@ -983,6 +984,27 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         savedMemoryContext = buildSavedMemoryContext(saved.results || []);
       } catch (memoryError) {
         console.warn("EPLER AI saved memory is unavailable; continuing without memory:", memoryError);
+      }
+    }
+
+    const attachmentIds = validateAgentFileIds((payload as { fileAssetIds?: unknown }).fileAssetIds);
+    if (!attachmentIds) return json({ error: "Attach up to three valid, unique file IDs." }, 400);
+    const attachedFiles: AgentTextAttachment[] = [];
+    if (attachmentIds.length) {
+      if (!env.MEDIA_DB || !env.MEDIA_BUCKET) return json({ error: "Private file storage is unavailable." }, 503);
+      for (const assetId of attachmentIds) {
+        const record = await env.MEDIA_DB.prepare(
+          "SELECT object_key, filename, content_type, size_bytes FROM media_assets WHERE asset_id = ? AND owner_id = ? LIMIT 1"
+        ).bind(assetId, owner.ownerId).first<{ object_key:string; filename:string; content_type:string; size_bytes:number }>();
+        if (!record || !AGENT_TEXT_FILE_TYPES.has(record.content_type) || record.size_bytes > MAX_AGENT_TEXT_FILE_BYTES) {
+          return json({ error: "One attached file is unavailable, unsupported, or too large. Attach TXT, Markdown, CSV, or JSON files up to 64 KB each." }, 404);
+        }
+        const object = await env.MEDIA_BUCKET.get(record.object_key);
+        if (!object) return json({ error: "An attached file could not be retrieved." }, 404);
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        const content = decodeAgentTextFile(bytes, record.content_type);
+        if (content === null) return json({ error: "An attached file is not valid UTF-8 text." }, 415);
+        attachedFiles.push({ assetId, filename:record.filename, contentType:record.content_type, content });
       }
     }
 
