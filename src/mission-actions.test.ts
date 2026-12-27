@@ -22,9 +22,9 @@ describe("explicitly approved mission step actions", () => {
   });
 
   it("creates stable payload hashes for the exact approved action", async () => {
-    const a = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" });
+    const a = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" }, [{ index:0, state:"pending" }]);
     const b = await hashMissionActionPayload({ stepIndex:0, state:"completed", note:"done" });
-    const c = await hashMissionActionPayload({ stepIndex:0, state:"skipped", note:"done" });
+    const c = await hashMissionActionPayload({ stepIndex:0, state:"skipped", note:"done" }, [{ index:0, state:"pending" }]);
     expect(a).toBe(b);
     expect(a).not.toBe(c);
   });
