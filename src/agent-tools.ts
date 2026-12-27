@@ -156,6 +156,8 @@ function executeTool(call: AgentToolCall): AgentToolResult {
 export function selectAgentTool(latestUserText: string, defaultTimeZone = "UTC"): AgentToolCall | null {
   const text = latestUserText.trim();
   // Resolve narrow deterministic intents before generic "what is" and "count" patterns.
+  const stats = text.match(/\bcount\s+(?:the\s+)?(words|characters|chars|lines)\s+(?:in|of)\s+["']([\s\S]{1,2000})["']\s*$/i);
+  if (stats) return { name:"text_stats", arguments:{ text:stats[2] } };
 
   const percentage = text.match(/\b(?:what\s+is\s+)?(-?\d+(?:\.\d+)?)\s*%\s+of\s+(-?\d+(?:\.\d+)?)\b/i)
     || text.match(/\b(?:what\s+is\s+)?(-?\d+(?:\.\d+)?)\s+percent\s+of\s+(-?\d+(?:\.\d+)?)\b/i);
@@ -183,8 +185,6 @@ export function selectAgentTool(latestUserText: string, defaultTimeZone = "UTC")
     }
   }
 
-  const stats = text.match(/\bcount\s+(?:the\s+)?(words|characters|chars|lines)\s+(?:in|of)\s+["']([\s\S]{1,2000})["']\s*$/i);
-  if (stats) return { name:"text_stats", arguments:{ text:stats[2] } };
   return null;
 }
 
