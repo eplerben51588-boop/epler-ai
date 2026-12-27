@@ -1,6 +1,7 @@
 import { getTransitionState } from "./media-transition-core.js";
 import { enhanceImagePixels } from "./media-image-core.js";
 import { calculateCenteredCrop } from "./media-image-transform.js";
+import { getVideoExportProfile } from "./media-video-core.js";
 /* EPLER AI Media Tools — free-only image inference and local browser media processing. */
 (() => {
   "use strict";
@@ -261,12 +262,12 @@ import { calculateCenteredCrop } from "./media-image-transform.js";
     const button=byId("enhance-video");button.disabled=true;
     let sourceStream=null,stream=null,audioMix=null,recorder=null,hadAudio=false;
     try{
-      const maxW=960,scale=Math.min(1,maxW/video.videoWidth);
-      videoCanvas.width=Math.max(2,Math.round(video.videoWidth*scale));videoCanvas.height=Math.max(2,Math.round(video.videoHeight*scale));
+      const profile=getVideoExportProfile(byId("video-resolution").value,Number(byId("video-frame-rate").value),byId("video-quality").value,byId("video-aspect").value,video.videoWidth,video.videoHeight);
+      videoCanvas.width=profile.width;videoCanvas.height=profile.height;
       videoBlurCanvas.width=videoCanvas.width;videoBlurCanvas.height=videoCanvas.height;
       video.pause();video.currentTime=0;
       await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.onloadeddata=resolve;});
-      stream=videoCanvas.captureStream(30);
+      stream=videoCanvas.captureStream(profile.frameRate);
       if(byId("video-include-audio").checked){
         const capture=video.captureStream||video.mozCaptureStream;
         if(capture){video.muted=false;sourceStream=capture.call(video);const audioTracks=sourceStream.getAudioTracks();hadAudio=audioTracks.length>0;audioTracks.forEach(track=>stream.addTrack(track));}
@@ -277,14 +278,14 @@ import { calculateCenteredCrop } from "./media-image-transform.js";
       }
       const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mime)throw new Error("This browser does not support WebM encoding.");
-      recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000});const chunks=[];
+      recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:profile.videoBitsPerSecond});const chunks=[];
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
       const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Video processing failed."));});
       const draw=()=>{
         if(video.readyState<2)return;
-        const w=videoCanvas.width,h=videoCanvas.height,crop=.035;
+        const w=videoCanvas.width,h=videoCanvas.height,crop=profile.crop;
         videoCtx.filter="brightness("+byId("video-brightness").value+"%) contrast("+byId("video-contrast").value+"%) saturate("+byId("video-saturation").value+"%)";
-        videoCtx.drawImage(video,video.videoWidth*crop,video.videoHeight*crop,video.videoWidth*(1-2*crop),video.videoHeight*(1-2*crop),0,0,w,h);videoCtx.filter="none";
+        videoCtx.drawImage(video,crop.x,crop.y,crop.width,crop.height,0,0,w,h);videoCtx.filter="none";
         const sharp=Number(byId("video-sharpness").value)/100,denoise=Number(byId("video-denoise").value)/100;
         if(sharp>0||denoise>0){
           videoBlurCtx.filter="blur(1px)";videoBlurCtx.drawImage(videoCanvas,0,0);videoBlurCtx.filter="none";
@@ -305,7 +306,7 @@ import { calculateCenteredCrop } from "./media-image-transform.js";
       draw();recorder.stop();await stopped;
       const blob=new Blob(chunks,{type:"video/webm"});if(!blob.size)throw new Error("The browser returned an empty video.");
       makeDownload(blob,"epler-video-enhanced.webm",byId("download-video"));
-      setStatus("video-status","Created a corrected WebM copy ("+Math.round(blob.size/1024)+" KB). "+(hadAudio?"Original audio included. ":"Original audio was not capturable or not selected. ")+(audioMix?"Additional narration/music mix included. ":"")+(byId("video-burn-captions").checked?"Current subtitle cues burned in. ":"")+"Applied color correction, optional spatial smoothing/sharpening, and fixed 3.5% center crop at up to 960px/30fps. This is not temporal denoising, AI deblur, or motion stabilization.");
+      setStatus("video-status","Created a corrected WebM copy ("+Math.round(blob.size/1024)+" KB). "+(hadAudio?"Original audio included. ":"Original audio was not capturable or not selected. ")+(audioMix?"Additional narration/music mix included. ":"")+(byId("video-burn-captions").checked?"Current subtitle cues burned in. ":"")+"Applied color correction, optional spatial smoothing/sharpening, "+byId("video-aspect").selectedOptions[0].text+" reframing, "+profile.width+"×"+profile.height+" at "+profile.frameRate+"fps ("+byId("video-quality").value+" bitrate preset). Stabilization is not applied; this export does not perform temporal denoising or AI deblur.");
     }catch(error){setStatus("video-status",error instanceof Error?error.message:"Could not process this video.");}
     finally{
       video.pause();video.muted=true;
