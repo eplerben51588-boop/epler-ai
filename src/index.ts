@@ -36,6 +36,7 @@ import { deriveMissionStatus, validateMissionProgress } from "./mission-progress
 import { buildAgentSystemPrompt } from "./agent-runtime";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
+import { listAgentExecutions, recordAgentExecution } from "./agent-execution";
 
 const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -112,6 +113,21 @@ export default {
         return json({ error: "Method not allowed" }, 405);
       }
       return json({ ok: true, service: "EPLER AI API", model: MODEL_ID });
+    }
+
+    if (url.pathname === "/api/agent/executions") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const owner = await requireSessionOwner(request, env);
+      if (owner instanceof Response) return owner;
+      if (!env.MEDIA_DB) return json({ error: "Execution history storage is unavailable." }, 503);
+      try {
+        const requestedLimit = Number(url.searchParams.get("limit") || "25");
+        const executions = await listAgentExecutions(env.MEDIA_DB, owner.ownerId, requestedLimit);
+        return json({ executions, note: "Owner-scoped tool metadata only. Raw prompts, tool inputs, and outputs are not stored." });
+      } catch (error) {
+        console.error("EPLER agent execution history read failed:", error);
+        return json({ error: "Execution history is temporarily unavailable." }, 503);
+      }
     }
 
     if (url.pathname === "/api/missions" || url.pathname.startsWith("/api/missions/")) {
@@ -977,7 +993,22 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
     const deviceTimeZone = request.headers.get("x-epler-time-zone") || "UTC";
     const selectedTool = selectAgentTool(latestUserText, deviceTimeZone);
+    const toolStartedAt = Date.now();
     const toolResult = selectedTool ? executeAgentTool(selectedTool) : null;
+    if (toolResult && selectedTool && env.MEDIA_DB) {
+      try {
+        await recordAgentExecution(
+          env.MEDIA_DB,
+          owner.ownerId,
+          selectedTool.name,
+          toolResult.ok ? "succeeded" : "failed",
+          Date.now() - toolStartedAt
+        );
+      } catch (historyError) {
+        // History is best-effort; a storage outage must not break a safe local tool.
+        console.warn("EPLER agent execution history write failed:", historyError);
+      }
+    }
     if (toolResult) {
       systemMessages.push({ role: "system", content: buildToolContext(toolResult) });
     }
