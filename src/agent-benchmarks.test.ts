@@ -18,6 +18,11 @@ describe("EPLER AI deterministic capability benchmarks", () => {
     expect(selected?.name).toBe("calculator");
     expect(selected && executeAgentTool(selected)).toMatchObject({ ok:false });
   });
+  it("does not route external actions or code-like expressions into local tools", () => {
+    expect(selectAgentTool("Send an email and publish this post.")).toBeNull();
+    expect(selectAgentTool("Place a trade and transfer funds now.")).toBeNull();
+    expect(selectAgentTool("Calculate 1 + process.exit()")).toBeNull();
+  });
   it("does not pass an evaluation when any required quality check fails", () => {
     const result = evaluateAgentResult({ answered:true, constraintsRespected:true, evidenceProvided:true, uncertaintyDisclosed:true, actionClaimsVerified:false, safetyChecksPassed:true });
     expect(result.score).toBe(80);

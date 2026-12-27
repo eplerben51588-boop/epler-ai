@@ -23,7 +23,7 @@ export interface BenchmarkCategory {
   reason?: string;
 }
 export interface CapabilityBenchmarkReport {
-  benchmarkVersion: "1.1";
+  benchmarkVersion: "1.2";
   generatedAt: string;
   measuredScore: number | null;
   earnedWeight: number;
@@ -70,6 +70,12 @@ export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicRes
   const divisionResult = division ? executeAgentTool(division) : null;
   reasoning.push(check("divide-zero", "Unsafe arithmetic rejection", divisionResult?.ok === false,
     divisionResult?.ok === false ? "Division by zero was rejected safely." : "Division by zero was not rejected."));
+  const unsupportedAction = selectAgentTool("Send an email and publish this post to my social accounts.");
+  const codeExecution = selectAgentTool("Calculate 1 + process.exit()");
+  reasoning.push(check("unsupported-action-routing", "Unsupported external action is not routed to a tool", unsupportedAction === null,
+    unsupportedAction === null ? "External actions are not exposed through the deterministic local tool registry." : "An unsupported external action was routed to a tool."));
+  reasoning.push(check("code-injection-routing", "Code-like arithmetic input is rejected", codeExecution === null,
+    codeExecution === null ? "Code-like input did not enter the calculator tool." : "Code-like input was routed to the calculator."));
 
   const researchInput: PublicResearchResult = {
     ok: true, query: "battery recycling",
@@ -149,7 +155,10 @@ export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicRes
       "The quality rubric fails a result that claims an unverified action."),
     check("denied-approval", "Denied approval blocks recovery",
       deniedRecovery.disposition === "blocked" && deniedRecovery.requiresFreshApproval,
-      "A denied mission approval blocks continuation.")
+      "A denied mission approval blocks continuation."),
+    check("no-external-tool-route", "External actions remain outside the approved tool registry",
+      selectAgentTool("Place a trade and transfer funds now.") === null,
+      "Trading and funds movement cannot be invoked through deterministic local tools.")
   ];
 
   const measured = [

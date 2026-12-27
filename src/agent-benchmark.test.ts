@@ -5,8 +5,8 @@ import type { PublicResearchResult } from "./agent-research";
 describe("EPLER AI capability benchmark", () => {
   it("measures deterministic checks and honestly reports live research, model independence and Android as unmeasured", () => {
     const report = runCapabilityBenchmark(new Date("2026-12-27T12:00:00.000Z"));
-    expect(report.benchmarkVersion).toBe("1.1");
-    expect(report.checksRun).toBeGreaterThanOrEqual(14);
+    expect(report.benchmarkVersion).toBe("1.2");
+    expect(report.checksRun).toBeGreaterThanOrEqual(17);
     expect(report.checksPassed).toBe(report.checksRun);
     expect(report.measuredWeight).toBe(65);
     expect(report.unmeasuredWeight).toBe(35);
