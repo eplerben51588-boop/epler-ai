@@ -180,6 +180,54 @@ export function analyzeResearchEvidence(result: PublicResearchResult, query = re
       datedItems:rankedItems.filter(item=>item.freshnessScore!==null).length} };
 }
 
+
+export interface PublicResearchReport {
+  title: string;
+  executiveSummary: string;
+  findings: Array<{ claim:string; source:PublicResearchSource; publishedAt:string|null; evidenceSignal:number; citation:string; caveat:string }>;
+  competingViewpoints: Array<{ sources:string[]; differingValues:string[]; interpretation:string }>;
+  coverage: ResearchEvidenceAnalysis["evidenceCoverage"];
+  limitations: string[];
+  nextVerificationSteps: string[];
+}
+export function buildPublicResearchReport(result: PublicResearchResult): PublicResearchReport {
+  const analysis = analyzeResearchEvidence(result);
+  const findings = analysis.rankedItems.slice(0,8).map(item => ({
+    claim:item.snippet || item.title, source:item.source, publishedAt:item.publishedAt || null,
+    evidenceSignal:item.overallScore, citation:item.url,
+    caveat:item.freshnessScore === null ? "Publication date unavailable; recency cannot be assessed."
+      : "Evidence signal is heuristic and does not measure truth, study quality, or causal strength."
+  }));
+  const competingViewpoints = analysis.potentialDisagreements.map(item => ({
+    sources:item.urls, differingValues:item.differingNumbers,
+    interpretation:"These records may discuss comparable quantities, but units, populations, dates, and methods have not been normalized. This is a verification lead, not an established disagreement."
+  }));
+  const limitations = [
+    "Search covers selected records from four public indexes, not the entire web.",
+    "Source-category baselines are not peer-review, journal-quality, or factual-accuracy assessments.",
+    "Publication dates can be missing or recorded at different precision; freshness is only an estimate.",
+    "Abstracts and snippets may omit methods, sample sizes, limitations, corrections, or later evidence.",
+    "Similar titles or text do not prove independent corroboration; records may share underlying data.",
+    "Numeric-difference flags do not establish contradiction without checking units and context."
+  ];
+  if (result.errors.length) limitations.push("Unavailable indexes: " + result.errors.join("; "));
+  if (!analysis.rankedItems.length) limitations.push("No records were retrieved; no substantive conclusion can be supported.");
+  return {
+    title:"Research report: " + result.query,
+    executiveSummary:analysis.rankedItems.length
+      ? "Retrieved " + analysis.evidenceCoverage.total + " unique records across " + analysis.evidenceCoverage.independentSources +
+        " indexes. " + analysis.evidenceCoverage.datedItems + " records include usable publication dates. Findings are source-attributed leads for review, not independently established facts."
+      : "No usable records were retrieved. A reliable evidence-based conclusion cannot be produced from this search.",
+    findings, competingViewpoints, coverage:analysis.evidenceCoverage, limitations,
+    nextVerificationSteps:[
+      "Open each cited source and verify full text, date, authorship, methods, units, and corrections.",
+      "Check whether apparently independent records rely on the same underlying study or dataset.",
+      "For numerical differences, normalize units, populations, time periods, and measurement methods.",
+      "Seek primary sources and additional independent evidence before consequential decisions."
+    ]
+  };
+}
+
 /** Searches four public indexes with no API key and no paid fallback. */
 export async function searchPublicSources(query: string, fetcher: typeof fetch = fetch): Promise<PublicResearchResult> {
   const cleanQuery = query.trim();
@@ -206,6 +254,7 @@ export async function searchPublicSources(query: string, fetcher: typeof fetch =
 
 export function buildPublicResearchContext(result: PublicResearchResult): string {
   const analysis = analyzeResearchEvidence(result);
+  const report = buildPublicResearchReport(result);
   const rows = analysis.rankedItems.map((item,index) =>
     (index+1) + ". [" + item.source + "] " + item.title +
     "\nSummary: " + item.snippet +
@@ -223,6 +272,8 @@ export function buildPublicResearchContext(result: PublicResearchResult): string
     analysis.duplicateGroups.length ? "Possible duplicate records (do not count independently without checking): " + JSON.stringify(analysis.duplicateGroups) : "No likely title duplicates detected.",
     analysis.potentialDisagreements.length ? "Potential numeric disagreements requiring source review: " + JSON.stringify(analysis.potentialDisagreements) : "No potential numeric disagreements detected by the limited heuristic.",
     rows.join("\n\n") || "No results were retrieved.",
+    "STRUCTURED REPORT OUTLINE (use citations, competing viewpoints, limitations, and verification steps; do not invent missing facts):",
+    JSON.stringify(report),
     result.errors.length ? "Unavailable indexes: " + result.errors.join("; ") : "",
     "Ranking is a transparent heuristic, not a validated truth score. Source baselines are broad defaults, not journal-quality assessments. Dates may be absent or supplied at different precision. Potential disagreements are only numeric-text signals and require source-level verification. These selected results are not a complete crawl of the web. Attribute claims to named sources, include URLs, flag missing evidence, and do not claim live verification beyond retrieved records."
   ].filter(Boolean).join("\n");
