@@ -28,4 +28,16 @@ describe("chat server-sent event hostile payload framing", () => {
     expect(JSON.parse(lines[0].slice(6))).toEqual(payload);
     expect(lines.slice(1)).toEqual(["", ""]);
   });
+
+  it("round-trips Unicode and JSON control characters without splitting the SSE frame", () => {
+    const payload = { response: "こんにちは 👋 — quote: \" slash: \\ tab:\t nul:\u0000" };
+    const frame = new TextDecoder().decode(encodeChatSseEvent(payload));
+    const lines = frame.split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0].startsWith("data: ")).toBe(true);
+    expect(JSON.parse(lines[0].slice(6))).toEqual(payload);
+    expect(lines[1]).toBe("");
+    expect(lines[2]).toBe("");
+  });
+
 });
