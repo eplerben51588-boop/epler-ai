@@ -34,6 +34,29 @@ describe("private image-generation routes", () => {
   it.each([
     "/api/media/generate-image",
     "/api/media/edit-image"
+  ])("rejects cross-origin POST requests to %s before touching private services", async path => {
+    const prepare = vi.fn();
+    const run = vi.fn();
+    const env = { MEDIA_DB: { prepare }, AI: { run } } as unknown as Env;
+
+    const response = await worker.fetch(new Request("https://epler.test" + path, {
+      method: "POST",
+      headers: {
+        origin: "https://attacker.example",
+        "content-type": "application/json"
+      },
+      body: "{}"
+    }), env);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: "Cross-origin request denied." });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/api/media/generate-image",
+    "/api/media/edit-image"
   ])("rejects non-POST requests to %s before touching private services", async path => {
     const prepare = vi.fn();
     const run = vi.fn();
