@@ -6,7 +6,7 @@
  */
 export type AgentToolName = "calculator" | "unit_converter" | "current_time" | "text_stats" | "percentage" | "date_difference";
 export interface AgentToolCall { name: AgentToolName; arguments: Record<string, unknown>; }
-export interface AgentToolResult { name: AgentToolName; ok: boolean; output: string; }
+export interface AgentToolResult { name: AgentToolName | "unknown"; ok: boolean; output: string; }
 
 const MAX_EXPRESSION_LENGTH = 160;
 const MAX_TOOL_INPUT = 2_000;
@@ -188,8 +188,38 @@ export function selectAgentTool(latestUserText: string, defaultTimeZone = "UTC")
   return null;
 }
 
-export function executeAgentTool(call: AgentToolCall): AgentToolResult {
-  return executeTool(call);
+const APPROVED_TOOL_NAMES = new Set<AgentToolName>([
+  "calculator", "unit_converter", "current_time", "text_stats", "percentage", "date_difference"
+]);
+
+function isArgumentsRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Validate the untrusted runtime boundary before dispatch. TypeScript types
+ * do not protect this function from malformed JSON or unexpected callers.
+ */
+export function executeAgentTool(call: unknown): AgentToolResult {
+  let safeName: AgentToolName | "unknown" = "unknown";
+  try {
+    if (!isArgumentsRecord(call)) throw new Error("Tool call must be an object.");
+    const requestedName = call.name;
+    if (typeof requestedName !== "string" || !APPROVED_TOOL_NAMES.has(requestedName as AgentToolName)) {
+      throw new Error("Tool is not in the approved registry.");
+    }
+    safeName = requestedName as AgentToolName;
+    if (!isArgumentsRecord(call.arguments)) {
+      throw new Error("Tool arguments must be an object.");
+    }
+    return executeTool({ name:safeName, arguments:call.arguments });
+  } catch (error) {
+    return {
+      name:safeName,
+      ok:false,
+      output:error instanceof Error ? error.message : "Tool execution failed."
+    };
+  }
 }
 
 export function buildToolContext(result: AgentToolResult): string {

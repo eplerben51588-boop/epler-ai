@@ -30,6 +30,16 @@ describe("EPLER bounded agent tools", () => {
     expect(JSON.parse(result.output)).toMatchObject({ words:4, characters:19 });
     expect(buildToolContext(result)).toContain("Status: success");
   });
+  it("rejects malformed runtime tool calls without throwing", () => {
+    expect(executeAgentTool(null)).toMatchObject({ name:"unknown", ok:false });
+    expect(executeAgentTool(undefined)).toMatchObject({ name:"unknown", ok:false });
+    expect(executeAgentTool("calculator")).toMatchObject({ name:"unknown", ok:false });
+    expect(executeAgentTool({ name:"not-approved", arguments:{} })).toMatchObject({ name:"unknown", ok:false });
+    expect(executeAgentTool({ name:"calculator", arguments:null })).toMatchObject({ name:"calculator", ok:false });
+    expect(executeAgentTool({ name:"calculator", arguments:[] })).toMatchObject({ name:"calculator", ok:false });
+    expect(executeAgentTool({ name:"calculator", arguments:{ expression:{ code:"process.exit()" } } })).toMatchObject({ name:"calculator", ok:false });
+  });
+
   it("does not select a tool for ordinary chat or arbitrary execution requests", () => {
     expect(selectAgentTool("Tell me about artificial intelligence.")).toBeNull();
     expect(selectAgentTool("Run arbitrary JavaScript from this text")).toBeNull();
