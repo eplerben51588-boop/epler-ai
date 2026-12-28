@@ -45,6 +45,37 @@ describe("free multi-index public research", () => {
     expect(result.errors).toHaveLength(3);
   });
 
+  it("keeps valid siblings when public indexes return malformed individual records", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("wikipedia.org")) return new Response(JSON.stringify({ query:{ search:[null, "bad row", { title:"Valid Wikipedia record", snippet:"A useful encyclopedia result." }] } }), { status:200 });
+      if (url.includes("crossref.org")) return new Response(JSON.stringify({ message:{ items:[null, 7, {}, { title:["Valid Crossref paper"], URL:"https://doi.org/10.1000/valid", "container-title":["Journal"] }] } }), { status:200 });
+      if (url.includes("export.arxiv.org")) return new Response("<feed><entry><title>Valid arXiv record</title><summary>Research summary</summary><id>https://arxiv.org/abs/1234.5678</id></entry></feed>", { status:200 });
+      return new Response(JSON.stringify({ resultList:{ result:[null, false, { title:"Valid Europe PMC record", pmid:"54321", abstractText:"A biomedical result." }] } }), { status:200 });
+    });
+    const result = await searchPublicSources("valid research records", fetcher as typeof fetch);
+    expect(result.ok).toBe(true);
+    expect(result.items.map(item => item.title)).toEqual([
+      "Valid Wikipedia record", "Valid Crossref paper", "Valid arXiv record", "Valid Europe PMC record"
+    ]);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it("treats malformed result collections as empty without failing other indexes", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("wikipedia.org")) return new Response(JSON.stringify({ query:{ search:{ title:"not an array" } } }), { status:200 });
+      if (url.includes("crossref.org")) return new Response(JSON.stringify({ message:{ items:{ title:"not an array" } } }), { status:200 });
+      if (url.includes("export.arxiv.org")) return new Response("<feed></feed>", { status:200 });
+      return new Response(JSON.stringify({ resultList:{ result:"not an array" } }), { status:200 });
+    });
+    const result = await searchPublicSources("malformed collections", fetcher as typeof fetch);
+    expect(result.ok).toBe(false);
+    expect(result.items).toHaveLength(0);
+    expect(result.sources).toEqual(["Wikipedia", "Crossref", "arXiv", "Europe PMC"]);
+    expect(result.errors).toHaveLength(0);
+  });
+
   it("ranks relevant dated scholarly evidence and reports coverage", () => {
     const result: PublicResearchResult = { ok:true, query:"solar cell efficiency", sources:["Crossref","Wikipedia"], errors:[],
       items:[

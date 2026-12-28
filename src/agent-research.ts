@@ -37,11 +37,19 @@ async function fetchJson(url: string, fetcher: typeof fetch): Promise<unknown> {
   return response.json();
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function recordRows(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
 async function searchWikipedia(query: string, fetcher: typeof fetch): Promise<PublicResearchItem[]> {
   const url = new URL("https://en.wikipedia.org/w/api.php");
   url.search = new URLSearchParams({ action:"query", list:"search", srsearch:query, format:"json", utf8:"1", srlimit:"3" }).toString();
-  const payload = await fetchJson(url.toString(), fetcher) as { query?: { search?: Array<{ title?: unknown; snippet?: unknown }> } };
-  return (payload.query?.search || []).flatMap(row => {
+  const payload = await fetchJson(url.toString(), fetcher);
+  const queryData = isRecord(payload) && isRecord(payload.query) ? payload.query : {};
+  return recordRows(queryData.search).flatMap(row => {
     if (typeof row.title !== "string" || typeof row.snippet !== "string") return [];
     const title = cleanText(row.title, 180);
     return [{ source:"Wikipedia" as const, title, snippet:cleanText(row.snippet), url:"https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")) }];
@@ -51,14 +59,17 @@ async function searchWikipedia(query: string, fetcher: typeof fetch): Promise<Pu
 async function searchCrossref(query: string, fetcher: typeof fetch): Promise<PublicResearchItem[]> {
   const url = new URL("https://api.crossref.org/works");
   url.search = new URLSearchParams({ "query.bibliographic":query, rows:"3", select:"title,URL,author,published-print,published-online,container-title" }).toString();
-  const payload = await fetchJson(url.toString(), fetcher) as { message?: { items?: Array<{ title?: unknown; URL?: unknown; author?: unknown; abstract?: unknown; "container-title"?: unknown; "published-print"?: { "date-parts"?: number[][] }; "published-online"?: { "date-parts"?: number[][] } }> } };
-  return (payload.message?.items || []).flatMap(row => {
+  const payload = await fetchJson(url.toString(), fetcher);
+  const messageData = isRecord(payload) && isRecord(payload.message) ? payload.message : {};
+  return recordRows(messageData.items).flatMap(row => {
     const title = Array.isArray(row.title) && typeof row.title[0] === "string" ? cleanText(row.title[0], 220) : "";
     const link = typeof row.URL === "string" ? row.URL : "";
     if (!title || !link.startsWith("https://")) return [];
     const venue = Array.isArray(row["container-title"]) && typeof row["container-title"][0] === "string" ? row["container-title"][0] : "";
     const abstract = typeof row.abstract === "string" ? cleanText(row.abstract) : "";
-    const dateParts = row["published-print"]?.["date-parts"]?.[0] || row["published-online"]?.["date-parts"]?.[0];
+    const printDate = isRecord(row["published-print"]) ? row["published-print"]["date-parts"] : undefined;
+    const onlineDate = isRecord(row["published-online"]) ? row["published-online"]["date-parts"] : undefined;
+    const dateParts = (Array.isArray(printDate) ? printDate[0] : undefined) || (Array.isArray(onlineDate) ? onlineDate[0] : undefined);
     const publishedAt = Array.isArray(dateParts) && dateParts.length >= 1 ? dateParts.map(part => String(part).padStart(2,"0")).join("-") : null;
     return [{ source:"Crossref" as const, title, snippet:cleanText([venue, abstract].filter(Boolean).join(". ")) || "Scholarly publication record.", url:link, publishedAt }];
   });
@@ -88,8 +99,9 @@ async function searchArxiv(query: string, fetcher: typeof fetch): Promise<Public
 async function searchEuropePmc(query: string, fetcher: typeof fetch): Promise<PublicResearchItem[]> {
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
   url.search = new URLSearchParams({ query, format:"json", pageSize:"3", resultType:"core" }).toString();
-  const payload = await fetchJson(url.toString(), fetcher) as { resultList?: { result?: Array<{ title?: unknown; abstractText?: unknown; doi?: unknown; pmid?: unknown; authorString?: unknown; firstPublicationDate?: unknown; pubYear?: unknown }> } };
-  return (payload.resultList?.result || []).flatMap(row => {
+  const payload = await fetchJson(url.toString(), fetcher);
+  const resultList = isRecord(payload) && isRecord(payload.resultList) ? payload.resultList : {};
+  return recordRows(resultList.result).flatMap(row => {
     const title = typeof row.title === "string" ? cleanText(row.title, 220) : "";
     const doi = typeof row.doi === "string" ? row.doi : "";
     const pmid = typeof row.pmid === "string" ? row.pmid : "";
