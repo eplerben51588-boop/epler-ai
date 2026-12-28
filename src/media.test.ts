@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getMediaReadiness } from "./media";
 import { validateImageEditInput } from "./media-generation";
+
+function readyQuotaDb(): D1Database {
+  return {
+    prepare: () => ({ first: async () => ({ name: "media_usage_daily" }) })
+  } as unknown as D1Database;
+}
 describe("media provider readiness", () => {
-  it("reports three provider adapters without claiming rendering is active", () => {
-    const readiness = getMediaReadiness();
+  it("reports three provider adapters without claiming rendering is active", async () => {
+    const readiness = await getMediaReadiness();
     expect(readiness.mode).toBe("provider-adapters-ready");
     expect(readiness.providerAdapterCount).toBe(3);
     expect(readiness.dailyImageLimit).toBe(2);
@@ -17,8 +23,8 @@ describe("media provider readiness", () => {
     expect(readiness.canSubmitGeneration).toBe(false);
     expect(readiness.canRenderMedia).toBe(false);
   });
-  it("reports configured providers without unlocking paid dispatch", () => {
-    const readiness = getMediaReadiness({
+  it("reports configured providers without unlocking paid dispatch", async () => {
+    const readiness = await getMediaReadiness({
       FAL_API_KEY: "fal-secret", FAL_VIDEO_MODEL: "fal-ai/model/video",
       RUNWAY_API_KEY: "runway-secret", REPLICATE_API_TOKEN: "replicate-secret", REPLICATE_VIDEO_MODEL: "owner/model"
     });
@@ -28,13 +34,14 @@ describe("media provider readiness", () => {
   });
 });
 
-it("reports image generation only when both owner gates and quota storage are present", () => {
-  const readiness = getMediaReadiness({
+it("reports image generation only when both owner gates and applied quota storage are present", async () => {
+  const readiness = await getMediaReadiness({
     MEDIA_FREE_PLAN_CONFIRMED: "true",
     MEDIA_GENERATION_ENABLED: "true",
-    MEDIA_DB: {} as D1Database
+    MEDIA_DB: readyQuotaDb()
   });
   expect(readiness.canGenerateImages).toBe(true);
+  expect(readiness.imageQuotaStorageReady).toBe(true);
   expect(readiness.dailyImageLimit).toBe(2);
   expect(readiness.imageQuotaSharedAcross).toContain("image-editing");
   expect(readiness.capabilities.find(item => item.kind === "image")?.available).toBe(true);
@@ -65,4 +72,30 @@ describe("free AI image-edit input validation", () => {
     expect(validateImageEditInput({ prompt: "Edit", imageBase64: btoa("not a jpeg") })).toBeNull();
     expect(validateImageEditInput({ prompt: "", imageBase64: jpeg(100, 100) })).toBeNull();
   });
+});
+
+
+it("keeps image generation unavailable when the quota migration is missing", async () => {
+  const readiness = await getMediaReadiness({
+    MEDIA_FREE_PLAN_CONFIRMED: "true",
+    MEDIA_GENERATION_ENABLED: "true",
+    MEDIA_DB: {
+      prepare: () => ({ first: async () => null })
+    } as unknown as D1Database
+  });
+  expect(readiness.imageQuotaStorageReady).toBe(false);
+  expect(readiness.canGenerateImages).toBe(false);
+  expect(readiness.capabilities.find(item => item.kind === "image")?.available).toBe(false);
+});
+
+it("fails closed when quota schema inspection throws", async () => {
+  const readiness = await getMediaReadiness({
+    MEDIA_FREE_PLAN_CONFIRMED: "true",
+    MEDIA_GENERATION_ENABLED: "true",
+    MEDIA_DB: {
+      prepare: () => ({ first: async () => { throw new Error("missing table"); } })
+    } as unknown as D1Database
+  });
+  expect(readiness.imageQuotaStorageReady).toBe(false);
+  expect(readiness.canGenerateImages).toBe(false);
 });
