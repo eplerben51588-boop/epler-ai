@@ -746,3 +746,42 @@ describe("EPLER password-change throttling", () => {
     expect(statements.some(sql => sql.startsWith("SELECT password_hash FROM auth_users"))).toBe(false);
   });
 });
+
+
+describe("EPLER session token format validation", () => {
+  it("rejects malformed session cookie values before querying the database", async () => {
+    const env = {
+      MEDIA_DB: {
+        prepare() {
+          throw new Error("Malformed session tokens must be rejected before database access.");
+        }
+      }
+    } as unknown as Env;
+    const malformedTokens = [
+      "short",
+      "x".repeat(42),
+      "x".repeat(44),
+      "x".repeat(42) + "!",
+      "x".repeat(42) + "=",
+      "x".repeat(42) + " "
+    ];
+
+    for (const token of malformedTokens) {
+      const request = new Request("https://epler.example/api/private", {
+        method: "POST",
+        headers: {
+          origin: "https://epler.example",
+          cookie: "__Host-epler_session=" + token
+        }
+      });
+      const result = await requireSessionOwner(request, env);
+      expect(result).toBeInstanceOf(Response);
+      if (result instanceof Response) {
+        expect(result.status).toBe(401);
+        await expect(result.json()).resolves.toEqual({
+          error: "Sign in to EPLER AI first."
+        });
+      }
+    }
+  });
+});

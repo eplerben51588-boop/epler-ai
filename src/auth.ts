@@ -103,7 +103,9 @@ export async function requireSessionOwner(request: Request, env: Env): Promise<{
   if (origin && origin !== requestUrl.origin) return reply({ error: "Cross-origin request denied." }, 403);
   if (!env.MEDIA_DB) return reply({ error: "Private storage is unavailable." }, 503);
   const token = getCookie(request);
-  if (!token || token.length > 128) return reply({ error: "Sign in to EPLER AI first." }, 401);
+  // Session tokens are 32 random bytes encoded as unpadded base64url (43 chars).
+  // Reject malformed values before hashing or querying D1.
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return reply({ error: "Sign in to EPLER AI first." }, 401);
   const row = await env.MEDIA_DB.prepare(
     "SELECT s.owner_id FROM auth_sessions s JOIN auth_users u ON u.user_id=s.owner_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1"
   ).bind(await digest(token), new Date().toISOString()).first<{ owner_id: string }>();
