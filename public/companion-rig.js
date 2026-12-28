@@ -41,33 +41,17 @@ function material(color, roughness = 0.7, metalness = 0.03) {
 }
 
 const palette = {
-  skin: material(0xc98f6d, 0.76),
-  skinLight: material(0xe0ad89, 0.74),
-  skinShade: material(0x995f4a, 0.8),
-  hair: material(0x101b2b, 0.48),
-  hairLight: material(0x233b52, 0.5),
-  eyes: material(0xf7eee4, 0.32),
-  iris: material(0x36728b, 0.34, 0.08),
-  pupil: material(0x101a26, 0.24),
-  brow: material(0x1a2736, 0.7),
-  beard: material(0x26303a, 0.82),
-  beardLight: material(0x394654, 0.8),
-  hairAccent: material(0x49657d, 0.46, 0.12),
-  skinGlow: material(0xf0c4a1, 0.48),
-  faceDetail: material(0x8e5949, 0.72),
-  armor: material(0x10263d, 0.34, 0.58),
-  armorLight: material(0x4c89a8, 0.3, 0.62),
-  jacket: material(0x173c5c, 0.52, 0.12),
-  jacketEdge: material(0x2d6387, 0.48, 0.16),
-  shirt: material(0xd7e5ed, 0.56),
-  pants: material(0x172b43, 0.76),
-  pantsLight: material(0x223b56, 0.7),
-  shoe: material(0x101a28, 0.48, 0.14),
-  sole: material(0x4b7188, 0.62, 0.12),
-  gold: material(0x75e8f4, 0.3, 0.45),
-  energy: new THREE.MeshStandardMaterial({ color: 0x8cf7ff, emissive: 0x22c8ef, emissiveIntensity: 1.25, roughness: 0.24, metalness: 0.5 }),
-  trim: material(0x5f9bb8, 0.38, 0.62),
-  shadowLine: material(0x754b3e, 0.86)
+  armor: material(0x17283f, 0.28, 0.78),
+  armorLight: material(0x8ca9c5, 0.24, 0.82),
+  armorDark: material(0x091525, 0.36, 0.72),
+  armorBlue: material(0x245b86, 0.26, 0.78),
+  armorWhite: material(0xc8d9e8, 0.24, 0.72),
+  trim: material(0x4f7898, 0.3, 0.8),
+  gold: material(0xb7f7ff, 0.2, 0.62),
+  energy: new THREE.MeshStandardMaterial({ color: 0x9dfaff, emissive: 0x14cfff, emissiveIntensity: 2.1, roughness: 0.18, metalness: 0.55 }),
+  energyBlue: new THREE.MeshStandardMaterial({ color: 0x4baeff, emissive: 0x167bff, emissiveIntensity: 1.35, roughness: 0.22, metalness: 0.5 }),
+  joint: material(0x101b2a, 0.62, 0.68),
+  shadowLine: material(0x07111e, 0.8, 0.35)
 };
 
 function boneSpace(parent) {
@@ -131,95 +115,53 @@ function addHand(wrist) {
   return hand;
 }
 
-function addFace(neckJoint) {
+function addMechaHead(neckJoint) {
   headPivot = new THREE.Group();
   headPivot.position.set(0, 0.075, 0.015);
   boneSpace(neckJoint).add(headPivot);
 
-  addEllipsoid(headPivot, [0.112, 0.143, 0.103], [0, 0, 0], palette.skin);
-  addEllipsoid(headPivot, [0.084, 0.064, 0.083], [0, -0.078, 0.016], palette.skinLight);
-  addEllipsoid(headPivot, [0.043, 0.038, 0.025], [-0.064, -0.027, 0.058], palette.skinLight);
-  addEllipsoid(headPivot, [0.043, 0.038, 0.025], [0.064, -0.027, 0.058], palette.skinLight);
-  // Soft ear folds and cheek planes give the face more dimensional detail at phone scale.
-  addEllipsoid(headPivot, [0.014, 0.025, 0.009], [-0.101, -0.025, 0.071], palette.skinShade, [0, 0, -0.12]);
-  addEllipsoid(headPivot, [0.014, 0.025, 0.009], [0.101, -0.025, 0.071], palette.skinShade, [0, 0, 0.12]);
-  addEllipsoid(headPivot, [0.045, 0.027, 0.012], [-0.059, -0.045, 0.079], palette.skinLight, [0, 0, -0.12]);
-  addEllipsoid(headPivot, [0.045, 0.027, 0.012], [0.059, -0.045, 0.079], palette.skinLight, [0, 0, 0.12]);
+  // Original EPLER guardian helmet: split crown, swept side fins and a single luminous visor.
+  addEllipsoid(headPivot, [0.122, 0.145, 0.112], [0, 0.018, 0], palette.armor);
+  addEllipsoid(headPivot, [0.096, 0.074, 0.083], [0, 0.092, 0.014], palette.armorLight, [0, 0, 0]);
+  addEllipsoid(headPivot, [0.083, 0.026, 0.012], [0, 0.034, 0.103], palette.armorDark);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.164, 0.026, 0.018), palette.energy);
+  visor.position.set(0, 0.024, 0.112);
+  visor.scale.set(1, 0.86, 1);
+  headPivot.add(visor);
+  eyeLeft = new THREE.Group();
+  eyeRight = new THREE.Group();
+  eyeLeft.position.set(-0.044, 0.024, 0.12);
+  eyeRight.position.set(0.044, 0.024, 0.12);
+  headPivot.add(eyeLeft, eyeRight);
+  const visorGlint = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.004, 0.003), palette.armorWhite);
+  visorGlint.position.set(-0.045, 0.04, 0.124);
+  headPivot.add(visorGlint);
 
-  // A layered swept hairstyle gives the companion a recognizable, original silhouette.
-  addEllipsoid(headPivot, [0.119, 0.073, 0.108], [0, 0.091, -0.012], palette.hair);
-  addEllipsoid(headPivot, [0.078, 0.034, 0.067], [-0.045, 0.119, 0.046], palette.hairLight, [0, 0, -0.25]);
-  addEllipsoid(headPivot, [0.073, 0.031, 0.061], [0.025, 0.126, 0.052], palette.hair, [0, 0, 0.16]);
-  addEllipsoid(headPivot, [0.048, 0.047, 0.071], [-0.091, 0.043, 0.004], palette.hair);
-  addEllipsoid(headPivot, [0.045, 0.042, 0.067], [0.091, 0.045, 0.004], palette.hair);
-
-  // Sculpted jawline, neat beard and softly layered moustache.
-  addEllipsoid(headPivot, [0.088, 0.054, 0.078], [0, -0.083, 0.035], palette.beard);
-  addEllipsoid(headPivot, [0.043, 0.015, 0.025], [-0.023, -0.047, 0.094], palette.beardLight);
-  addEllipsoid(headPivot, [0.043, 0.015, 0.025], [0.023, -0.047, 0.094], palette.beardLight);
-  addEllipsoid(headPivot, [0.021, 0.033, 0.027], [0, -0.112, 0.095], palette.beard);
-  addEllipsoid(headPivot, [0.013, 0.032, 0.018], [-0.091, -0.043, 0.043], palette.beard, [0, 0, -0.18]);
-  addEllipsoid(headPivot, [0.013, 0.032, 0.018], [0.091, -0.043, 0.043], palette.beard, [0, 0, 0.18]);
-  // A swept front lock and fine sculpted strands give the hairstyle a signature silhouette.
-  addEllipsoid(headPivot, [0.047, 0.022, 0.046], [-0.028, 0.145, 0.086], palette.hairLight, [0, 0, -0.42]);
-  addEllipsoid(headPivot, [0.035, 0.018, 0.038], [0.025, 0.151, 0.083], palette.hair, [0, 0, 0.28]);
-  for (let i = 0; i < 4; i += 1) {
-    const x = -0.055 + i * 0.036;
-    const strand = addTubeLine(headPivot, [[x - 0.018, 0.142, 0.085], [x, 0.157 + (i % 2) * 0.004, 0.092], [x + 0.018, 0.148, 0.09]], 0.0018, i % 2 ? palette.hairAccent : palette.hairLight);
-    facialAccents.push(strand);
-  }
-  // Soft cheek highlights, a defined nose bridge and subtle facial contouring.
-  addEllipsoid(headPivot, [0.031, 0.018, 0.006], [-0.061, -0.035, 0.088], palette.skinGlow, [0, 0, -0.18]);
-  addEllipsoid(headPivot, [0.031, 0.018, 0.006], [0.061, -0.035, 0.088], palette.skinGlow, [0, 0, 0.18]);
-  addEllipsoid(headPivot, [0.009, 0.036, 0.009], [0, -0.002, 0.116], palette.skinLight);
-  addEllipsoid(headPivot, [0.006, 0.004, 0.004], [-0.012, -0.031, 0.126], palette.faceDetail);
-  addEllipsoid(headPivot, [0.006, 0.004, 0.004], [0.012, -0.031, 0.126], palette.faceDetail);
-  // Fine beard edge lines make the jaw read as a deliberately groomed shape.
-  addTubeLine(headPivot, [[-0.078, -0.075, 0.083], [-0.052, -0.119, 0.092], [0, -0.137, 0.095], [0.052, -0.119, 0.092], [0.078, -0.075, 0.083]], 0.0017, palette.beardLight);
-  // Sculpted inner-ear folds and a compact luminous comms device on each side.
+  // Angular cheek guards and a distinct split-jaw respirator.
   for (const side of [-1, 1]) {
-    addEllipsoid(headPivot, [0.009, 0.019, 0.006], [side * 0.105, -0.026, 0.076], palette.faceDetail, [0, 0, side * 0.18]);
-    const earDevice = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0032, 6, 20), palette.energy);
-    earDevice.position.set(side * 0.108, -0.022, 0.079);
-    earDevice.rotation.y = side * 0.28;
-    headPivot.add(earDevice);
-    const commsCore = addEllipsoid(headPivot, [0.0045, 0.0045, 0.003], [side * 0.108, -0.022, 0.081], palette.gold);
-    facialAccents.push(commsCore);
+    addEllipsoid(headPivot, [0.042, 0.072, 0.062], [side * 0.087, -0.039, 0.045], palette.armorBlue, [0, 0, side * 0.16]);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.145, 5), palette.armorLight);
+    fin.position.set(side * 0.095, 0.105, -0.005);
+    fin.rotation.z = side * -0.48;
+    fin.rotation.x = 0.18;
+    headPivot.add(fin);
+    const cheekLight = addEllipsoid(headPivot, [0.006, 0.024, 0.008], [side * 0.103, -0.035, 0.091], palette.energyBlue);
+    facialAccents.push(cheekLight);
   }
-
-  function addEye(x) {
-    const eye = new THREE.Group();
-    eye.position.set(x, 0.022, 0.094);
-    headPivot.add(eye);
-    addEllipsoid(eye, [0.025, 0.015, 0.012], [0, 0, 0], palette.eyes);
-    const iris = addEllipsoid(eye, [0.009, 0.010, 0.007], [0, 0, 0.011], palette.iris);
-    const pupil = addEllipsoid(eye, [0.0048, 0.0065, 0.004], [0, 0, 0.016], palette.pupil);
-    addEllipsoid(eye, [0.0024, 0.0024, 0.0018], [-0.002, 0.003, 0.020], palette.eyes);
-    // Two tiny catchlights make the eyes read as glossy and attentive.
-    addEllipsoid(eye, [0.0032, 0.0032, 0.0018], [-0.003, 0.004, 0.0215], palette.eyes);
-    addEllipsoid(eye, [0.0015, 0.0015, 0.0012], [0.004, -0.003, 0.021], palette.eyes);
-    const brow = addEllipsoid(eye, [0.031, 0.008, 0.009], [0, 0.029, -0.002], palette.brow, [0, 0, x < 0 ? 0.08 : -0.08]);
-    return { eye, iris, pupil, brow };
-  }
-  const left = addEye(-0.043);
-  const right = addEye(0.043);
-  eyeLeft = left.eye;
-  eyeRight = right.eye;
-  pupilLeft = left.pupil;
-  pupilRight = right.pupil;
-  browLeft = left.brow;
-  browRight = right.brow;
-
-  addEllipsoid(headPivot, [0.014, 0.029, 0.018], [0, -0.009, 0.111], palette.skinShade);
-  addEllipsoid(headPivot, [0.022, 0.016, 0.022], [0, -0.027, 0.113], palette.skinLight);
-  addEllipsoid(headPivot, [0.006, 0.020, 0.008], [-0.009, -0.025, 0.126], palette.skinShade, [0, 0, -0.1]);
-  addEllipsoid(headPivot, [0.006, 0.020, 0.008], [0.009, -0.025, 0.126], palette.skinShade, [0, 0, 0.1]);
-  mouthCavity = addEllipsoid(headPivot, [0.026, 0.009, 0.008], [0, -0.058, 0.102], palette.beard);
-  mouth = addEllipsoid(headPivot, [0.026, 0.004, 0.009], [0, -0.057, 0.111], material(0x985d5c, 0.52));
-  addEllipsoid(headPivot, [0.112, 0.032, 0.031], [-0.112, -0.012, 0.002], palette.skin, [0, 0, -0.08]);
-  addEllipsoid(headPivot, [0.112, 0.032, 0.031], [0.112, -0.012, 0.002], palette.skin, [0, 0, 0.08]);
+  addEllipsoid(headPivot, [0.057, 0.041, 0.056], [0, -0.105, 0.061], palette.armorDark);
+  addEllipsoid(headPivot, [0.039, 0.018, 0.025], [0, -0.092, 0.108], palette.armorLight);
+  mouthCavity = addEllipsoid(headPivot, [0.027, 0.008, 0.004], [0, -0.112, 0.113], palette.joint);
+  mouth = addEllipsoid(headPivot, [0.022, 0.004, 0.004], [0, -0.11, 0.118], palette.energyBlue);
+  // Crown crest and forehead insignia make the helmet recognizably EPLER, not a copied franchise design.
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.105, 5), palette.armorWhite);
+  crest.position.set(0, 0.168, 0.012);
+  crest.rotation.x = -0.16;
+  headPivot.add(crest);
+  const insignia = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), palette.energy);
+  insignia.position.set(0, 0.075, 0.096);
+  headPivot.add(insignia);
+  chestHalo = chestHalo || null;
 }
-
 function buildOriginalCharacter(gltfScene) {
   let skinned = null;
   gltfScene.traverse((object) => {
@@ -237,85 +179,88 @@ function buildOriginalCharacter(gltfScene) {
     restRotations.set(bone.name, bone.quaternion.clone());
   });
 
-  // Build EPLER's own clothing and silhouette on the sample's reusable 19-joint rig.
-  addEllipsoid(bones.torso_joint_1, [0.175, 0.12, 0.125], [0, 0, 0.01], palette.pants);
-  addCapsuleSegment(bones.torso_joint_1, bones.torso_joint_2, 0.132, palette.jacket, 0.9);
-  addCapsuleSegment(bones.torso_joint_2, bones.torso_joint_3, 0.185, palette.jacket, 0.88);
-  addCapsuleSegment(bones.torso_joint_3, bones.neck_joint_1, 0.073, palette.shirt, 0.86);
+  // Re-skin the full humanoid rig as EPLER's original guardian mecha.
+  addEllipsoid(bones.torso_joint_1, [0.17, 0.12, 0.13], [0, 0, 0.005], palette.joint);
+  addCapsuleSegment(bones.torso_joint_1, bones.torso_joint_2, 0.135, palette.armorDark, 0.92);
+  addCapsuleSegment(bones.torso_joint_2, bones.torso_joint_3, 0.19, palette.armor, 0.9);
+  addCapsuleSegment(bones.torso_joint_3, bones.neck_joint_1, 0.078, palette.joint, 0.9);
 
-  // Tailored front panels, collar and the luminous EPLER chest badge.
-  addEllipsoid(bones.torso_joint_2, [0.072, 0.145, 0.025], [0, 0.105, 0.145], palette.shirt);
-  addEllipsoid(bones.torso_joint_2, [0.026, 0.135, 0.022], [-0.052, 0.11, 0.158], palette.jacketEdge, [0, 0, -0.2]);
-  addEllipsoid(bones.torso_joint_2, [0.026, 0.135, 0.022], [0.052, 0.11, 0.158], palette.jacketEdge, [0, 0, 0.2]);
-  addEllipsoid(bones.torso_joint_2, [0.057, 0.023, 0.018], [0, 0.205, 0.13], palette.shirt);
-  const badge = new THREE.Group();
-  badge.position.set(0, 0.12, 0.177);
-  boneSpace(bones.torso_joint_2).add(badge);
-  const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 7, 28), palette.energy);
-  badge.add(badgeRing);
-  chestHalo = badgeRing;
-  chestCore = addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
-  // Layered chest armor, precision seams and the illuminated EPLER insignia.
-  addEllipsoid(bones.torso_joint_2, [0.145, 0.105, 0.018], [0, 0.035, 0.16], palette.armor, [0, 0, 0]);
-  addEllipsoid(bones.torso_joint_2, [0.105, 0.012, 0.008], [0, 0.085, 0.18], palette.armorLight);
-  addTubeLine(bones.torso_joint_2, [[-0.105, -0.035, 0.18], [-0.075, -0.09, 0.181], [0, -0.112, 0.183], [0.075, -0.09, 0.181], [0.105, -0.035, 0.18]], 0.0022, palette.trim);
-  // A restrained holographic halo and orbiting nodes give the silhouette depth without a heavy asset.
+  // Layered chest carapace, offset side vents and signature reactor.
+  addEllipsoid(bones.torso_joint_2, [0.16, 0.11, 0.035], [0, 0.035, 0.155], palette.armorLight);
+  addEllipsoid(bones.torso_joint_2, [0.125, 0.085, 0.026], [0, 0.025, 0.181], palette.armorBlue);
+  addEllipsoid(bones.torso_joint_2, [0.045, 0.052, 0.016], [0, 0.03, 0.208], palette.armorDark);
+  const reactor = new THREE.Group();
+  reactor.position.set(0, 0.035, 0.229);
+  boneSpace(bones.torso_joint_2).add(reactor);
+  const reactorRing = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 8, 32), palette.energy);
+  reactor.add(reactorRing);
+  chestHalo = reactorRing;
+  chestCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.022, 1), palette.energy);
+  reactor.add(chestCore);
+  for (const side of [-1, 1]) {
+    addEllipsoid(bones.torso_joint_2, [0.026, 0.074, 0.022], [side * 0.105, 0.005, 0.174], palette.armorWhite, [0, 0, side * 0.2]);
+    for (let vent = 0; vent < 3; vent += 1) {
+      addEllipsoid(bones.torso_joint_2, [0.006, 0.018, 0.004], [side * (0.112 + vent * 0.008), -0.045 + vent * 0.025, 0.194], palette.energyBlue);
+    }
+  }
+
+  // Compact back-mounted stabilizer fins and a holographic orbit ring.
   auraGroup = new THREE.Group();
-  auraGroup.position.set(0, 0.02, -0.115);
+  auraGroup.position.set(0, 0.02, -0.16);
   boneSpace(bones.torso_joint_3).add(auraGroup);
-  const auraRing = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.0024, 5, 72), palette.energy);
+  const auraRing = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.0028, 6, 72), palette.energyBlue);
   auraRing.rotation.x = 0.12;
   auraGroup.add(auraRing);
   for (let i = 0; i < 4; i += 1) {
     const angle = (i / 4) * Math.PI * 2;
-    const node = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), palette.gold);
-    node.position.set(Math.cos(angle) * 0.285, Math.sin(angle) * 0.285, 0);
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), palette.energy);
+    node.position.set(Math.cos(angle) * 0.29, Math.sin(angle) * 0.29, 0);
     auraGroup.add(node);
     auraNodes.push(node);
   }
-  // Tailored shoulder plates, fine piping and small illuminated cuff details.
   for (const side of [-1, 1]) {
-    const shoulder = addEllipsoid(bones.torso_joint_3, [0.105, 0.047, 0.105], [side * 0.145, -0.012, 0.005], palette.jacketEdge, [0, 0, side * 0.12]);
+    const shoulder = addEllipsoid(bones.torso_joint_3, [0.14, 0.085, 0.125], [side * 0.155, -0.015, 0.005], palette.armorLight, [0, 0, side * 0.12]);
     shoulderLights.push(shoulder);
-    addEllipsoid(bones.torso_joint_3, [0.073, 0.009, 0.012], [side * 0.145, 0.025, 0.091], palette.energy);
-    addEllipsoid(bones.torso_joint_2, [0.006, 0.12, 0.009], [side * 0.092, 0.11, 0.174], palette.trim);
+    addEllipsoid(bones.torso_joint_3, [0.105, 0.022, 0.014], [side * 0.155, 0.035, 0.092], palette.energyBlue);
+    const shoulderFin = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.19, 5), palette.armorBlue);
+    shoulderFin.position.set(side * 0.19, 0.105, -0.015);
+    shoulderFin.rotation.z = side * -0.7;
+    boneSpace(bones.torso_joint_3).add(shoulderFin);
   }
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 32), palette.jacketEdge);
-  belt.rotation.x = Math.PI / 2;
-  belt.position.set(0, -0.035, 0.01);
-  boneSpace(bones.torso_joint_1).add(belt);
 
   for (const side of ["L", "R"]) {
     const upperArm = bones[`arm_joint_${side}_1`];
     const elbow = bones[`arm_joint_${side}_2`];
     const wrist = bones[`arm_joint_${side}_3`];
-    addEllipsoid(upperArm, [0.09, 0.09, 0.09], [0, 0, 0], palette.jacket);
-    addCapsuleSegment(upperArm, elbow, 0.073, palette.jacket, 0.92);
-    addCapsuleSegment(elbow, wrist, 0.052, palette.jacketEdge, 0.94);
-    addEllipsoid(elbow, [0.057, 0.058, 0.057], [0, 0, 0], palette.jacket);
-    // Fine cyan cuff bands add detail without changing the reusable skeleton.
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.004, 6, 22), palette.energy);
+    addEllipsoid(upperArm, [0.096, 0.098, 0.096], [0, 0, 0], palette.armorLight);
+    addCapsuleSegment(upperArm, elbow, 0.078, palette.armor, 0.94);
+    addCapsuleSegment(elbow, wrist, 0.058, palette.armorBlue, 0.94);
+    addEllipsoid(elbow, [0.065, 0.065, 0.064], [0, 0, 0], palette.armorDark);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.006, 7, 24), palette.energyBlue);
     cuff.position.set(0, 0, 0);
     cuff.rotation.x = Math.PI / 2;
     boneSpace(wrist).add(cuff);
-    handGroups[side] = addHand(wrist);
+    handGroups[side] = new THREE.Group();
+    const gauntlet = addEllipsoid(handGroups[side], [0.05, 0.07, 0.045], [0, -0.012, 0], palette.armorLight);
+    boneSpace(wrist).add(handGroups[side]);
+    addEllipsoid(handGroups[side], [0.034, 0.024, 0.03], [0, -0.055, 0.006], palette.armorBlue);
 
     const thigh = bones[`leg_joint_${side}_1`];
     const knee = bones[`leg_joint_${side}_2`];
     const ankle = bones[`leg_joint_${side}_3`];
     const foot = bones[`leg_joint_${side}_5`];
-    addEllipsoid(thigh, [0.105, 0.13, 0.105], [0, 0, 0], palette.pants);
-    addCapsuleSegment(thigh, knee, 0.092, palette.pants, 0.92);
-    addCapsuleSegment(knee, ankle, 0.064, palette.pantsLight, 0.94);
-    addEllipsoid(knee, [0.068, 0.067, 0.066], [0, 0, 0], palette.pantsLight);
-    addEllipsoid(foot, [0.092, 0.052, 0.14], [0, -0.012, 0.065], palette.shoe);
-    addEllipsoid(foot, [0.095, 0.018, 0.145], [0, -0.054, 0.065], palette.sole);
-    addEllipsoid(foot, [0.061, 0.012, 0.025], [0, 0.014, 0.16], palette.jacketEdge);
+    addEllipsoid(thigh, [0.115, 0.14, 0.11], [0, 0, 0], palette.armor);
+    addCapsuleSegment(thigh, knee, 0.098, palette.armorLight, 0.94);
+    addCapsuleSegment(knee, ankle, 0.07, palette.armorBlue, 0.94);
+    addEllipsoid(knee, [0.077, 0.076, 0.075], [0, 0, 0], palette.armorWhite);
+    addEllipsoid(knee, [0.035, 0.038, 0.014], [0, 0, 0.064], palette.energyBlue);
+    addEllipsoid(foot, [0.105, 0.06, 0.15], [0, -0.012, 0.065], palette.armorDark);
+    addEllipsoid(foot, [0.11, 0.022, 0.155], [0, -0.055, 0.065], palette.armorBlue);
+    addEllipsoid(foot, [0.065, 0.016, 0.03], [0, 0.018, 0.16], palette.energyBlue);
   }
 
-  addFace(bones.neck_joint_2);
+  addMechaHead(bones.neck_joint_2);
 }
-
 function setState(state) {
   currentState = state || "idle";
 }
