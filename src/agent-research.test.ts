@@ -132,6 +132,7 @@ describe("free multi-index public research", () => {
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example?redirect=https://evil.example"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example#fragment"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/not-a-doi"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/bad%ZZencoding"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Wikipedia",title:"Topic",snippet:"A source snippet.",url:"https://en.wikipedia.org/w/api.php"})).toBe(false);
     expect(isValidPublicResearchItem({source:"arXiv",title:"Topic",snippet:"A source snippet.",url:"https://arxiv.org/pdf/1234.5678"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/12345"})).toBe(true);
