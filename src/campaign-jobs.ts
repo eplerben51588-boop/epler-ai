@@ -15,7 +15,7 @@ export type CampaignJobEvent =
   | { type: "renew"; now: number; leaseMs: number }
   | { type: "succeed"; now: number }
   | { type: "retryable-failure"; now: number; retryDelayMs: number; errorCode: string }
-  | { type: "permanent-failure"; errorCode: string }
+  | { type: "permanent-failure"; now: number; errorCode: string }
   | { type: "cancel" };
 
 export type CampaignJobTransition =
@@ -37,16 +37,26 @@ export function transitionCampaignJob(
   current: CampaignJobRecord,
   event: CampaignJobEvent
 ): CampaignJobTransition {
-  const next = { ...current };
-  if (!Number.isInteger(current.attemptCount) || current.attemptCount < 0 ||
-      !Number.isInteger(current.maxAttempts) || current.maxAttempts < 1 ||
-      current.attemptCount > current.maxAttempts || !validTime(current.availableAt)) {
-    return { ok: false, error: "Campaign job record has invalid counters or availability time." };
+  if (!current || typeof current !== "object" || Array.isArray(current) ||
+      !event || typeof event !== "object" || Array.isArray(event)) {
+    return { ok: false, error: "Campaign job record or event is malformed." };
   }
+  const statuses = ["queued", "leased", "retry_wait", "succeeded", "failed", "cancelled"];
+  if (!statuses.includes(current.status) ||
+      !Number.isInteger(current.attemptCount) || current.attemptCount < 0 ||
+      !Number.isInteger(current.maxAttempts) || current.maxAttempts < 1 ||
+      current.attemptCount > current.maxAttempts || !validTime(current.availableAt) ||
+      (current.leaseUntil !== undefined && !validTime(current.leaseUntil)) ||
+      (current.cancellationRequested !== undefined && typeof current.cancellationRequested !== "boolean") ||
+      (current.lastErrorCode !== undefined && typeof current.lastErrorCode !== "string")) {
+    return { ok: false, error: "Campaign job record has invalid status, counters, or timestamps." };
+  }
+  const next = { ...current };
 
   switch (event.type) {
     case "claim": {
-      if (!validTime(event.now) || !Number.isInteger(event.leaseMs) || event.leaseMs < 1 || event.leaseMs > MAX_LEASE_MS) {
+      if (!validTime(event.now) || !Number.isInteger(event.leaseMs) || event.leaseMs < 1 || event.leaseMs > MAX_LEASE_MS ||
+          !validTime(event.now + event.leaseMs)) {
         return { ok: false, error: "Claim requires a valid time and a lease from 1 ms to 15 minutes." };
       }
       const due = (current.status === "queued" || current.status === "retry_wait") && current.availableAt <= event.now;
@@ -65,21 +75,25 @@ export function transitionCampaignJob(
     }
     case "renew":
       if (current.status !== "leased" || !validTime(event.now) || !Number.isInteger(event.leaseMs) ||
-          event.leaseMs < 1 || event.leaseMs > MAX_LEASE_MS || !current.leaseUntil || current.leaseUntil <= event.now) {
+          event.leaseMs < 1 || event.leaseMs > MAX_LEASE_MS || !validTime(event.now + event.leaseMs) ||
+          current.leaseUntil === undefined || current.leaseUntil <= event.now) {
         return { ok: false, error: "Only an active lease can be renewed." };
       }
       next.leaseUntil = event.now + event.leaseMs;
       break;
     case "succeed":
-      if (current.status !== "leased" || !validTime(event.now) || !current.leaseUntil || current.leaseUntil < event.now) {
+      if (current.status !== "leased" || !validTime(event.now) ||
+          current.leaseUntil === undefined || current.leaseUntil <= event.now) {
         return { ok: false, error: "Only a worker holding an unexpired lease can complete this job." };
       }
       next.status = "succeeded";
       next.leaseUntil = undefined;
       break;
     case "retryable-failure":
-      if (current.status !== "leased" || !Number.isInteger(event.now) || !Number.isInteger(event.retryDelayMs) ||
-          event.retryDelayMs < 0 || event.retryDelayMs > MAX_RETRY_DELAY_MS || !event.errorCode.trim()) {
+      if (current.status !== "leased" || !validTime(event.now) || current.leaseUntil === undefined ||
+          current.leaseUntil <= event.now || !Number.isInteger(event.retryDelayMs) ||
+          event.retryDelayMs < 0 || event.retryDelayMs > MAX_RETRY_DELAY_MS ||
+          !validTime(event.now + event.retryDelayMs) || typeof event.errorCode !== "string" || !event.errorCode.trim()) {
         return { ok: false, error: "Retryable failure requires an active job, bounded delay, and error code." };
       }
       next.lastErrorCode = event.errorCode.slice(0, 100);
@@ -92,7 +106,8 @@ export function transitionCampaignJob(
       }
       break;
     case "permanent-failure":
-      if (current.status !== "leased" || !event.errorCode.trim()) {
+      if (current.status !== "leased" || !validTime(event.now) || current.leaseUntil === undefined ||
+          current.leaseUntil <= event.now || typeof event.errorCode !== "string" || !event.errorCode.trim()) {
         return { ok: false, error: "Only a leased job can be permanently failed with an error code." };
       }
       next.status = "failed";
@@ -109,6 +124,8 @@ export function transitionCampaignJob(
         next.status = "cancelled";
       }
       break;
+    default:
+      return { ok: false, error: "Unsupported campaign job event." };
   }
   return { ok: true, record: next };
 }

@@ -64,6 +64,31 @@ describe("durable campaign job lifecycle", () => {
     expect(stopped.ok && stopped.record.status).toBe("cancelled");
   });
 
+  it("rejects malformed runtime records and events without throwing", () => {
+    expect(transitionCampaignJob(null as never, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,status:"mystery"} as never, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,attemptCount:Number.NaN}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob(queued, null as never)).toMatchObject({ok:false});
+    expect(transitionCampaignJob(queued, {type:"unknown"} as never)).toMatchObject({ok:false});
+  });
+
+  it("rejects stale lease completions and failures at the exact expiry boundary", () => {
+    const claimed = transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000});
+    if (!claimed.ok) throw new Error(claimed.error);
+    expect(transitionCampaignJob(claimed.record,{type:"succeed",now:2000}).ok).toBe(false);
+    expect(transitionCampaignJob(claimed.record,{type:"retryable-failure",now:2000,retryDelayMs:0,errorCode:"timeout"}).ok).toBe(false);
+    expect(transitionCampaignJob(claimed.record,{type:"permanent-failure",now:2000,errorCode:"invalid"}).ok).toBe(false);
+    expect(transitionCampaignJob(claimed.record,{type:"permanent-failure",now:1999,errorCode:"invalid"}).ok).toBe(true);
+  });
+
+  it("rejects malformed error codes and timestamp overflow", () => {
+    const claimed = transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000});
+    if (!claimed.ok) throw new Error(claimed.error);
+    expect(transitionCampaignJob(claimed.record,{type:"retryable-failure",now:1100,retryDelayMs:0,errorCode:null} as never)).toMatchObject({ok:false});
+    expect(transitionCampaignJob(queued,{type:"claim",now:Number.MAX_VALUE,leaseMs:1000})).toMatchObject({ok:false});
+    expect(transitionCampaignJob(claimed.record,{type:"renew",now:1100,leaseMs:Number.MAX_SAFE_INTEGER})).toMatchObject({ok:false});
+  });
+
   it("builds stable distinct idempotency keys for generation and platform publishing", () => {
     expect(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "generate"))
       .not.toBe(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "publish"));
