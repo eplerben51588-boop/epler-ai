@@ -1383,6 +1383,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     const attachmentIds = validateAgentFileIds((payload as { fileAssetIds?: unknown }).fileAssetIds);
     if (!attachmentIds) return json({ error: "Attach up to three valid, unique file IDs." }, 400);
     const attachedFiles: AgentTextAttachment[] = [];
+    let attachedFileContext: string | null = null;
     if (attachmentIds.length) {
       if (!env.MEDIA_DB || !env.MEDIA_BUCKET) return json({ error: "Private file storage is unavailable." }, 503);
       for (const assetId of attachmentIds) {
@@ -1417,15 +1418,15 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
       }
     }
     const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
-    if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
+    if (attachedFiles.length) attachedFileContext = buildAgentFileContext(attachedFiles);
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
     const deviceTimeZone = request.headers.get("x-epler-time-zone") || "UTC";
     const selectedTool = selectAgentTool(latestUserText, deviceTimeZone);
     const researchQuery = selectPublicResearchQuery(latestUserText);
     const researchStartedAt = Date.now();
     const researchResult = researchQuery ? await searchPublicSources(researchQuery) : null;
+    const researchContext = researchResult ? buildPublicResearchContext(researchResult) : null;
     if (researchResult) {
-      systemMessages.push({ role: "system", content: buildPublicResearchContext(researchResult) });
       if (env.MEDIA_DB) {
         try {
           await recordAgentExecution(env.MEDIA_DB, owner.ownerId, "public_research_search",
@@ -1451,14 +1452,12 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
         console.warn("EPLER agent execution history write failed:", historyError);
       }
     }
-    if (toolResult) {
-      systemMessages.push({ role: "system", content: buildToolContext(toolResult) });
-    }
+    const toolContext = toolResult ? buildToolContext(toolResult) : null;
 
     const compactedHistory = compactChatHistory(messages);
     const modelConversation = attachUntrustedReferenceContext(
       compactedHistory.messages,
-      [savedMemoryContext, savedKnowledgeContext]
+      [savedMemoryContext, savedKnowledgeContext, attachedFileContext, researchContext, toolContext]
     );
     const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
     const recentTaskText = messages.filter(message => message.role === "user").slice(-4).map(message => message.content).join("\n");
