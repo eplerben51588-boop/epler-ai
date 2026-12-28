@@ -42,9 +42,9 @@ export async function getMediaReadiness(config: MediaProviderConfig = {}) {
   if (config.MEDIA_DB) {
     try {
       const table = await config.MEDIA_DB.prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'media_usage_daily' LIMIT 1"
-      ).first<{ name: string }>();
-      imageQuotaStorageReady = table?.name === "media_usage_daily";
+        "SELECT owner_id, usage_date, image_generations FROM media_usage_daily LIMIT 0"
+      ).first();
+      imageQuotaStorageReady = true;
     } catch {
       imageQuotaStorageReady = false;
     }
