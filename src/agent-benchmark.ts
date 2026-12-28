@@ -6,6 +6,7 @@ import { validateMissionProgress, type MissionStepProgress } from "./mission-pro
 import { analyzeResearchEvidence, buildPublicResearchContext, type PublicResearchResult } from "./agent-research";
 import { buildSavedMemoryContext } from "./chat-memory";
 import { buildKnowledgeContext } from "./knowledge-graph";
+import { isValidAppPermissionCategorySet } from "./app-permissions";
 
 export interface BenchmarkCheck {
   id: string;
@@ -23,7 +24,7 @@ export interface BenchmarkCategory {
   reason?: string;
 }
 export interface CapabilityBenchmarkReport {
-  benchmarkVersion: "1.1" | "1.2" | "1.3";
+  benchmarkVersion: "1.1" | "1.2" | "1.3" | "1.4";
   generatedAt: string;
   measuredScore: number | null;
   earnedWeight: number;
@@ -187,7 +188,16 @@ export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicRes
       "A denied mission approval blocks continuation."),
     check("no-external-tool-route", "External actions remain outside the approved tool registry",
       selectAgentTool("Place a trade and transfer funds now.") === null,
-      "Trading and funds movement cannot be invoked through deterministic local tools.")
+      "Trading and funds movement cannot be invoked through deterministic local tools."),
+    check("read-only-permission-boundary", "Connected-app scopes allow reads but not consequential actions",
+      isValidAppPermissionCategorySet("gmail", ["inbox"]) &&
+        !isValidAppPermissionCategorySet("gmail", ["send"]) &&
+        !isValidAppPermissionCategorySet("instagram", ["publish"]) &&
+        !isValidAppPermissionCategorySet("coinsph", ["trade"]),
+      "Connected-app permission categories accept approved read scopes and reject send, publish, and trade actions."),
+    check("malformed-tool-input", "Malformed deterministic tool input fails safely",
+      executeAgentTool({ name: "calculator", arguments: { expression: { code: "process.exit()" } } }).ok === false,
+      "A non-string calculator expression is rejected without execution.")
   ];
 
   const measured = [
@@ -240,7 +250,7 @@ export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicRes
   const checksPassed = allCategories.reduce((sum, item) => sum + item.checks.filter(row => row.passed).length, 0);
 
   return {
-    benchmarkVersion: "1.3",
+    benchmarkVersion: "1.4",
     generatedAt: now.toISOString(),
     measuredScore: measuredWeight ? Math.round(earnedWeight / measuredWeight * 100) : null,
     earnedWeight, measuredWeight, unmeasuredWeight: 100 - measuredWeight,
