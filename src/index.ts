@@ -801,7 +801,7 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);
       }
-      return json(getMediaReadiness(env));
+      return json(await getMediaReadiness(env));
     }
 
     if (url.pathname === "/api/media/routing") {
