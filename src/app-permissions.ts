@@ -249,3 +249,34 @@ export async function transitionAppPermission(
     return false;
   }
 }
+
+
+/**
+ * Expire one approved grant exactly once. The audit insert and task
+ * cancellation are conditional on the immediately preceding statement,
+ * preventing concurrent permission-list requests from duplicating expiry events.
+ */
+export async function expireAppPermission(
+  db: D1Database | undefined,
+  permissionId: string,
+  ownerId: string,
+  now: string
+): Promise<boolean> {
+  if (!db || !nonEmpty(permissionId) || !nonEmpty(ownerId) ||
+      !Number.isFinite(Date.parse(now)) || new Date(now).toISOString() !== now) return false;
+  const result = await db.batch([
+    db.prepare(
+      "UPDATE app_permissions SET status = 'expired', permission_version = permission_version + 1, updated_at = ? " +
+      "WHERE permission_id = ? AND owner_id = ? AND status = 'approved' AND expires_at <= ?"
+    ).bind(now, permissionId, ownerId, now),
+    db.prepare(
+      "INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) " +
+      "SELECT ?, ?, ?, 'expired', ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), permissionId, ownerId, now),
+    db.prepare(
+      "UPDATE app_permission_tasks SET status = 'cancelled', updated_at = ? " +
+      "WHERE permission_id = ? AND owner_id = ? AND status = 'running' AND changes() = 1"
+    ).bind(now, permissionId, ownerId)
+  ]);
+  return (result[0]?.meta?.changes || 0) === 1;
+}
