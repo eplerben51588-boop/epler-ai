@@ -87,8 +87,8 @@ function req(path: string, token?: string, method = "GET", body?: unknown) {
 
 describe("authenticated Worker owner isolation", () => {
   it("lists only the current owner's permission records", async () => {
-    const a = "owner-a-session";
-    const b = "owner-b-session";
+    const a = "a".repeat(43);
+    const b = "b".repeat(43);
     owners.set(await hash(a), "owner-a");
     owners.set(await hash(b), "owner-b");
     const { db, calls } = mockDb([
@@ -142,7 +142,7 @@ describe("authenticated Worker owner isolation", () => {
   it.each(["approve", "deny", "revoke"] as const)(
     "cannot %s another owner's permission ID",
     async (action) => {
-      const token = "owner-a-action-session-" + action;
+      const token = ("owner-a-action-session-" + action).padEnd(43, "x").slice(0, 43);
       owners.set(await hash(token), "owner-a");
       const permissionId = "11111111-1111-4111-8111-111111111111";
       const { db, calls } = mockDb([{
@@ -164,7 +164,7 @@ describe("authenticated Worker owner isolation", () => {
 
 
   it("allows owner-scoped Memory Vault edits through PUT", async () => {
-    const token = "owner-a-memory-session";
+    const token = "m".repeat(43);
     const memoryId = "22222222-2222-4222-8222-222222222222";
     owners.set(await hash(token), "owner-a");
     const { db, calls } = mockDb([]);

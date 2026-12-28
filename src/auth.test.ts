@@ -224,7 +224,7 @@ describe("EPLER sign-out push-token cleanup", () => {
       method: "POST",
       headers: {
         origin: "https://epler.example",
-        cookie: "__Host-epler_session=" + "s".repeat(40),
+        cookie: "__Host-epler_session=" + "s".repeat(43),
         "content-type": "application/json"
       },
       body: JSON.stringify({ pushToken })
@@ -262,7 +262,7 @@ describe("EPLER sign-out push-token cleanup", () => {
       method: "POST",
       headers: {
         origin: "https://epler.example",
-        cookie: "__Host-epler_session=" + "s".repeat(40),
+        cookie: "__Host-epler_session=" + "s".repeat(43),
         "content-type": "application/json"
       },
       body: JSON.stringify({ pushToken: "f".repeat(160) })
@@ -297,7 +297,7 @@ describe("EPLER sign-out push-token cleanup", () => {
       method: "POST",
       headers: {
         origin: "https://epler.example",
-        cookie: "__Host-epler_session=" + "s".repeat(40),
+        cookie: "__Host-epler_session=" + "s".repeat(43),
         "content-type": "application/json"
       },
       body: JSON.stringify({ pushToken: "f".repeat(160) })
@@ -334,7 +334,7 @@ describe("EPLER sign-out push-token cleanup", () => {
       method: "POST",
       headers: {
         origin: "https://epler.example",
-        cookie: "__Host-epler_session=" + "s".repeat(40),
+        cookie: "__Host-epler_session=" + "s".repeat(43),
         "content-type": "application/json"
       },
       body: JSON.stringify({ pushToken: "f".repeat(160) })
@@ -730,7 +730,7 @@ describe("EPLER password-change throttling", () => {
       method: "POST",
       headers: {
         origin: "https://epler.example",
-        cookie: "__Host-epler_session=valid-session-token",
+        cookie: "__Host-epler_session=" + "v".repeat(43),
         "content-type": "application/json",
         "cf-connecting-ip": "192.0.2.25"
       },

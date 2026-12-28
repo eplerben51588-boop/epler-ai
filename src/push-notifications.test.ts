@@ -52,7 +52,7 @@ describe("owner-safe device token registration",()=> {
     const token="f".repeat(160);
     const request=new Request("https://epler.example/api/market-alerts/push-token",{
       method:"POST",
-      headers:{origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(40),"content-type":"application/json"},
+      headers:{origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"},
       body:JSON.stringify({token})
     });
     const response=await handlePushNotificationRoutes(request,env,new URL(request.url));
@@ -81,7 +81,7 @@ describe("owner-safe device token registration",()=> {
   it("rejects cross-origin registration before any database write",async()=>{
     const {db,batches}=registrationDb("owner-1");
     const request=new Request("https://epler.example/api/market-alerts/push-token",{
-      method:"POST",headers:{origin:"https://attacker.example",cookie:"__Host-epler_session="+"s".repeat(40),"content-type":"application/json"},
+      method:"POST",headers:{origin:"https://attacker.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"},
       body:JSON.stringify({token:"f".repeat(160)})
     });
     const response=await handlePushNotificationRoutes(request,{MEDIA_DB:db} as unknown as Env,new URL(request.url));
@@ -91,7 +91,7 @@ describe("owner-safe device token registration",()=> {
 
   it("rejects malformed JSON, oversized bodies, and invalid tokens",async()=>{
     const {db,batches}=registrationDb("owner-1");
-    const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(40),"content-type":"application/json"};
+    const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
     const malformed=await handlePushNotificationRoutes(new Request("https://epler.example/api/market-alerts/push-token",{method:"POST",headers,body:"{"}),{MEDIA_DB:db} as unknown as Env,new URL("https://epler.example/api/market-alerts/push-token"));
     expect(malformed.status).toBe(400);
     const oversized=await handlePushNotificationRoutes(new Request("https://epler.example/api/market-alerts/push-token",{method:"POST",headers,body:"x".repeat(8193)}),{MEDIA_DB:db} as unknown as Env,new URL("https://epler.example/api/market-alerts/push-token"));
