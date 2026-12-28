@@ -5,6 +5,7 @@
 import { FalVideoProvider } from "./providers/fal";
 import { RunwayVideoProvider } from "./providers/runway";
 import { ReplicateVideoProvider } from "./providers/replicate";
+import { DAILY_IMAGE_LIMIT } from "./media-generation";
 export type MediaKind = "image" | "video" | "audio";
 export interface MediaCapability { kind: MediaKind; available: boolean; operations: string[]; note: string; }
 export interface MediaProvider { readonly id: string; getCapabilities(): MediaCapability[]; }
@@ -43,12 +44,15 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     mode: imageGenerationEnabled ? "free-image-enabled-local-video" : configuredCount ? "providers-configured-awaiting-runtime" : "provider-adapters-ready",
     providers,
     providerAdapterCount: providers.length,
+    dailyImageLimit: DAILY_IMAGE_LIMIT,
+    imageQuotaPeriod: "UTC day",
+    imageQuotaSharedAcross: ["image-generation", "image-editing"],
     configuredProviderCount: configuredCount,
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
     canGenerateImages: imageGenerationEnabled, canCreateLocalVideo: true, canEnhanceLocalMedia: true,
     canSubmitGeneration: false, canRenderMedia: false,
     capabilities: [
-      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Free-plan Cloudflare FLUX image generation is enabled with a two-image daily app limit." : "Free-plan image generation is disabled until the owner confirms the Workers Free plan, enables the feature, and the daily quota migration is applied." },
+      { kind: "image" as const, available: imageGenerationEnabled, operations: ["text-to-image"], note: imageGenerationEnabled ? "Free-plan Cloudflare FLUX image generation is enabled with a two-operation daily app limit shared by image generation and editing." : "Free-plan image generation and editing are disabled until the owner confirms the Workers Free plan, enables the feature, and the daily quota migration is applied." },
       { kind: "video" as const, available: false, operations: ["text-to-video", "image-to-video", "queue-status", "result-retrieval", "cancellation"],
         note: "External AI video rendering is disabled. The studio currently supports local slideshow creation and basic browser-side video correction without paid providers." },
       { kind: "audio" as const, available: false, operations: ["voiceover", "music", "sound-effects", "caption-alignment"], note: "No audio provider adapter has been connected." }
