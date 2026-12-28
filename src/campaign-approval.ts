@@ -51,10 +51,29 @@ export async function validateCampaignApproval(input: {
   ownerId: string; actorId: string; plan: CampaignApprovalPlan;
   approval?: CampaignApproval; accounts: AuthorizedSocialAccount[]; now?: number;
 }): Promise<ApprovalCheck> {
-  const { ownerId, actorId, plan, approval } = input;
   const reject = (reason: string): ApprovalCheck => ({ ok:false, reason });
-  if (!ownerId || !actorId || ownerId !== actorId) return reject("Authenticated actor does not own this campaign.");
-  if (!plan.campaignId || !plan.revision || !["fal.ai","Runway","Replicate"].includes(plan.provider) || !plan.modelId || !plan.catalogRevision) return reject("Campaign identity and selected provider/model revision are required.");
+  if (!input || typeof input !== "object") return reject("Campaign approval input is malformed.");
+  const { ownerId, actorId, plan, approval } = input;
+  if (typeof ownerId !== "string" || !ownerId || typeof actorId !== "string" || !actorId || ownerId !== actorId)
+    return reject("Authenticated actor does not own this campaign.");
+  if (!plan || typeof plan !== "object" || Array.isArray(plan))
+    return reject("Campaign plan is malformed.");
+  const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
+  if (typeof plan.campaignId !== "string" || !plan.campaignId.trim() ||
+      typeof plan.revision !== "string" || !plan.revision.trim() ||
+      !["fal.ai","Runway","Replicate"].includes(plan.provider) ||
+      typeof plan.modelId !== "string" || !plan.modelId.trim() ||
+      typeof plan.catalogRevision !== "string" || !plan.catalogRevision.trim())
+    return reject("Campaign identity and selected provider/model revision are required.");
+  if (typeof plan.startDate !== "string" || typeof plan.endDateInclusive !== "string" ||
+      typeof plan.timeZone !== "string" || typeof plan.niche !== "string" ||
+      !Array.isArray(plan.postingTimes) || !Array.isArray(plan.platforms) ||
+      !Array.isArray(plan.accounts) || !Array.isArray(input.accounts))
+    return reject("Campaign schedule, niche, platform, or account data is malformed.");
+  if (plan.platforms.some(platform => !allowedPlatforms.has(platform)) ||
+      plan.accounts.some(account => !account || typeof account !== "object" ||
+        !allowedPlatforms.has(account.platform) || typeof account.accountId !== "string" || !account.accountId.trim()))
+    return reject("Campaign contains an unsupported platform or malformed target account.");
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
   const validDate = (value: string) => {
@@ -72,7 +91,8 @@ export async function validateCampaignApproval(input: {
   const dayCount = Math.floor((end - start) / 86400000) + 1;
   if (!Number.isInteger(plan.videosPerDay) || plan.videosPerDay !== 3 ||
       !Number.isInteger(plan.totalVideos) || plan.totalVideos !== dayCount * plan.videosPerDay ||
-      !plan.postingTimes.length || plan.postingTimes.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
+      plan.postingTimes.length !== 3 || plan.postingTimes.some(t => typeof t !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
+      new Set(plan.postingTimes).size !== plan.postingTimes.length ||
       !plan.platforms.length || !plan.accounts.length || new Set(plan.platforms).size !== plan.platforms.length)
     return reject("Complete three-videos-per-day volume, valid posting times, unique platforms, and authorized accounts are required.");
   const selectedPlatforms = new Set(plan.platforms);
@@ -82,9 +102,11 @@ export async function validateCampaignApproval(input: {
     if (accountKeys.has(key)) return reject("Duplicate target social account.");
     accountKeys.add(key);
     if (!selectedPlatforms.has(selected.platform)) return reject("Target account platform is not selected in the campaign.");
-    const account = input.accounts.find(a => a.accountId === selected.accountId && a.platform === selected.platform && a.ownerId === ownerId);
+    const account = input.accounts.find(a => a && typeof a === "object" &&
+      a.accountId === selected.accountId && a.platform === selected.platform && a.ownerId === ownerId);
     if (!account || !account.active) return reject("A selected social account is not owned by this user or is inactive.");
-    if (REQUIRED_SCOPES[selected.platform].some(scope => !account.grantedScopes.includes(scope)))
+    if (!Array.isArray(account.grantedScopes) || account.grantedScopes.some(scope => typeof scope !== "string") ||
+        REQUIRED_SCOPES[selected.platform].some(scope => !account.grantedScopes.includes(scope)))
       return reject("A selected social account is missing required publishing permissions.");
   }
   for (const platform of selectedPlatforms) {

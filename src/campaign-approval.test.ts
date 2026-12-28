@@ -14,4 +14,20 @@ describe("campaign approval gate",()=>{
  it("rejects missing, inactive, or under-scoped accounts",async()=>{const a=await approved();expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.slice(0,1),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.map(x=>({...x,active:false})),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.map(x=>({...x,grantedScopes:[]})),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);});
  it("rejects budget overruns and cross-owner actors",async()=>{expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"intruder",plan,accounts,approval:await approved(),now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan:{...plan,estimatedCostUsd:16},accounts,approval:await approved(),now:Date.parse("2026-12-26")})).ok).toBe(false);});
  it("canonicalizes object key order but binds all plan fields",async()=>{const s=canonicalCampaignApprovalSnapshot(plan);expect(s).toBe(canonicalCampaignApprovalSnapshot({...plan,platforms:[...plan.platforms].reverse()}));expect(await digestCampaignApprovalSnapshot(s)).toHaveLength(64);});
+ it("fails closed for malformed runtime plan data without throwing",async()=>{
+   const malformed = [
+     {...plan, platforms:["unknown"]},
+     {...plan, niche:null},
+     {...plan, postingTimes:["09:00","09:00","19:00"]},
+     {...plan, postingTimes:["09:00"]},
+     {...plan, accounts:[{platform:"unknown",accountId:"x"}]}
+   ];
+   for (const candidate of malformed) {
+     await expect(validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan:candidate as never,accounts,now:Date.parse("2026-12-26")})).resolves.toMatchObject({ok:false});
+   }
+ });
+ it("rejects malformed authorized-account scopes without throwing",async()=>{
+   const malformedAccounts = [{platform:"facebook",accountId:"fb-1",ownerId:"owner-1",active:true,grantedScopes:null},accounts[1]];
+   await expect(validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:malformedAccounts as never,now:Date.parse("2026-12-26")})).resolves.toMatchObject({ok:false});
+ });
 });
