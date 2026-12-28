@@ -72,10 +72,10 @@ export function buildCampaignSchedule(
   const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
   if (!plan || typeof plan !== "object" || Array.isArray(plan) ||
       typeof plan.campaignId !== "string" || !plan.campaignId.trim() || plan.campaignId.length > 128 ||
-      /[\\u0000-\\u001f\\u007f:]/.test(plan.campaignId) ||
+      /[\u0000-\u001f\u007f:]/.test(plan.campaignId) ||
       plan.videosPerDay !== 3 || !Number.isSafeInteger(plan.totalVideos) || plan.totalVideos < 3 ||
       !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
-      plan.postingTimes.some(time => typeof time !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) ||
+      plan.postingTimes.some(time => typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
       new Set(plan.postingTimes).size !== 3 ||
       !Array.isArray(plan.platforms) || !plan.platforms.length ||
       plan.platforms.some(platform => !allowedPlatforms.has(platform)) ||
