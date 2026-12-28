@@ -67,11 +67,13 @@ export function buildKnowledgeContext(records: unknown, query: string): string |
     if(!raw||typeof raw!=="object"||Array.isArray(raw)) return [];
     const n=raw as Partial<KnowledgeNodeForContext>;
     if(!["report","finding","source"].includes(String(n.node_type))||typeof n.title!=="string"||typeof n.content!=="string") return [];
-    const title=n.title.replace(/[\u0000-\u001f\u007f-\u009f]+/g," ").slice(0,240);
-    const content=n.content.replace(/[\u0000-\u001f\u007f-\u009f]+/g," ").slice(0,1200);
-    const corpus=(title+" "+content+" "+(n.source_url||"")).toLocaleLowerCase();
+    const normalize=(value:string,max:number)=>value.replace(/[\u0000-\u001f\u007f-\u009f]+/g," ").replace(/\s+/g," ").trim().slice(0,max);
+    const title=normalize(n.title,240);
+    const content=normalize(n.content,1200);
+    const url=typeof n.source_url==="string"?normalize(n.source_url,2048):"";
+    const corpus=(title+" "+content+" "+url).toLocaleLowerCase();
     let score=0; for(const token of tokens) if(corpus.includes(token)) score++;
-    return [{type:n.node_type,title,content,url:typeof n.source_url==="string"?n.source_url:null,score,createdAt:n.created_at||""}];
+    return [{type:n.node_type,title,content,url:url||null,score,createdAt:typeof n.created_at==="string"?n.created_at:""}];
   }).filter(n=>!tokens.size||n.score>0).sort((a,b)=>b.score-a.score||b.createdAt.localeCompare(a.createdAt));
   const lines:string[]=[]; let length=0;
   for(const item of valid.slice(0,12)){
