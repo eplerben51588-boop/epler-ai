@@ -39,7 +39,15 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
   }
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
-  const target = Date.UTC(year, month - 1, day, hour, minute);
+  // setUTCFullYear avoids Date.UTC's special remapping of years 0000–0099.
+  const calendarDate = new Date(0);
+  calendarDate.setUTCFullYear(year, month - 1, day);
+  calendarDate.setUTCHours(hour, minute, 0, 0);
+  if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 ||
+      calendarDate.getUTCDate() !== day) {
+    throw new Error("Invalid local campaign calendar date.");
+  }
+  const target = calendarDate.getTime();
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone, year:"numeric", month:"2-digit", day:"2-digit",
     hour:"2-digit", minute:"2-digit", hourCycle:"h23"
