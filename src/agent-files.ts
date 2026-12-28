@@ -93,15 +93,25 @@ export async function decodeAgentPdfFile(bytes: Uint8Array): Promise<AgentPdfExt
   }
 }
 
+function safeFileMetadata(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "unknown";
+  const clean = value.replace(/[\\u0000-\\u001f\\u007f-\\u009f]+/g, " ").replace(/\\s+/g, " ").trim();
+  return clean ? clean.slice(0, maxLength) : "unknown";
+}
+
 export function buildAgentFileContext(files: AgentTextAttachment[]): string {
   const blocks: string[] = [];
   let remaining = MAX_TOTAL_CONTEXT_CHARS;
   for (const file of files.slice(0, MAX_ATTACHMENTS)) {
+    const filename = safeFileMetadata(file.filename, 160);
+    const assetId = safeFileMetadata(file.assetId, 80);
+    const contentType = safeFileMetadata(file.contentType, 80);
+    const extractionNote = safeFileMetadata(file.extractionNote, 240);
     const details = file.contentType === "application/pdf"
-      ? ", PDF, " + (file.pageCount ?? "unknown") + " page(s)"
-      : ", " + file.contentType;
-    const header = "FILE: " + file.filename + details + ", asset " + file.assetId +
-      (file.extractionNote ? "\nEXTRACTION NOTE: " + file.extractionNote : "") + "\n";
+      ? ", PDF, " + (Number.isInteger(file.pageCount) && (file.pageCount ?? 0) > 0 ? file.pageCount : "unknown") + " page(s)"
+      : ", " + contentType;
+    const header = "FILE: " + filename + details + ", asset " + assetId +
+      (file.extractionNote ? "\\nEXTRACTION NOTE: " + extractionNote : "") + "\\n";
     const content = file.content.slice(0, Math.max(0, remaining - header.length));
     if (!content) continue;
     blocks.push(header + content);
