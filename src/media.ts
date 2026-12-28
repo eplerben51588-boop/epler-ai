@@ -25,7 +25,7 @@ export interface MediaProviderConfig {
   REPLICATE_API_TOKEN?: string; REPLICATE_VIDEO_MODEL?: string; REPLICATE_VIDEO_VERSION?: string;
   MEDIA_FREE_PLAN_CONFIRMED?: string; MEDIA_GENERATION_ENABLED?: string; MEDIA_DB?: D1Database;
 }
-export function getMediaReadiness(config: MediaProviderConfig = {}) {
+export async function getMediaReadiness(config: MediaProviderConfig = {}) {
   const falConfigured = Boolean(config.FAL_API_KEY?.trim() && config.FAL_VIDEO_MODEL?.trim());
   const runwayConfigured = Boolean(config.RUNWAY_API_KEY?.trim());
   const replicateConfigured = Boolean(config.REPLICATE_API_TOKEN?.trim() && (config.REPLICATE_VIDEO_MODEL?.trim() || config.REPLICATE_VIDEO_VERSION?.trim()));
@@ -38,7 +38,19 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     { id: "Replicate", implemented: true, configured: replicateConfigured, operations: ["model-predictions", "version-predictions", "prediction-status", "cancellation"] }
   ];
   const configuredCount = providers.filter(p => p.configured).length;
-  const imageGenerationEnabled = config.MEDIA_FREE_PLAN_CONFIRMED === "true" && config.MEDIA_GENERATION_ENABLED === "true" && Boolean(config.MEDIA_DB);
+  let imageQuotaStorageReady = false;
+  if (config.MEDIA_DB) {
+    try {
+      const table = await config.MEDIA_DB.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'media_usage_daily' LIMIT 1"
+      ).first<{ name: string }>();
+      imageQuotaStorageReady = table?.name === "media_usage_daily";
+    } catch {
+      imageQuotaStorageReady = false;
+    }
+  }
+  const imageGenerationEnabled = config.MEDIA_FREE_PLAN_CONFIRMED === "true" &&
+    config.MEDIA_GENERATION_ENABLED === "true" && imageQuotaStorageReady;
   return {
     service: "EPLER AI Media Studio",
     mode: imageGenerationEnabled ? "free-image-enabled-local-video" : configuredCount ? "providers-configured-awaiting-runtime" : "provider-adapters-ready",
@@ -47,6 +59,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     dailyImageLimit: DAILY_IMAGE_LIMIT,
     imageQuotaPeriod: "UTC day",
     imageQuotaSharedAcross: ["image-generation", "image-editing"],
+    imageQuotaStorageReady,
     configuredProviderCount: configuredCount,
     canCreateCampaignBriefs: true, canCreateStoryboards: true, canExportProjectFiles: true,
     canGenerateImages: imageGenerationEnabled, canCreateLocalVideo: true, canEnhanceLocalMedia: true,
@@ -59,7 +72,7 @@ export function getMediaReadiness(config: MediaProviderConfig = {}) {
     ],
     requiredNextSteps: [
       "External paid video providers are intentionally disabled under the free-only policy; do not configure paid credentials.",
-      "Apply migration 0025 to development D1 before enabling the guarded free image-generation route.",
+      ...(!imageQuotaStorageReady ? ["Apply migration 0025 to development D1 before enabling the guarded free image-generation route."] : []),
       "Keep image outputs in the browser until private no-card storage is separately verified; never upload without consent.",
       "Monitor Workers AI usage against the 10,000-neuron daily free allocation; requests fail closed on exhaustion on Workers Free.",
       "Keep all paid provider dispatch disabled unless the owner changes the free-only policy explicitly."
