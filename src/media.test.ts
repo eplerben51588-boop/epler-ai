@@ -4,7 +4,7 @@ import { validateImageEditInput } from "./media-generation";
 
 function readyQuotaDb(): D1Database {
   return {
-    prepare: () => ({ first: async () => ({ name: "media_usage_daily" }) })
+    prepare: () => ({ first: async () => null })
   } as unknown as D1Database;
 }
 describe("media provider readiness", () => {
@@ -80,7 +80,7 @@ it("keeps image generation unavailable when the quota migration is missing", asy
     MEDIA_FREE_PLAN_CONFIRMED: "true",
     MEDIA_GENERATION_ENABLED: "true",
     MEDIA_DB: {
-      prepare: () => ({ first: async () => null })
+      prepare: () => ({ first: async () => { throw new Error("no such table: media_usage_daily"); } })
     } as unknown as D1Database
   });
   expect(readiness.imageQuotaStorageReady).toBe(false);
@@ -94,6 +94,19 @@ it("fails closed when quota schema inspection throws", async () => {
     MEDIA_GENERATION_ENABLED: "true",
     MEDIA_DB: {
       prepare: () => ({ first: async () => { throw new Error("missing table"); } })
+    } as unknown as D1Database
+  });
+  expect(readiness.imageQuotaStorageReady).toBe(false);
+  expect(readiness.canGenerateImages).toBe(false);
+});
+
+
+it("fails closed when the quota table is missing required columns", async () => {
+  const readiness = await getMediaReadiness({
+    MEDIA_FREE_PLAN_CONFIRMED: "true",
+    MEDIA_GENERATION_ENABLED: "true",
+    MEDIA_DB: {
+      prepare: () => ({ first: async () => { throw new Error("no such column: image_generations"); } })
     } as unknown as D1Database
   });
   expect(readiness.imageQuotaStorageReady).toBe(false);
