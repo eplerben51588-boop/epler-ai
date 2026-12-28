@@ -95,7 +95,7 @@ export async function decodeAgentPdfFile(bytes: Uint8Array): Promise<AgentPdfExt
 
 function safeFileMetadata(value: unknown, maxLength: number): string {
   if (typeof value !== "string") return "unknown";
-  const clean = value.replace(/[\\u0000-\\u001f\\u007f-\\u009f]+/g, " ").replace(/\\s+/g, " ").trim();
+  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
   return clean ? clean.slice(0, maxLength) : "unknown";
 }
 
@@ -111,7 +111,7 @@ export function buildAgentFileContext(files: AgentTextAttachment[]): string {
       ? ", PDF, " + (Number.isInteger(file.pageCount) && (file.pageCount ?? 0) > 0 ? file.pageCount : "unknown") + " page(s)"
       : ", " + contentType;
     const header = "FILE: " + filename + details + ", asset " + assetId +
-      (file.extractionNote ? "\\nEXTRACTION NOTE: " + extractionNote : "") + "\\n";
+      (file.extractionNote ? "\nEXTRACTION NOTE: " + extractionNote : "") + "\n";
     const content = file.content.slice(0, Math.max(0, remaining - header.length));
     if (!content) continue;
     blocks.push(header + content);
