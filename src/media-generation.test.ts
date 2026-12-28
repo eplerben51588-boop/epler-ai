@@ -29,3 +29,87 @@ describe("free-plan image generation guard", () => {
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+
+function createQuotaDb(quotaResult: { image_generations: number } | null) {
+  const first = vi.fn().mockResolvedValue(quotaResult);
+  const run = vi.fn().mockResolvedValue({ success: true, meta: { changes: 1 } });
+  const statement = { bind: vi.fn(), first, run };
+  statement.bind.mockReturnValue(statement);
+  const prepare = vi.fn().mockReturnValue(statement);
+  return {
+    db: { prepare } as unknown as D1Database,
+    prepare,
+    bind: statement.bind,
+    first,
+    run
+  };
+}
+
+function smallJpegBase64(width = 100, height = 100): string {
+  const bytes = Uint8Array.from([
+    0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,
+    (height >> 8) & 0xff,height & 0xff,(width >> 8) & 0xff,width & 0xff,
+    0x03,0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00
+  ]);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+describe("daily image quota enforcement", () => {
+  it("atomically claims one of the two daily slots before calling the free image model", async () => {
+    const quota = createQuotaDb({ image_generations: 1 });
+    const run = vi.fn().mockResolvedValue({ image: "aW1hZ2U=" });
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const result = await generateFreeImage(env, "owner-1", { prompt: "A studio product photo" });
+
+    expect(result).toMatchObject({ ok: true, result: { remainingToday: 1 } });
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO media_usage_daily"));
+    expect(quota.prepare.mock.calls[0][0]).toContain("WHERE image_generations < ?");
+    expect(quota.bind).toHaveBeenCalledWith("owner-1", expect.any(String), DAILY_IMAGE_LIMIT);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a third daily operation without calling the image model", async () => {
+    const quota = createQuotaDb(null);
+    const run = vi.fn();
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const result = await generateFreeImage(env, "owner-1", { prompt: "A studio product photo" });
+
+    expect(result).toMatchObject({ ok: false, status: 429 });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("uses the same owner/day quota for image editing", async () => {
+    const quota = createQuotaDb({ image_generations: 2 });
+    const run = vi.fn().mockResolvedValue({ image: "aW1hZ2U=" });
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const { editFreeImage } = await import("./media-generation");
+    const result = await editFreeImage(env, "owner-1", {
+      prompt: "Restyle the background",
+      imageBase64: smallJpegBase64()
+    });
+
+    expect(result).toMatchObject({ ok: true, result: { remainingToday: 0 } });
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO media_usage_daily"));
+    expect(quota.bind).toHaveBeenCalledWith("owner-1", expect.any(String), DAILY_IMAGE_LIMIT);
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
