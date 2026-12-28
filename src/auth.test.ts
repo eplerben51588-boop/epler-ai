@@ -701,3 +701,48 @@ describe("EPLER authentication edge validation", () => {
     expect(state.sessions).toHaveLength(1);
   });
 });
+
+
+describe("EPLER password-change throttling", () => {
+  it("blocks password verification when either the IP or owner counter reaches eight attempts", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        return {
+          bind() {
+            if (sql.startsWith("SELECT s.owner_id FROM auth_sessions")) {
+              return { first: async () => ({ owner_id: "owner-1" }) };
+            }
+            if (sql.startsWith("DELETE FROM auth_login_limits")) {
+              return { run: async () => ({ success: true }) };
+            }
+            if (sql.startsWith("INSERT INTO auth_login_limits")) {
+              return { first: async () => ({ failures: 8 }) };
+            }
+            throw new Error("Unexpected SQL in password-change throttle test: " + sql);
+          }
+        };
+      }
+    } as unknown as D1Database;
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/password", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        cookie: "__Host-epler_session=valid-session-token",
+        "content-type": "application/json",
+        "cf-connecting-ip": "192.0.2.25"
+      },
+      body: JSON.stringify({ currentPassword: "incorrect-current-password", newPassword: "new-correct-horse-battery" })
+    });
+
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({
+      error: "Too many password-change attempts. Wait 15 minutes and try again."
+    });
+    expect(statements.filter(sql => sql.startsWith("INSERT INTO auth_login_limits"))).toHaveLength(2);
+    expect(statements.some(sql => sql.startsWith("SELECT password_hash FROM auth_users"))).toBe(false);
+  });
+});
