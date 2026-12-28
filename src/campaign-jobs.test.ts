@@ -99,6 +99,22 @@ describe("durable campaign job lifecycle", () => {
     expect(transitionCampaignJob({...queued, lastErrorCode: "x".repeat(101)}, {type:"cancel"})).toMatchObject({ok:false});
   });
 
+  it("keeps a cancellation request final when the leased worker reports permanent failure", () => {
+    const claimed = transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000});
+    if (!claimed.ok) throw new Error(claimed.error);
+    const requested = transitionCampaignJob(claimed.record, {type:"cancel"});
+    if (!requested.ok) throw new Error(requested.error);
+    const finalized = transitionCampaignJob(requested.record, {
+      type:"permanent-failure", now:1100, errorCode:"provider_rejected"
+    });
+    expect(finalized.ok).toBe(true);
+    if (finalized.ok) {
+      expect(finalized.record.status).toBe("cancelled");
+      expect(finalized.record.leaseUntil).toBeUndefined();
+      expect(finalized.record.lastErrorCode).toBe("provider_rejected");
+    }
+  });
+
   it("finalizes cancellation after a cancelled worker lease expires", () => {
     const claimed = transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000});
     if (!claimed.ok) throw new Error(claimed.error);

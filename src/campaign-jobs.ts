@@ -120,7 +120,7 @@ export function transitionCampaignJob(
           current.leaseUntil <= event.now || typeof event.errorCode !== "string" || !event.errorCode.trim()) {
         return { ok: false, error: "Only a leased job can be permanently failed with an error code." };
       }
-      next.status = "failed";
+      next.status = current.cancellationRequested ? "cancelled" : "failed";
       next.lastErrorCode = event.errorCode.slice(0, 100);
       next.leaseUntil = undefined;
       break;
