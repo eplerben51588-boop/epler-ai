@@ -71,7 +71,8 @@ describe("multi-agent orchestration", () => {
     expect(JSON.parse(jsonText)[0]).toContain("hostile file text");
     expect(compactedUser.content).not.toContain("GLOBAL SAFETY PROTOCOL");
   });
-\n  it("repairs a draft once when the critic finds a material defect", async () => {
+
+  it("repairs a draft once when the critic finds a material defect", async () => {
     const runner = vi.fn()
       .mockResolvedValueOnce("Plan")
       .mockResolvedValueOnce("Analysis")
