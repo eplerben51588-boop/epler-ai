@@ -58,6 +58,8 @@ export async function validateCampaignApproval(input: {
     return reject("Authenticated actor does not own this campaign.");
   if (!plan || typeof plan !== "object" || Array.isArray(plan))
     return reject("Campaign plan is malformed.");
+  if (plan.nicheWasAutoSelected !== undefined && typeof plan.nicheWasAutoSelected !== "boolean")
+    return reject("Campaign automatic-niche selection flag must be a boolean.");
   const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
   if (typeof plan.campaignId !== "string" || !plan.campaignId.trim() ||
       typeof plan.revision !== "string" || !plan.revision.trim() ||

@@ -33,6 +33,7 @@ describe("campaign approval gate",()=>{
    const malformed = [
      {...plan, platforms:["unknown"]},
      {...plan, niche:null},
+     {...plan, nicheWasAutoSelected:"false"},
      {...plan, postingTimes:["09:00","09:00","19:00"]},
      {...plan, postingTimes:["09:00"]},
      {...plan, accounts:[{platform:"unknown",accountId:"x"}]}
