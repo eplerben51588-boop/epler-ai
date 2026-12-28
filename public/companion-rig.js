@@ -25,6 +25,9 @@ let pupilRight;
 let browLeft;
 let browRight;
 let bodyRoot;
+let chestCore;
+let chestHalo;
+let shoulderLights = [];
 let bones = {};
 const handGroups = {};
 const restRotations = new Map();
@@ -53,7 +56,10 @@ const palette = {
   pantsLight: material(0x223b56, 0.7),
   shoe: material(0x101a28, 0.48, 0.14),
   sole: material(0x4b7188, 0.62, 0.12),
-  gold: material(0x75e8f4, 0.3, 0.45)
+  gold: material(0x75e8f4, 0.3, 0.45),
+  energy: new THREE.MeshStandardMaterial({ color: 0x8cf7ff, emissive: 0x22c8ef, emissiveIntensity: 1.25, roughness: 0.24, metalness: 0.5 }),
+  trim: material(0x5f9bb8, 0.38, 0.62),
+  shadowLine: material(0x754b3e, 0.86)
 };
 
 function boneSpace(parent) {
@@ -131,10 +137,23 @@ function addFace(neckJoint) {
   addEllipsoid(headPivot, [0.048, 0.047, 0.071], [-0.091, 0.043, 0.004], palette.hair);
   addEllipsoid(headPivot, [0.045, 0.042, 0.067], [0.091, 0.045, 0.004], palette.hair);
 
-  // Short, neat beard and moustache.
+  // Sculpted jawline, neat beard and softly layered moustache.
   addEllipsoid(headPivot, [0.088, 0.054, 0.078], [0, -0.083, 0.035], palette.beard);
   addEllipsoid(headPivot, [0.043, 0.015, 0.025], [-0.023, -0.047, 0.094], palette.beardLight);
   addEllipsoid(headPivot, [0.043, 0.015, 0.025], [0.023, -0.047, 0.094], palette.beardLight);
+  addEllipsoid(headPivot, [0.021, 0.033, 0.027], [0, -0.112, 0.095], palette.beard);
+  addEllipsoid(headPivot, [0.013, 0.032, 0.018], [-0.091, -0.043, 0.043], palette.beard, [0, 0, -0.18]);
+  addEllipsoid(headPivot, [0.013, 0.032, 0.018], [0.091, -0.043, 0.043], palette.beard, [0, 0, 0.18]);
+  // A swept front lock and temple layers give the silhouette a signature profile.
+  addEllipsoid(headPivot, [0.047, 0.022, 0.046], [-0.028, 0.145, 0.086], palette.hairLight, [0, 0, -0.42]);
+  addEllipsoid(headPivot, [0.035, 0.018, 0.038], [0.025, 0.151, 0.083], palette.hair, [0, 0, 0.28]);
+  // Minimal luminous ear accents: a restrained, wearable-tech signature.
+  for (const side of [-1, 1]) {
+    const earDevice = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0032, 6, 20), palette.energy);
+    earDevice.position.set(side * 0.108, -0.022, 0.079);
+    earDevice.rotation.y = side * 0.28;
+    headPivot.add(earDevice);
+  }
 
   function addEye(x) {
     const eye = new THREE.Group();
@@ -200,9 +219,17 @@ function buildOriginalCharacter(gltfScene) {
   const badge = new THREE.Group();
   badge.position.set(0, 0.12, 0.177);
   boneSpace(bones.torso_joint_2).add(badge);
-  const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 7, 28), palette.gold);
+  const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 7, 28), palette.energy);
   badge.add(badgeRing);
-  addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
+  chestHalo = badgeRing;
+  chestCore = addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
+  // Tailored shoulder plates, fine piping and small illuminated cuff details.
+  for (const side of [-1, 1]) {
+    const shoulder = addEllipsoid(bones.torso_joint_3, [0.105, 0.047, 0.105], [side * 0.145, -0.012, 0.005], palette.jacketEdge, [0, 0, side * 0.12]);
+    shoulderLights.push(shoulder);
+    addEllipsoid(bones.torso_joint_3, [0.073, 0.009, 0.012], [side * 0.145, 0.025, 0.091], palette.energy);
+    addEllipsoid(bones.torso_joint_2, [0.006, 0.12, 0.009], [side * 0.092, 0.11, 0.174], palette.trim);
+  }
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 32), palette.jacketEdge);
   belt.rotation.x = Math.PI / 2;
   belt.position.set(0, -0.035, 0.01);
@@ -216,6 +243,11 @@ function buildOriginalCharacter(gltfScene) {
     addCapsuleSegment(upperArm, elbow, 0.073, palette.jacket, 0.92);
     addCapsuleSegment(elbow, wrist, 0.052, palette.jacketEdge, 0.94);
     addEllipsoid(elbow, [0.057, 0.058, 0.057], [0, 0, 0], palette.jacket);
+    // Fine cyan cuff bands add detail without changing the reusable skeleton.
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.004, 6, 22), palette.energy);
+    cuff.position.set(0, 0, 0);
+    cuff.rotation.x = Math.PI / 2;
+    boneSpace(wrist).add(cuff);
     handGroups[side] = addHand(wrist);
 
     const thigh = bones[`leg_joint_${side}_1`];
@@ -349,6 +381,12 @@ async function start() {
   const rim = new THREE.DirectionalLight(0x39c9ed, 1.4);
   rim.position.set(2.5, 1.5, -2.5);
   scene.add(rim);
+  const faceFill = new THREE.PointLight(0x76dfff, 0.38, 3.2);
+  faceFill.position.set(0.1, 0.15, 1.6);
+  scene.add(faceFill);
+  const warmFill = new THREE.PointLight(0xffc99f, 0.22, 2.8);
+  warmFill.position.set(-1.3, 0.1, 1.2);
+  scene.add(warmFill);
 
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync("/models/epler-rigged-figure.gltf");
@@ -399,6 +437,11 @@ async function start() {
       bodyRoot.rotation.set(0, 0, 0);
       if (headPivot) headPivot.quaternion.identity();
     }
+    // The chest insignia breathes with the assistant's live state.
+    const pulse = 0.92 + (reducedMotion ? 0 : (Math.sin(time * (currentState === "speaking" ? 0.009 : 0.003)) + 1) * 0.09);
+    if (chestHalo) chestHalo.scale.setScalar(pulse);
+    if (chestCore) chestCore.scale.set(1, pulse, 1);
+    for (const light of shoulderLights) light.scale.y = 0.047 * pulse;
     if (mouth) {
       const amount = currentState === "speaking"
         ? Math.max(0.18, Math.min(2.2, (parseFloat(getComputedStyle(stage).getPropertyValue("--speech-open")) || 8) / 8))
