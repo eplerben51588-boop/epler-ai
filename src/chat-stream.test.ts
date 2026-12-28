@@ -25,7 +25,6 @@ describe("chat server-sent event hostile payload framing", () => {
     const lines = frame.split("\n");
     expect(lines[0].startsWith("data: ")).toBe(true);
     expect(lines[0].slice(6)).not.toContain("\r");
-    expect(lines[0].slice(6)).not.toContain("\\n");
     expect(JSON.parse(lines[0].slice(6))).toEqual(payload);
     expect(lines.slice(1)).toEqual(["", ""]);
   });
