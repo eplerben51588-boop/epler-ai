@@ -966,9 +966,17 @@ async function checkConnection() {
     if (session.authenticated !== true) {
       setPulseCard("api", "Sign-in required", "error");
       discardChatHistory();
-      statusIndicator.textContent = "SIGN IN REQUIRED";
+      statusIndicator.textContent = "DASHBOARD READY · SIGN IN TO CHAT";
       statusIndicator.dataset.state = "error";
-      window.location.replace("/auth.html");
+      // Keep the command center visible while signed out. Only chat actions
+      // require an owner session; navigating away here hid the whole dashboard.
+      if (userInput) {
+        userInput.disabled = true;
+        userInput.placeholder = "Sign in to start an AI conversation…";
+      }
+      if (sendButton) sendButton.disabled = true;
+      if (voiceButton) voiceButton.disabled = true;
+      if (attachFileButton) attachFileButton.disabled = true;
       return;
     }
 
