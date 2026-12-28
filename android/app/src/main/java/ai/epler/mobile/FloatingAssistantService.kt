@@ -48,6 +48,7 @@ class FloatingAssistantService : Service() {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+        val savedPosition = getSharedPreferences("epler-assistant", MODE_PRIVATE)
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -56,8 +57,8 @@ class FloatingAssistantService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = dp(14)
-            y = dp(180)
+            x = savedPosition.getInt("bubble_x", dp(14)).coerceAtLeast(0)
+            y = savedPosition.getInt("bubble_y", dp(180)).coerceAtLeast(0)
         }
 
         val container = LinearLayout(this).apply {
@@ -139,8 +140,34 @@ class FloatingAssistantService : Service() {
         bubble = container
         try {
             windowManager.addView(container, params)
+            container.post { clampPosition(container, persist = false) }
         } catch (_: Exception) {
             stopSelf()
+        }
+    }
+
+    /**
+     * Window coordinates are offsets from the top-right because the bubble uses
+     * TOP|END gravity. Clamp both axes after layout so the whole bubble remains
+     * reachable, including after a screen-size or orientation change.
+     */
+    private fun clampPosition(view: View, persist: Boolean) {
+        val width = view.width.takeIf { it > 0 } ?: view.measuredWidth
+        val height = view.height.takeIf { it > 0 } ?: view.measuredHeight
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        params.x = params.x.coerceIn(0, (screenWidth - width).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (screenHeight - height).coerceAtLeast(0))
+        try {
+            windowManager.updateViewLayout(view, params)
+            if (persist) {
+                getSharedPreferences("epler-assistant", MODE_PRIVATE).edit()
+                    .putInt("bubble_x", params.x)
+                    .putInt("bubble_y", params.y)
+                    .apply()
+            }
+        } catch (_: Exception) {
+            // The window may be detaching while Android is stopping the service.
         }
     }
 
@@ -193,14 +220,13 @@ class FloatingAssistantService : Service() {
                     val dx = (touchX - event.rawX).toInt()
                     val dy = (event.rawY - touchY).toInt()
                     if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) moved = true
-                    params.x = (startX + dx).coerceAtLeast(0)
-                    params.y = (startY + dy).coerceAtLeast(0)
-                    bubble?.let { view ->
-                        try { windowManager.updateViewLayout(view, params) } catch (_: Exception) {}
-                    }
+                    params.x = startX + dx
+                    params.y = startY + dy
+                    bubble?.let { view -> clampPosition(view, persist = false) }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    bubble?.let { view -> clampPosition(view, persist = true) }
                     if (!moved) handle.performClick()
                     true
                 }
