@@ -61,6 +61,25 @@ describe("free multi-index public research", () => {
     expect(result.errors).toHaveLength(0);
   });
 
+  it("bounds JSON and XML response bodies while preserving valid results from other indexes", async () => {
+    const oversizedJson = JSON.stringify({ payload: "x".repeat(1_000_001) });
+    const oversizedXml = "<feed>" + "x".repeat(1_000_001) + "</feed>";
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("wikipedia.org")) return new Response(oversizedJson, { status:200 });
+      if (url.includes("crossref.org")) return new Response(JSON.stringify({ message:{ items:[{ title:["Valid Crossref paper"], URL:"https://doi.org/10.1000/valid" }] } }), { status:200 });
+      if (url.includes("export.arxiv.org")) return new Response(oversizedXml, { status:200 });
+      return new Response(JSON.stringify({ resultList:{ result:[{ title:"Valid Europe PMC record", pmid:"54321" }] } }), { status:200 });
+    });
+
+    const result = await searchPublicSources("bounded research response", fetcher as typeof fetch);
+    expect(result.ok).toBe(true);
+    expect(result.items.map(item => item.source)).toEqual(["Crossref", "Europe PMC"]);
+    expect(result.errors).toHaveLength(2);
+    expect(result.errors.some(error => error.startsWith("Wikipedia:") && error.includes("1000000-byte limit"))).toBe(true);
+    expect(result.errors.some(error => error.startsWith("arXiv:") && error.includes("1000000-byte limit"))).toBe(true);
+  });
+
   it("treats malformed result collections as empty without failing other indexes", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

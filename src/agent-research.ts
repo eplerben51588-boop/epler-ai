@@ -5,6 +5,7 @@ export interface PublicResearchResult { ok: boolean; query: string; items: Publi
 const MAX_QUERY_CHARS = 160;
 const MAX_SNIPPET_CHARS = 650;
 const SOURCE_TIMEOUT_MS = 8_000;
+const MAX_SOURCE_RESPONSE_BYTES = 1_000_000;
 const SAFE_SOURCES: PublicResearchSource[] = ["Wikipedia", "Crossref", "arXiv", "Europe PMC"];
 const SOURCE_BASE_RELIABILITY: Record<PublicResearchSource, number> = { Wikipedia:55, Crossref:90, "arXiv":82, "Europe PMC":92 };
 
@@ -34,7 +35,48 @@ async function fetchJson(url: string, fetcher: typeof fetch): Promise<unknown> {
     signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS)
   });
   if (!response.ok) throw new Error("HTTP " + response.status);
-  return response.json();
+  return JSON.parse(await readLimitedText(response)) as unknown;
+}
+
+async function readLimitedText(response: Response): Promise<string> {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > MAX_SOURCE_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error("Response exceeded " + MAX_SOURCE_RESPONSE_BYTES + "-byte limit");
+  }
+  if (!response.body) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_SOURCE_RESPONSE_BYTES) {
+      throw new Error("Response exceeded " + MAX_SOURCE_RESPONSE_BYTES + "-byte limit");
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_SOURCE_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("Response exceeded " + MAX_SOURCE_RESPONSE_BYTES + "-byte limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,7 +127,7 @@ async function searchArxiv(query: string, fetcher: typeof fetch): Promise<Public
   url.search = new URLSearchParams({ search_query:"all:" + query, start:"0", max_results:"3" }).toString();
   const response = await fetcher(url.toString(), { method:"GET", headers:{ accept:"application/atom+xml" }, signal:AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
   if (!response.ok) throw new Error("HTTP " + response.status);
-  const xml = await response.text();
+  const xml = await readLimitedText(response);
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/gi)].slice(0,3).flatMap(match => {
     const block = match[1];
     const title = xmlTag(block, "title");
