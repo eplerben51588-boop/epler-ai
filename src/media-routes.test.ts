@@ -99,4 +99,25 @@ describe("private image-generation routes", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+
+  it.each([
+    "/api/media/generate-image",
+    "/api/media/edit-image"
+  ])("rejects POST requests without an Origin header on %s", async path => {
+    const prepare = vi.fn();
+    const run = vi.fn();
+    const env = { MEDIA_DB: { prepare }, AI: { run } } as unknown as Env;
+
+    const response = await worker.fetch(new Request("https://epler.test" + path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    }), env);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: "A same-origin request is required." });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
 });
