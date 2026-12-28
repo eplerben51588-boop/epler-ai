@@ -696,7 +696,7 @@ export default {
       if (request.method === "GET") {
         const now = new Date().toISOString();
         const expired = await env.MEDIA_DB.prepare(
-          "SELECT permission_id FROM app_permissions WHERE owner_id = ? AND status = 'approved' AND expires_at <= ?"
+          "SELECT permission_id FROM app_permissions WHERE owner_id = ? AND status = 'approved' AND expires_at <= ? ORDER BY expires_at ASC LIMIT 100"
         ).bind(owner.ownerId, now).all();
         for (const row of expired.results || []) {
           const permissionId = String((row as Record<string, unknown>).permission_id);
