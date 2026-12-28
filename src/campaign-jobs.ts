@@ -43,12 +43,15 @@ export function transitionCampaignJob(
   }
   const statuses = ["queued", "leased", "retry_wait", "succeeded", "failed", "cancelled"];
   if (!statuses.includes(current.status) ||
-      !Number.isInteger(current.attemptCount) || current.attemptCount < 0 ||
-      !Number.isInteger(current.maxAttempts) || current.maxAttempts < 1 ||
+      !Number.isSafeInteger(current.attemptCount) || current.attemptCount < 0 ||
+      !Number.isSafeInteger(current.maxAttempts) || current.maxAttempts < 1 ||
       current.attemptCount > current.maxAttempts || !validTime(current.availableAt) ||
-      (current.leaseUntil !== undefined && !validTime(current.leaseUntil)) ||
+      (current.status === "leased"
+        ? typeof current.leaseUntil !== "number" || !validTime(current.leaseUntil)
+        : current.leaseUntil !== undefined) ||
       (current.cancellationRequested !== undefined && typeof current.cancellationRequested !== "boolean") ||
-      (current.lastErrorCode !== undefined && typeof current.lastErrorCode !== "string")) {
+      (current.lastErrorCode !== undefined &&
+        (typeof current.lastErrorCode !== "string" || !current.lastErrorCode.trim() || current.lastErrorCode.length > 100))) {
     return { ok: false, error: "Campaign job record has invalid status, counters, or timestamps." };
   }
   const next = { ...current };
@@ -62,7 +65,14 @@ export function transitionCampaignJob(
       const due = (current.status === "queued" || current.status === "retry_wait") && current.availableAt <= event.now;
       const expiredLease = current.status === "leased" && typeof current.leaseUntil === "number" && current.leaseUntil <= event.now;
       if (!due && !expiredLease) return { ok: false, error: "Job is not due or its lease is still active." };
-      if (current.cancellationRequested) return { ok: false, error: "Cancellation has been requested." };
+      if (current.cancellationRequested) {
+        if (expiredLease) {
+          next.status = "cancelled";
+          next.leaseUntil = undefined;
+          return { ok: true, record: next };
+        }
+        return { ok: false, error: "Cancellation has been requested." };
+      }
       if (current.attemptCount >= current.maxAttempts) {
         next.status = "failed";
         next.leaseUntil = undefined;
@@ -137,9 +147,12 @@ export function campaignJobIdempotencyKey(
   platform: string,
   task: "generate" | "publish"
 ): string {
-  if (!campaignId.trim() || !Number.isInteger(dayNumber) || dayNumber < 1 ||
-      !Number.isInteger(videoNumber) || videoNumber < 1 || videoNumber > 3 ||
-      !/^[a-z][a-z0-9_-]{1,31}$/.test(platform)) {
+  if (typeof campaignId !== "string" || !campaignId.trim() || campaignId.length > 128 ||
+      /[\u0000-\u001f\u007f]/.test(campaignId) ||
+      !Number.isSafeInteger(dayNumber) || dayNumber < 1 ||
+      !Number.isSafeInteger(videoNumber) || videoNumber < 1 || videoNumber > 3 ||
+      typeof platform !== "string" || !/^[a-z][a-z0-9_-]{1,31}$/.test(platform) ||
+      (task !== "generate" && task !== "publish")) {
     throw new Error("Invalid campaign job identity.");
   }
   return ["campaign", campaignId, "day", dayNumber, "video", videoNumber, platform, task].join(":");

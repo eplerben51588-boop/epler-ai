@@ -89,6 +89,36 @@ describe("durable campaign job lifecycle", () => {
     expect(transitionCampaignJob(claimed.record,{type:"renew",now:1100,leaseMs:Number.MAX_SAFE_INTEGER})).toMatchObject({ok:false});
   });
 
+  it("enforces safe counters and lease fields that match the job status", () => {
+    expect(transitionCampaignJob({...queued, attemptCount: Number.MAX_SAFE_INTEGER + 1}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued, maxAttempts: Number.MAX_SAFE_INTEGER + 1}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued, status:"leased"}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued, leaseUntil: 2000}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued, lastErrorCode: ""}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued, lastErrorCode: "x".repeat(101)}, {type:"cancel"})).toMatchObject({ok:false});
+  });
+
+  it("finalizes cancellation after a cancelled worker lease expires", () => {
+    const claimed = transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000});
+    if (!claimed.ok) throw new Error(claimed.error);
+    const requested = transitionCampaignJob(claimed.record, {type:"cancel"});
+    if (!requested.ok) throw new Error(requested.error);
+    const finalized = transitionCampaignJob(requested.record, {type:"claim",now:2000,leaseMs:1000});
+    expect(finalized.ok).toBe(true);
+    if (finalized.ok) {
+      expect(finalized.record.status).toBe("cancelled");
+      expect(finalized.record.leaseUntil).toBeUndefined();
+    }
+  });
+
+  it("rejects malformed idempotency-key arguments without throwing", () => {
+    expect(() => campaignJobIdempotencyKey(null as never, 1, 1, "facebook", "publish")).toThrow();
+    expect(() => campaignJobIdempotencyKey("abc", Number.MAX_SAFE_INTEGER + 1, 1, "facebook", "publish")).toThrow();
+    expect(() => campaignJobIdempotencyKey("abc", 1, 1, null as never, "publish")).toThrow();
+    expect(() => campaignJobIdempotencyKey("abc", 1, 1, "facebook", "delete" as never)).toThrow();
+    expect(() => campaignJobIdempotencyKey("x".repeat(129), 1, 1, "facebook", "publish")).toThrow();
+  });
+
   it("builds stable distinct idempotency keys for generation and platform publishing", () => {
     expect(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "generate"))
       .not.toBe(campaignJobIdempotencyKey("abc", 2, 1, "facebook", "publish"));
