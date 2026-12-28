@@ -32,6 +32,7 @@ import { handleBybitTestnetVault } from "./bybit-testnet-vault";
 import { handleBybitTestnetOrderRoutes } from "./bybit-testnet-order-routes";
 import { parseMissionApprovalDecision } from "./mission-approval";
 import { buildSavedMemoryContext } from "./chat-memory";
+import { insertUserMemoryWithinLimit } from "./user-memory-store";
 import { buildKnowledgeContext, validateResearchReportForSave } from "./knowledge-graph";
 import { deriveMissionStatus, validateMissionProgress, type MissionStepProgress } from "./mission-progress";
 import { recoverMissionProgress } from "./agent-recovery";
@@ -650,14 +651,13 @@ export default {
             !title || title.length > 120 || !content || content.length > 4000) {
           return json({ error: "Choose a supported category and provide a title (1–120 characters) and content (1–4,000 characters)." }, 400);
         }
-        const count = await env.MEDIA_DB.prepare("SELECT COUNT(*) AS total FROM user_memory WHERE owner_id = ?")
-          .bind(owner.ownerId).first<{ total: number }>();
-        if ((count?.total || 0) >= 100) return json({ error: "Memory limit reached. Export or delete an item before adding another." }, 409);
         const memoryId = crypto.randomUUID();
         const now = new Date().toISOString();
-        await env.MEDIA_DB.prepare(
-          "INSERT INTO user_memory (memory_id, owner_id, category, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-        ).bind(memoryId, owner.ownerId, category, title, content, now, now).run();
+        const inserted = await insertUserMemoryWithinLimit(env.MEDIA_DB, {
+          memoryId, ownerId: owner.ownerId, category: category as "profile" | "preference" | "project" | "note",
+          title, content, now
+        });
+        if (!inserted) return json({ error: "Memory limit reached or the request could not be saved. Refresh and try again." }, 409);
         return json({ memory: { memory_id: memoryId, category, title, content, created_at: now, updated_at: now } }, 201);
       }
       const match = url.pathname.match(/^\/api\/memory\/([0-9a-f-]{36})$/i);
