@@ -70,7 +70,7 @@ describe("campaign scheduler",()=>{
    {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
   ];
   expect(()=>buildCampaignSchedule({...plan,campaignId:"bad:identity"},accounts)).toThrow();
-  expect(()=>buildCampaignSchedule({...plan,campaignId:"bad\\u0000identity"},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,campaignId:"bad\u0000identity"},accounts)).toThrow();
   expect(()=>buildCampaignSchedule({...plan,platforms:["myspace" as "facebook"]},accounts)).toThrow();
   expect(()=>buildCampaignSchedule({...plan,postingTimes:["09:00","09:00","19:00"]},accounts)).toThrow();
   expect(()=>buildCampaignSchedule({...plan,timeZone:"Not/A_Timezone"},accounts)).toThrow(/timezone/);
