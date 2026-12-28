@@ -627,3 +627,77 @@ describe("EPLER authentication request-body safeguards", () => {
     await expect(response.json()).resolves.toEqual({ error: "Enter your email and password." });
   });
 });
+
+
+describe("EPLER authentication edge validation", () => {
+  it("rejects invalid bootstrap email and password without creating an owner session", async () => {
+    const { db, state } = createAuthTestDatabase();
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "k".repeat(48) } as Env;
+    for (const credentials of [
+      { email: "not-an-email", password: "correct-horse-battery" },
+      { email: "owner@example.com", password: "too-short" }
+    ]) {
+      const request = new Request("https://epler.example/api/auth/bootstrap", {
+        method: "POST",
+        headers: {
+          origin: "https://epler.example",
+          "x-epler-setup-key": "k".repeat(48),
+          "content-type": "application/json"
+        },
+        body: JSON.stringify(credentials)
+      });
+      const response = await handleAuthRoutes(request, env, new URL(request.url));
+      expect(response.status).toBe(400);
+    }
+    expect(state.user).toBeNull();
+    expect(state.sessions).toHaveLength(0);
+  });
+
+  it("rejects an oversized declared body before recording a sign-in attempt", async () => {
+    const { db, state } = createAuthTestDatabase();
+    const env = { MEDIA_DB: db } as Env;
+    const request = new Request("https://epler.example/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "https://epler.example",
+        "content-type": "application/json",
+        "content-length": "4097"
+      },
+      body: JSON.stringify({ email: "owner@example.com", password: "correct-horse-battery" })
+    });
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(400);
+    expect(state.loginAttempts.size).toBe(0);
+  });
+
+  it("returns method-not-allowed for GET on a mutation route", async () => {
+    const env = { MEDIA_DB: { prepare() { throw new Error("GET must not access storage"); } } } as unknown as Env;
+    const request = new Request("https://epler.example/api/auth/login", { method: "GET" });
+    const response = await handleAuthRoutes(request, env, new URL(request.url));
+    expect(response.status).toBe(405);
+  });
+
+  it("does not change the password or revoke sessions after an incorrect current password", async () => {
+    const { db, state } = createAuthTestDatabase();
+    const env = { MEDIA_DB: db, BOOTSTRAP_SETUP_KEY: "b".repeat(48) } as Env;
+    const origin = "https://epler.example";
+    const bootstrapRequest = new Request(origin + "/api/auth/bootstrap", {
+      method: "POST",
+      headers: { origin, "x-epler-setup-key": "b".repeat(48), "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.com", password: "correct-horse-battery" })
+    });
+    const bootstrap = await handleAuthRoutes(bootstrapRequest, env, new URL(bootstrapRequest.url));
+    expect(bootstrap.status).toBe(201);
+    const originalHash = state.user!.password_hash;
+    const cookie = sessionCookie(bootstrap);
+    const changeRequest = new Request(origin + "/api/auth/password", {
+      method: "POST",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: JSON.stringify({ currentPassword: "incorrect-current-password", newPassword: "new-correct-horse-battery" })
+    });
+    const changed = await handleAuthRoutes(changeRequest, env, new URL(changeRequest.url));
+    expect(changed.status).toBe(401);
+    expect(state.user!.password_hash).toBe(originalHash);
+    expect(state.sessions).toHaveLength(1);
+  });
+});
