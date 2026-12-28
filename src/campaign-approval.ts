@@ -115,12 +115,17 @@ export async function validateCampaignApproval(input: {
   const snapshot = canonicalCampaignApprovalSnapshot(plan);
   const digest = await digestCampaignApprovalSnapshot(snapshot);
   if (!approval) return { ok:false, reason:"Campaign has not been approved.", planSnapshot:snapshot, planDigest:digest };
+  if (typeof approval !== "object" || Array.isArray(approval)) return reject("Campaign approval record is malformed.");
   if (approval.ownerId !== ownerId) return reject("Approval belongs to a different owner.");
   if (approval.status !== "approved") return reject("Approval is not currently active.");
-  if (approval.approvedBy !== ownerId || !approval.approvedAt || !Number.isFinite(Date.parse(approval.approvedAt))) return reject("Approval is missing a valid owner confirmation record.");
   const now = input.now ?? Date.now();
-  const expiry = Date.parse(approval.expiresAt);
-  if (!Number.isFinite(expiry) || expiry <= now) return reject("Campaign approval has expired.");
+  if (!Number.isFinite(now)) return reject("Approval validation clock is invalid.");
+  const approvedAt = typeof approval.approvedAt === "string" ? Date.parse(approval.approvedAt) : Number.NaN;
+  const expiry = typeof approval.expiresAt === "string" ? Date.parse(approval.expiresAt) : Number.NaN;
+  if (approval.approvedBy !== ownerId || !Number.isFinite(approvedAt) || approvedAt > now)
+    return reject("Approval is missing a valid owner confirmation record.");
+  if (!Number.isFinite(expiry) || expiry <= now || expiry <= approvedAt)
+    return reject("Campaign approval has expired or has an invalid expiry window.");
   if (approval.planDigest !== digest || approval.planSnapshot !== snapshot) return reject("Campaign plan changed after approval; a new approval is required.");
   return { ok:true, reason:"Exact campaign plan, provider, schedule, account permissions, and spending ceiling are approved.", planSnapshot:snapshot, planDigest:digest };
 }
