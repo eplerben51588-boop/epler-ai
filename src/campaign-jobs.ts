@@ -26,7 +26,7 @@ const MAX_LEASE_MS = 15 * 60 * 1000;
 const MAX_RETRY_DELAY_MS = 24 * 60 * 60 * 1000;
 
 function validTime(value: number): boolean {
-  return Number.isFinite(value) && value >= 0;
+  return Number.isSafeInteger(value) && value >= 0;
 }
 
 /**
@@ -76,7 +76,7 @@ export function transitionCampaignJob(
     case "renew":
       if (current.status !== "leased" || !validTime(event.now) || !Number.isInteger(event.leaseMs) ||
           event.leaseMs < 1 || event.leaseMs > MAX_LEASE_MS || !validTime(event.now + event.leaseMs) ||
-          current.leaseUntil === undefined || current.leaseUntil <= event.now) {
+          current.leaseUntil === undefined || current.leaseUntil <= event.now || current.cancellationRequested) {
         return { ok: false, error: "Only an active lease can be renewed." };
       }
       next.leaseUntil = event.now + event.leaseMs;
