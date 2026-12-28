@@ -1,4 +1,4 @@
-import { getDocument } from "pdfjs-serverless";
+type PdfLoadingTask = ReturnType<typeof import("pdfjs-serverless").getDocument>;
 
 export const AGENT_TEXT_FILE_TYPES = new Set(["text/plain", "text/markdown", "text/csv", "application/json"]);
 export const AGENT_FILE_TYPES = new Set([...AGENT_TEXT_FILE_TYPES, "application/pdf"]);
@@ -50,8 +50,10 @@ export function decodeAgentTextFile(bytes: Uint8Array, contentType: string): str
 export async function decodeAgentPdfFile(bytes: Uint8Array): Promise<AgentPdfExtraction | null> {
   if (bytes.length < 8 || bytes.length > MAX_AGENT_PDF_FILE_BYTES ||
       String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return null;
-  let loadingTask: ReturnType<typeof getDocument> | undefined;
+  let loadingTask: PdfLoadingTask | undefined;
   try {
+    // Load the large PDF parser only for PDF uploads, not on every Worker cold start.
+    const { getDocument } = await import("pdfjs-serverless");
     loadingTask = getDocument({ data: bytes, useSystemFonts: true, verbosity: 0 });
     const document = await loadingTask.promise;
     try {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL, DELETE_INVALID_TOKEN_SQL } from "./push-notifications";
+import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, processMarketAlertPushDeliveries, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL, DELETE_INVALID_TOKEN_SQL } from "./push-notifications";
 
 describe("Firebase registration token validation",()=>{
   it("accepts a plausible bounded Firebase token",()=>{
@@ -162,5 +162,25 @@ describe("push outbox account isolation",()=>{
 
   it("removes an invalid FCM token only for the alert's owner",()=>{
     expect(DELETE_INVALID_TOKEN_SQL).toBe("DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?");
+  });
+});
+
+
+describe("push outbox maintenance without FCM configuration", () => {
+  it("still prunes orphaned and expires stale pending rows before returning", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(statement: string) {
+        statements.push(statement);
+        return { bind() { return { run: async () => ({ meta: { changes: 0 } }) }; } };
+      }
+    } as unknown as D1Database;
+    const result = await processMarketAlertPushDeliveries(
+      { MEDIA_DB: db } as unknown as Env,
+      new Date("2026-12-28T12:00:00.000Z")
+    );
+    expect(statements[0]).toBe(PUSH_DELIVERY_PRUNE_SQL);
+    expect(statements[1]).toContain("SET status='failed'");
+    expect(result).toEqual({ sent: 0, failed: 0, pending: 0 });
   });
 });

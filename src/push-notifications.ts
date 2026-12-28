@@ -75,11 +75,13 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
  return json({error:"Method not allowed."},405);
 }
 export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):Promise<{sent:number;failed:number;pending:number}>{
- if(!env.MEDIA_DB||!env.FCM_PROJECT_ID||!env.FCM_CLIENT_EMAIL||!env.FCM_PRIVATE_KEY)return{sent:0,failed:0,pending:0};
+ if(!env.MEDIA_DB)return{sent:0,failed:0,pending:0};
  const expiredBefore=new Date(now.getTime()-24*60*60_000).toISOString();
+ // Run outbox maintenance even without FCM credentials so expired rows do not remain pending forever.
  await env.MEDIA_DB.prepare(PUSH_DELIVERY_PRUNE_SQL).run();
  await env.MEDIA_DB.prepare("UPDATE market_alert_push_deliveries SET status='failed',last_error='Alert expired before push delivery' WHERE status='pending' AND alert_id IN (SELECT alert_id FROM market_alert_events WHERE created_at<?)")
   .bind(expiredBefore).run();
+ if(!env.FCM_PROJECT_ID||!env.FCM_CLIENT_EMAIL||!env.FCM_PRIVATE_KEY)return{sent:0,failed:0,pending:0};
  const due=await env.MEDIA_DB.prepare(PUSH_DELIVERY_SELECT_SQL)
   .bind(now.toISOString(),expiredBefore).all<DeliveryRow>();
  let sent=0,failed=0,pending=0,accessToken:string;

@@ -81,9 +81,13 @@ function json(data: unknown, status = 200): Response {
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
-    await processDueScheduledTrades(env);
-    await processMarketAlerts(env);
-    await processMarketAlertPushDeliveries(env);
+    // Isolate failures: one transient D1 or provider error must not starve later jobs.
+    try { await processDueScheduledTrades(env); }
+    catch (error) { console.error("EPLER scheduled-trades job failed:", error); }
+    try { await processMarketAlerts(env); }
+    catch (error) { console.error("EPLER market-alerts job failed:", error); }
+    try { await processMarketAlertPushDeliveries(env); }
+    catch (error) { console.error("EPLER push-deliveries job failed:", error); }
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);

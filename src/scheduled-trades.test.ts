@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScheduledTradeInput } from "./scheduled-trades";
+import { processDueScheduledTrades, validateScheduledTradeInput } from "./scheduled-trades";
 
 const now = Date.parse("2026-12-25T12:00:00.000Z");
 const valid = {
@@ -45,5 +45,27 @@ describe("scheduled trade instruction validation", () => {
     const result = validateScheduledTradeInput(valid, now);
     expect(result.ok).toBe(true);
     expect("liveExecutionEnabled" in (result as object)).toBe(false);
+  });
+});
+
+
+describe("scheduled trade expiry maintenance", () => {
+  it("avoids the expiry UPDATE when no approved or pending schedules are expired", async () => {
+    const statements: string[] = [];
+    const db = {
+      prepare(statement: string) {
+        statements.push(statement);
+        return { bind() {
+          return {
+            all: async () => ({ results: [] }),
+            first: async () => null,
+            run: async () => ({ meta: { changes: 0 } })
+          };
+        } };
+      }
+    } as unknown as D1Database;
+    await processDueScheduledTrades({ MEDIA_DB: db } as unknown as Env, new Date("2026-12-25T12:00:00.000Z"));
+    expect(statements.some(statement => statement.startsWith("SELECT 1 AS candidate"))).toBe(true);
+    expect(statements.some(statement => statement.startsWith("UPDATE scheduled_trade_instructions SET status='skipped'"))).toBe(false);
   });
 });

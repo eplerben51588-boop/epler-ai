@@ -106,6 +106,10 @@ export async function processDueScheduledTrades(env: Env, now = new Date()): Pro
       await audit(env.MEDIA_DB,row.instruction_id,row.owner_id,"execution_blocked_no_live_adapter",{at:stamp},stamp).run();
     }
   }
-  await env.MEDIA_DB.prepare("UPDATE scheduled_trade_instructions SET status='skipped',last_result='Schedule expired before execution.',updated_at=? WHERE status IN ('approved','pending_approval') AND expires_at<=?").bind(stamp,stamp).run();
+  const expired = await env.MEDIA_DB.prepare("SELECT 1 AS candidate FROM scheduled_trade_instructions WHERE status IN ('approved','pending_approval') AND expires_at<=? LIMIT 1")
+    .bind(stamp).first<{ candidate: number }>();
+  if (expired) {
+    await env.MEDIA_DB.prepare("UPDATE scheduled_trade_instructions SET status='skipped',last_result='Schedule expired before execution.',updated_at=? WHERE status IN ('approved','pending_approval') AND expires_at<=?").bind(stamp,stamp).run();
+  }
   return {examined:(due.results || []).length,blocked};
 }
