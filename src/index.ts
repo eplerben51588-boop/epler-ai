@@ -13,7 +13,7 @@ import { planVideoProviderRoute, type VideoRequest } from "./media-routing";
 import { attachProviderHealth, checkVideoProviderHealth, parseReviewedModelCatalog } from "./media-catalog";
 import { validateCampaignApproval, type CampaignApprovalPlan, type AuthorizedSocialAccount } from "./campaign-approval";
 import { isConnectedProvider } from "./connected-providers";
-import { isValidAppPermissionCategorySet } from "./app-permissions";
+import { isValidAppPermissionCategorySet, transitionAppPermission } from "./app-permissions";
 import { handleConnectionRoutes } from "./connections";
 import { handleFinancialConnectionRoutes } from "./financial-connections";
 import { handleCoinsphTradingRoutes } from "./coinsph-trading";
@@ -766,48 +766,20 @@ export default {
       if (action === "approve") {
         if (current.status !== "pending") return json({ error: "Only a pending permission request can be approved. Request a fresh grant instead." }, 409);
         const expiresAt = new Date(Date.now() + current.requested_duration_minutes * 60_000).toISOString();
-        const result = await env.MEDIA_DB.batch([
-          env.MEDIA_DB.prepare(
-            "UPDATE app_permissions SET status = 'approved', approved_at = ?, expires_at = ?, permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'pending'"
-          ).bind(now, expiresAt, now, permissionId, owner.ownerId),
-          env.MEDIA_DB.prepare(
-            "INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) " +
-            "SELECT ?, ?, ?, 'approved', ? WHERE changes() = 1"
-          ).bind(crypto.randomUUID(), permissionId, owner.ownerId, now)
-        ]);
-        if (!(result[0]?.meta?.changes || 0)) return json({ error: "Permission changed before approval. Refresh and review it again." }, 409);
+        const changed = await transitionAppPermission(env.MEDIA_DB, permissionId, owner.ownerId, "approved", now, expiresAt);
+        if (!changed) return json({ error: "Permission changed before approval. Refresh and review it again." }, 409);
         return json({ approved: true, permissionId, status: "approved", expiresAt,
           note: "This grant is read-only. Sending and publishing always require separate exact-action confirmation." });
       }
       if (action === "deny") {
         if (current.status !== "pending") return json({ error: "Only a pending request can be denied." }, 409);
-        const result = await env.MEDIA_DB.batch([
-          env.MEDIA_DB.prepare(
-            "UPDATE app_permissions SET status = 'denied', permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status = 'pending'"
-          ).bind(now, permissionId, owner.ownerId),
-          env.MEDIA_DB.prepare(
-            "INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) " +
-            "SELECT ?, ?, ?, 'denied', ? WHERE changes() = 1"
-          ).bind(crypto.randomUUID(), permissionId, owner.ownerId, now)
-        ]);
-        if (!(result[0]?.meta?.changes || 0)) return json({ error: "Permission changed before denial. Refresh and review it again." }, 409);
+        const changed = await transitionAppPermission(env.MEDIA_DB, permissionId, owner.ownerId, "denied", now);
+        if (!changed) return json({ error: "Permission changed before denial. Refresh and review it again." }, 409);
         return json({ denied: true, permissionId, status: "denied" });
       }
       if (current.status !== "approved" && current.status !== "pending") return json({ error: "This permission is already inactive." }, 409);
-      const result = await env.MEDIA_DB.batch([
-        env.MEDIA_DB.prepare(
-          "UPDATE app_permissions SET status = 'revoked', revoked_at = ?, permission_version = permission_version + 1, updated_at = ? WHERE permission_id = ? AND owner_id = ? AND status IN ('approved','pending')"
-        ).bind(now, now, permissionId, owner.ownerId),
-        env.MEDIA_DB.prepare(
-          "INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) " +
-          "SELECT ?, ?, ?, 'revoked', ? WHERE changes() = 1"
-        ).bind(crypto.randomUUID(), permissionId, owner.ownerId, now),
-        env.MEDIA_DB.prepare(
-          "UPDATE app_permission_tasks SET status = 'cancelled', updated_at = ? " +
-          "WHERE permission_id = ? AND owner_id = ? AND status = 'running' AND changes() = 1"
-        ).bind(now, permissionId, owner.ownerId)
-      ]);
-      if (!(result[0]?.meta?.changes || 0)) return json({ error: "Permission changed before revocation. Refresh and review it again." }, 409);
+      const changed = await transitionAppPermission(env.MEDIA_DB, permissionId, owner.ownerId, "revoked", now);
+      if (!changed) return json({ error: "Permission changed before revocation. Refresh and review it again." }, 409);
       return json({ revoked: true, permissionId, status: "revoked", cancelledRegisteredTasks: true,
         note: "Future permission checks fail immediately. A provider request already accepted externally cannot be recalled by this service." });
     }
