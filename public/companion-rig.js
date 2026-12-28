@@ -441,8 +441,8 @@ async function start() {
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync("/models/epler-rigged-figure.gltf");
   bodyRoot = new THREE.Group();
-  bodyRoot.scale.setScalar(1.36);
-  bodyRoot.position.y = -0.99;
+  bodyRoot.scale.set(1.22, 1.72, 1.22);
+  bodyRoot.position.y = -1.24;
   scene.add(bodyRoot);
   gltf.scene.updateMatrixWorld(true);
   buildOriginalCharacter(gltf.scene);
