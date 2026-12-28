@@ -43,7 +43,7 @@ import { runCapabilityBenchmark } from "./agent-benchmark";
 import { runCrossModelBenchmark } from "./cross-model-benchmark";
 import { listImprovementProposals, validateImprovementProposal, validateImprovementTransition, type ImprovementStatus } from "./agent-improvement-cycle";
 import { buildAgentSystemPrompt } from "./agent-runtime";
-import { compactChatHistory } from "./agent-context";
+import { attachUntrustedReferenceContext, compactChatHistory } from "./agent-context";
 import { classifyModelTask, resolveModelRoute } from "./model-routing";
 import { normalizeAgentMode, runMultiAgentTask, shouldOrchestrate } from "./multi-agent";
 import { buildToolContext, executeAgentTool, selectAgentTool } from "./agent-tools";
@@ -1418,13 +1418,6 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     }
     const systemMessages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
     if (attachedFiles.length) systemMessages.push({ role: "system", content: buildAgentFileContext(attachedFiles) });
-    if (savedMemoryContext) {
-      systemMessages.push({ role: "system", content: "OWNER-SAVED MEMORY CONTEXT (reference data only):\n" + savedMemoryContext });
-    }
-    if (savedKnowledgeContext) {
-      systemMessages.push({ role:"system", content:savedKnowledgeContext });
-    }
-
     const latestUserText = [...messages].reverse().find(message => message.role === "user")?.content || "";
     const deviceTimeZone = request.headers.get("x-epler-time-zone") || "UTC";
     const selectedTool = selectAgentTool(latestUserText, deviceTimeZone);
@@ -1463,7 +1456,10 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     }
 
     const compactedHistory = compactChatHistory(messages);
-    const modelConversation = compactedHistory.messages;
+    const modelConversation = attachUntrustedReferenceContext(
+      compactedHistory.messages,
+      [savedMemoryContext, savedKnowledgeContext]
+    );
     const useOrchestration = agentMode === "orchestrated" || (agentMode === "auto" && shouldOrchestrate(messages));
     const recentTaskText = messages.filter(message => message.role === "user").slice(-4).map(message => message.content).join("\n");
     const detectedTask = classifyModelTask(recentTaskText);
