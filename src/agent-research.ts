@@ -195,12 +195,25 @@ export function isValidPublicResearchItem(item: PublicResearchItem): boolean {
       !SAFE_SOURCES.includes(item.source)) return false;
   let parsed: URL;
   try { parsed = new URL(item.url); } catch { return false; }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !parsed.hostname || parsed.hostname.endsWith(".")) return false;
-  if (item.source === "Wikipedia" && parsed.hostname !== "en.wikipedia.org") return false;
-  if (item.source === "Crossref" && parsed.hostname !== "doi.org") return false;
-  if (item.source === "arXiv" && parsed.hostname !== "arxiv.org") return false;
-  if (item.source === "Europe PMC" && !["doi.org", "europepmc.org"].includes(parsed.hostname)) return false;
-  return true;
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port ||
+      !parsed.hostname || parsed.hostname.endsWith(".") || parsed.search || parsed.hash) return false;
+
+  const doiPathIsValid = /^\/10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]+$/.test(decodeURIComponent(parsed.pathname));
+  if (item.source === "Wikipedia") {
+    return parsed.hostname === "en.wikipedia.org" && parsed.pathname.startsWith("/wiki/") &&
+      parsed.pathname.length > "/wiki/".length;
+  }
+  if (item.source === "Crossref") {
+    return parsed.hostname === "doi.org" && doiPathIsValid;
+  }
+  if (item.source === "arXiv") {
+    return parsed.hostname === "arxiv.org" && /^\/abs\/(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?$/.test(parsed.pathname);
+  }
+  if (item.source === "Europe PMC") {
+    return (parsed.hostname === "doi.org" && doiPathIsValid) ||
+      (parsed.hostname === "europepmc.org" && /^\/article\/(?:MED\/\d+|PMC\d+)$/.test(parsed.pathname));
+  }
+  return false;
 }
 function similarity(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
