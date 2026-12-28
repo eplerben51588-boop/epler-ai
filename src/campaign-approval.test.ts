@@ -14,6 +14,10 @@ describe("campaign approval gate",()=>{
  it("rejects missing, inactive, or under-scoped accounts",async()=>{const a=await approved();expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.slice(0,1),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.map(x=>({...x,active:false})),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan,accounts:accounts.map(x=>({...x,grantedScopes:[]})),approval:a,now:Date.parse("2026-12-26")})).ok).toBe(false);});
  it("rejects budget overruns and cross-owner actors",async()=>{expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"intruder",plan,accounts,approval:await approved(),now:Date.parse("2026-12-26")})).ok).toBe(false);expect((await validateCampaignApproval({ownerId:"owner-1",actorId:"owner-1",plan:{...plan,estimatedCostUsd:16},accounts,approval:await approved(),now:Date.parse("2026-12-26")})).ok).toBe(false);});
  it("canonicalizes object key order but binds all plan fields",async()=>{const s=canonicalCampaignApprovalSnapshot(plan);expect(s).toBe(canonicalCampaignApprovalSnapshot({...plan,platforms:[...plan.platforms].reverse()}));expect(await digestCampaignApprovalSnapshot(s)).toHaveLength(64);});
+ it("rejects malformed niche-selection flags even when snapshotting directly",()=>{
+   expect(()=>canonicalCampaignApprovalSnapshot({...plan,nicheWasAutoSelected:"false"} as never)).toThrow(/must be a boolean/);
+   expect(canonicalCampaignApprovalSnapshot({...plan,nicheWasAutoSelected:false})).not.toBe(canonicalCampaignApprovalSnapshot({...plan,nicheWasAutoSelected:true}));
+ });
  it("rejects malformed, future-dated, and invalid approval windows",async()=>{
    const a=await approved();
    const cases: Array<{approval: unknown; now?: number}> = [

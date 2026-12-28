@@ -26,9 +26,13 @@ function stable(value: unknown): string {
   return "{" + Object.keys(obj).sort().map(k => JSON.stringify(k) + ":" + stable(obj[k])).join(",") + "}";
 }
 export function canonicalCampaignApprovalSnapshot(plan: CampaignApprovalPlan): string {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan))
+    throw new TypeError("Campaign approval plan must be an object.");
+  if (plan.nicheWasAutoSelected !== undefined && typeof plan.nicheWasAutoSelected !== "boolean")
+    throw new TypeError("Campaign automatic-niche selection flag must be a boolean.");
   const normalized = {
     campaignId: plan.campaignId, revision: plan.revision, startDate: plan.startDate,
-    endDateInclusive: plan.endDateInclusive, timeZone: plan.timeZone, niche: plan.niche, nicheWasAutoSelected: Boolean(plan.nicheWasAutoSelected),
+    endDateInclusive: plan.endDateInclusive, timeZone: plan.timeZone, niche: plan.niche, nicheWasAutoSelected: plan.nicheWasAutoSelected ?? false,
     videosPerDay: plan.videosPerDay, totalVideos: plan.totalVideos,
     postingTimes: [...plan.postingTimes], platforms: [...plan.platforms].sort(),
     accounts: plan.accounts.map(a => ({ platform: a.platform, accountId: a.accountId }))
