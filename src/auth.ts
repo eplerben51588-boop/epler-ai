@@ -291,6 +291,28 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
     if (!isValidPasswordChange(currentPassword, newPassword)) {
       return reply({ error: "Enter your current password and a new password of 12–128 characters." }, 400);
     }
+    // Password changes verify the current password with an expensive PBKDF2
+    // operation. Apply the same bounded 15-minute protection as sign-in so a
+    // stolen session cannot trigger unlimited guesses or CPU-heavy attempts.
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = await digest("password-change-ip:" + ip);
+    const accountHash = await digest("password-change-owner:" + owner.ownerId);
+    const attemptNow = new Date();
+    const windowStart = new Date(attemptNow.getTime() - 15 * 60 * 1000).toISOString();
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE window_started_at<=?").bind(windowStart).run();
+    const recordPasswordChangeAttempt = (key: string) => env.MEDIA_DB!.prepare(
+      "INSERT INTO auth_login_limits (ip_hash,failures,window_started_at,updated_at) VALUES (?,1,?,?) " +
+      "ON CONFLICT(ip_hash) DO UPDATE SET " +
+      "failures=CASE WHEN auth_login_limits.window_started_at<=? THEN 1 ELSE auth_login_limits.failures+1 END," +
+      "window_started_at=CASE WHEN auth_login_limits.window_started_at<=? THEN excluded.window_started_at ELSE auth_login_limits.window_started_at END," +
+      "updated_at=excluded.updated_at RETURNING failures"
+    ).bind(key, attemptNow.toISOString(), attemptNow.toISOString(), windowStart, windowStart)
+      .first<{ failures: number }>();
+    const ipAttempt = await recordPasswordChangeAttempt(ipHash);
+    const accountAttempt = await recordPasswordChangeAttempt(accountHash);
+    if ((ipAttempt?.failures || 0) >= 8 || (accountAttempt?.failures || 0) >= 8) {
+      return reply({ error: "Too many password-change attempts. Wait 15 minutes and try again." }, 429);
+    }
     const user = await env.MEDIA_DB.prepare("SELECT password_hash FROM auth_users WHERE user_id=?")
       .bind(owner.ownerId).first<{ password_hash: string }>();
     let valid = false;
@@ -303,6 +325,7 @@ export async function handleAuthRoutes(request: Request, env: Env, url: URL): Pr
       }
     } catch { valid = false; }
     if (!valid) return reply({ error: "Current password is incorrect." }, 401);
+    await env.MEDIA_DB.prepare("DELETE FROM auth_login_limits WHERE ip_hash IN (?,?)").bind(ipHash, accountHash).run();
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const passwordHash = "pbkdf2-sha256$" + PASSWORD_ITERATIONS + "$" + encode(salt) + "$" + await derivePassword(newPassword, salt);
     const now = new Date().toISOString();
