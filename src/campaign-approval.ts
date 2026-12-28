@@ -108,9 +108,11 @@ export async function validateCampaignApproval(input: {
     if (accountKeys.has(key)) return reject("Duplicate target social account.");
     accountKeys.add(key);
     if (!selectedPlatforms.has(selected.platform)) return reject("Target account platform is not selected in the campaign.");
-    const account = input.accounts.find(a => a && typeof a === "object" &&
+    const matchingAccounts = input.accounts.filter(a => a && typeof a === "object" &&
       a.accountId === selected.accountId && a.platform === selected.platform && a.ownerId === ownerId);
-    if (!account || !account.active) return reject("A selected social account is not owned by this user or is inactive.");
+    if (matchingAccounts.length !== 1) return reject("A selected social account must resolve to exactly one owner-scoped authorization record.");
+    const account = matchingAccounts[0];
+    if (!account.active) return reject("A selected social account is not owned by this user or is inactive.");
     if (!Array.isArray(account.grantedScopes) || account.grantedScopes.some(scope => typeof scope !== "string") ||
         REQUIRED_SCOPES[selected.platform].some(scope => !account.grantedScopes.includes(scope)))
       return reject("A selected social account is missing required publishing permissions.");
