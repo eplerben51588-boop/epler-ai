@@ -25,6 +25,10 @@ describe("campaign scheduler",()=>{
   expect(zonedTimeToUtc("2027-01-01","09:00","Asia/Manila")).toBe("2027-01-01T01:00:00.000Z");
   expect(zonedTimeToUtc("2027-01-01","09:00","UTC")).toBe("2027-01-01T09:00:00.000Z");
  });
+ it("rejects nonexistent and ambiguous daylight-saving posting times",()=>{
+  expect(()=>zonedTimeToUtc("2027-03-14","02:30","America/New_York")).toThrow(/does not exist/);
+  expect(()=>zonedTimeToUtc("2027-11-07","01:30","America/New_York")).toThrow(/ambiguous/);
+ });
  it("rejects mismatched totals and missing platform accounts",()=>{
   expect(()=>buildCampaignSchedule({...plan,totalVideos:9},[])).toThrow();
   expect(()=>buildCampaignSchedule(plan,[{platform:"facebook",accountId:"page-1",connectionId:"conn-fb"}])).toThrow();

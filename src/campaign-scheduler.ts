@@ -44,23 +44,37 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
     timeZone, year:"numeric", month:"2-digit", day:"2-digit",
     hour:"2-digit", minute:"2-digit", hourCycle:"h23"
   });
-  let guess = target;
-  for (let i = 0; i < 4; i++) {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(guess))
-      .filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
+  const localParts = (instant: number) => Object.fromEntries(
+    formatter.formatToParts(new Date(instant))
+      .filter(part => part.type !== "literal")
+      .map(part => [part.type, Number(part.value)])
+  );
+  const matchesTarget = (instant: number) => {
+    const parts = localParts(instant);
+    return parts.year === year && parts.month === month && parts.day === day &&
+      parts.hour === hour && parts.minute === minute;
+  };
+
+  // Sample both sides of the requested wall-clock time. A DST fall-back can
+  // map one local minute to two UTC instants; neither should be chosen silently.
+  const offsets = new Set<number>();
+  for (const sample of [target - 36 * 60 * 60 * 1000, target, target + 36 * 60 * 60 * 1000]) {
+    const parts = localParts(sample);
     const represented = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-    const next = guess + (target - represented);
-    if (next === guess) break;
-    guess = next;
+    offsets.add(represented - sample);
   }
-  const check = formatter.formatToParts(new Date(guess));
-  const values = Object.fromEntries(check.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
-  if (values.year !== String(year) || values.month !== String(month).padStart(2,"0") ||
-      values.day !== String(day).padStart(2,"0") || values.hour !== String(hour).padStart(2,"0") ||
-      values.minute !== String(minute).padStart(2,"0")) {
+  const candidates = [...offsets]
+    .map(offset => target - offset)
+    .filter(matchesTarget);
+  const uniqueCandidates = [...new Set(candidates)];
+
+  if (uniqueCandidates.length === 0) {
     throw new Error("A requested posting time does not exist in the selected timezone because of a clock transition.");
   }
-  return new Date(guess).toISOString();
+  if (uniqueCandidates.length > 1) {
+    throw new Error("A requested posting time is ambiguous in the selected timezone because the clock repeats.");
+  }
+  return new Date(uniqueCandidates[0]).toISOString();
 }
 
 export function buildCampaignSchedule(
