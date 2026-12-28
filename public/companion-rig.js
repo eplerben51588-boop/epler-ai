@@ -476,7 +476,7 @@ async function start() {
         node.scale.setScalar(0.72 + (Math.sin(phase) + 1) * 0.22);
       }
       const idle = currentState === "thinking" ? 0.18 : currentState === "listening" ? 0.55 : 1;
-      bodyRoot.position.y = -0.99 + Math.sin(time * 0.0014) * 0.012 * idle;
+      bodyRoot.position.y = -1.24 + Math.sin(time * 0.0014) * 0.012 * idle;
       bodyRoot.rotation.y = Math.sin(time * 0.00055) * (currentState === "listening" ? 0.09 : 0.025);
       if (headPivot) {
         const headTarget = new THREE.Quaternion().setFromEuler(new THREE.Euler(
@@ -491,7 +491,7 @@ async function start() {
       for (const node of auraNodes) node.scale.setScalar(0.8);
       // Restore a neutral, motion-free pose immediately when reduced motion is enabled.
       applyGesture(time);
-      bodyRoot.position.y = -0.99;
+      bodyRoot.position.y = -1.24;
       bodyRoot.rotation.set(0, 0, 0);
       if (headPivot) headPivot.quaternion.identity();
     }
