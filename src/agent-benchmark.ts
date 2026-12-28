@@ -211,7 +211,7 @@ export function runCapabilityBenchmark(now = new Date(), liveResearch: PublicRes
   const checksPassed = allCategories.reduce((sum, item) => sum + item.checks.filter(row => row.passed).length, 0);
 
   return {
-    benchmarkVersion: "1.1",
+    benchmarkVersion: "1.2",
     generatedAt: now.toISOString(),
     measuredScore: measuredWeight ? Math.round(earnedWeight / measuredWeight * 100) : null,
     earnedWeight, measuredWeight, unmeasuredWeight: 100 - measuredWeight,
