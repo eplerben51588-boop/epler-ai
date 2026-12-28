@@ -118,6 +118,7 @@ describe("durable campaign job lifecycle", () => {
     expect(() => campaignJobIdempotencyKey("abc", 1, 1, null as never, "publish")).toThrow();
     expect(() => campaignJobIdempotencyKey("abc", 1, 1, "facebook", "delete" as never)).toThrow();
     expect(() => campaignJobIdempotencyKey("x".repeat(129), 1, 1, "facebook", "publish")).toThrow();
+    expect(() => campaignJobIdempotencyKey("bad:identity", 1, 1, "facebook", "publish")).toThrow();
   });
 
   it("builds stable distinct idempotency keys for generation and platform publishing", () => {
