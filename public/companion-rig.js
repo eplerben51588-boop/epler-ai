@@ -118,6 +118,11 @@ function addFace(neckJoint) {
   addEllipsoid(headPivot, [0.084, 0.064, 0.083], [0, -0.078, 0.016], palette.skinLight);
   addEllipsoid(headPivot, [0.043, 0.038, 0.025], [-0.064, -0.027, 0.058], palette.skinLight);
   addEllipsoid(headPivot, [0.043, 0.038, 0.025], [0.064, -0.027, 0.058], palette.skinLight);
+  // Soft ear folds and cheek planes give the face more dimensional detail at phone scale.
+  addEllipsoid(headPivot, [0.014, 0.025, 0.009], [-0.101, -0.025, 0.071], palette.skinShade, [0, 0, -0.12]);
+  addEllipsoid(headPivot, [0.014, 0.025, 0.009], [0.101, -0.025, 0.071], palette.skinShade, [0, 0, 0.12]);
+  addEllipsoid(headPivot, [0.045, 0.027, 0.012], [-0.059, -0.045, 0.079], palette.skinLight, [0, 0, -0.12]);
+  addEllipsoid(headPivot, [0.045, 0.027, 0.012], [0.059, -0.045, 0.079], palette.skinLight, [0, 0, 0.12]);
 
   // A layered swept hairstyle gives the companion a recognizable, original silhouette.
   addEllipsoid(headPivot, [0.119, 0.073, 0.108], [0, 0.091, -0.012], palette.hair);
@@ -139,6 +144,9 @@ function addFace(neckJoint) {
     const iris = addEllipsoid(eye, [0.009, 0.010, 0.007], [0, 0, 0.011], palette.iris);
     const pupil = addEllipsoid(eye, [0.0048, 0.0065, 0.004], [0, 0, 0.016], palette.pupil);
     addEllipsoid(eye, [0.0024, 0.0024, 0.0018], [-0.002, 0.003, 0.020], palette.eyes);
+    // Two tiny catchlights make the eyes read as glossy and attentive.
+    addEllipsoid(eye, [0.0032, 0.0032, 0.0018], [-0.003, 0.004, 0.0215], palette.eyes);
+    addEllipsoid(eye, [0.0015, 0.0015, 0.0012], [0.004, -0.003, 0.021], palette.eyes);
     const brow = addEllipsoid(eye, [0.031, 0.008, 0.009], [0, 0.029, -0.002], palette.brow, [0, 0, x < 0 ? 0.08 : -0.08]);
     return { eye, iris, pupil, brow };
   }
@@ -153,6 +161,8 @@ function addFace(neckJoint) {
 
   addEllipsoid(headPivot, [0.014, 0.029, 0.018], [0, -0.009, 0.111], palette.skinShade);
   addEllipsoid(headPivot, [0.022, 0.016, 0.022], [0, -0.027, 0.113], palette.skinLight);
+  addEllipsoid(headPivot, [0.006, 0.020, 0.008], [-0.009, -0.025, 0.126], palette.skinShade, [0, 0, -0.1]);
+  addEllipsoid(headPivot, [0.006, 0.020, 0.008], [0.009, -0.025, 0.126], palette.skinShade, [0, 0, 0.1]);
   mouthCavity = addEllipsoid(headPivot, [0.026, 0.009, 0.008], [0, -0.058, 0.102], palette.beard);
   mouth = addEllipsoid(headPivot, [0.026, 0.004, 0.009], [0, -0.057, 0.111], material(0x985d5c, 0.52));
   addEllipsoid(headPivot, [0.112, 0.032, 0.031], [-0.112, -0.012, 0.002], palette.skin, [0, 0, -0.08]);
@@ -399,7 +409,10 @@ async function start() {
       mouthCavity.scale.y += (cavityTarget - mouthCavity.scale.y) * 0.28;
     }
     // State-aware eyes and brows add readable attention without exaggerated motion.
-    const blink = !reducedMotion && Math.sin(time * 0.0017 + 0.4) > 0.986 ? 0.18 : 1;
+    // A spaced, smooth blink feels more natural than a rapidly oscillating threshold.
+    const blinkPhase = time % 4700;
+    const blinkPulse = reducedMotion ? 0 : Math.max(0, 1 - Math.abs(blinkPhase - 2750) / 115);
+    const blink = 1 - blinkPulse * 0.88;
     const eyeOpenTarget = currentState === "thinking" ? 0.88 : currentState === "speaking" ? 0.96 : 1;
     if (eyeLeft) eyeLeft.scale.y += (eyeOpenTarget * blink - eyeLeft.scale.y) * 0.42;
     if (eyeRight) eyeRight.scale.y += (eyeOpenTarget * blink - eyeRight.scale.y) * 0.42;
