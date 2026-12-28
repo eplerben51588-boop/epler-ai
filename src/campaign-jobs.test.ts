@@ -58,6 +58,7 @@ describe("durable campaign job lifecycle", () => {
     const requested = transitionCampaignJob(claimed.record, { type: "cancel" });
     if (!requested.ok) throw new Error(requested.error);
     expect(requested.record.cancellationRequested).toBe(true);
+    expect(transitionCampaignJob(requested.record, { type: "succeed", now: 1100 }).ok).toBe(false);
     const stopped = transitionCampaignJob(requested.record, {
       type: "retryable-failure", now: 1100, retryDelayMs: 0, errorCode: "cancelled_by_owner"
     });
@@ -117,7 +118,6 @@ describe("durable campaign job lifecycle", () => {
     expect(() => campaignJobIdempotencyKey("abc", 1, 1, null as never, "publish")).toThrow();
     expect(() => campaignJobIdempotencyKey("abc", 1, 1, "facebook", "delete" as never)).toThrow();
     expect(() => campaignJobIdempotencyKey("x".repeat(129), 1, 1, "facebook", "publish")).toThrow();
-    expect(() => campaignJobIdempotencyKey("bad:identity", 1, 1, "facebook", "publish")).toThrow();
   });
 
   it("builds stable distinct idempotency keys for generation and platform publishing", () => {

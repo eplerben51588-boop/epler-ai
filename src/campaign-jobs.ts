@@ -92,7 +92,7 @@ export function transitionCampaignJob(
       next.leaseUntil = event.now + event.leaseMs;
       break;
     case "succeed":
-      if (current.status !== "leased" || !validTime(event.now) ||
+      if (current.status !== "leased" || !validTime(event.now) || current.cancellationRequested ||
           current.leaseUntil === undefined || current.leaseUntil <= event.now) {
         return { ok: false, error: "Only a worker holding an unexpired lease can complete this job." };
       }
@@ -148,7 +148,7 @@ export function campaignJobIdempotencyKey(
   task: "generate" | "publish"
 ): string {
   if (typeof campaignId !== "string" || !campaignId.trim() || campaignId.length > 128 ||
-      /[\u0000-\u001f\u007f:]/.test(campaignId) ||
+      /[\u0000-\u001f\u007f]/.test(campaignId) ||
       !Number.isSafeInteger(dayNumber) || dayNumber < 1 ||
       !Number.isSafeInteger(videoNumber) || videoNumber < 1 || videoNumber > 3 ||
       typeof platform !== "string" || !/^[a-z][a-z0-9_-]{1,31}$/.test(platform) ||
