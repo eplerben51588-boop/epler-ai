@@ -69,14 +69,21 @@ export function buildCampaignSchedule(
   startDay = 1,
   maxDays = 30
 ): CampaignSchedule {
-  if (!plan.campaignId?.trim() || plan.videosPerDay !== 3 || !Number.isInteger(plan.totalVideos) || plan.totalVideos < 3 ||
+  const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
+  if (!plan || typeof plan !== "object" || Array.isArray(plan) ||
+      typeof plan.campaignId !== "string" || !plan.campaignId.trim() || plan.campaignId.length > 128 ||
+      /[\\u0000-\\u001f\\u007f:]/.test(plan.campaignId) ||
+      plan.videosPerDay !== 3 || !Number.isSafeInteger(plan.totalVideos) || plan.totalVideos < 3 ||
       !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
-      plan.postingTimes.some(time => !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
+      plan.postingTimes.some(time => typeof time !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) ||
+      new Set(plan.postingTimes).size !== 3 ||
       !Array.isArray(plan.platforms) || !plan.platforms.length ||
+      plan.platforms.some(platform => !allowedPlatforms.has(platform)) ||
       new Set(plan.platforms).size !== plan.platforms.length ||
-      !Number.isInteger(startDay) || startDay < 1 ||
-      !Number.isInteger(maxDays) || maxDays < 1 || maxDays > 30) {
-    throw new Error("Campaign schedule must contain three valid daily posting slots, unique platforms, and a valid bounded page.");
+      !Array.isArray(plan.accounts) || !Array.isArray(accounts) ||
+      !Number.isSafeInteger(startDay) || startDay < 1 ||
+      !Number.isSafeInteger(maxDays) || maxDays < 1 || maxDays > 30) {
+    throw new Error("Campaign schedule must contain a valid identity, three unique daily posting slots, supported platforms, and a bounded page.");
   }
   const validDate = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -91,16 +98,39 @@ export function buildCampaignSchedule(
   if (end < start || Math.floor((end - start) / 86400000 + 1) * 3 !== plan.totalVideos) {
     throw new Error("Campaign dates and total video count do not match.");
   }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: plan.timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Campaign timezone must be a valid IANA timezone.");
+  }
+  const approvedAccounts = new Map<ApprovalPlatform, string>();
+  for (const approved of plan.accounts) {
+    if (!approved || typeof approved !== "object" || !allowedPlatforms.has(approved.platform) ||
+        typeof approved.accountId !== "string" || !approved.accountId.trim() ||
+        approvedAccounts.has(approved.platform)) {
+      throw new Error("Approved campaign accounts must have one unambiguous account per platform.");
+    }
+    approvedAccounts.set(approved.platform, approved.accountId);
+  }
   const accountMap = new Map<string, ScheduledCampaignAccount>();
   for (const account of accounts) {
-    if (!account.accountId?.trim() || !account.connectionId?.trim() ||
+    if (!account || typeof account !== "object" || !allowedPlatforms.has(account.platform) ||
+        typeof account.accountId !== "string" || !account.accountId.trim() ||
+        typeof account.connectionId !== "string" || !account.connectionId.trim() ||
         accountMap.has(account.platform)) {
       throw new Error("Each selected platform must map to exactly one unique authorized account and connection.");
     }
     accountMap.set(account.platform, account);
   }
   for (const platform of plan.platforms) {
-    if (!accountMap.has(platform)) throw new Error("Every selected platform needs one authorized account.");
+    const account = accountMap.get(platform);
+    if (!account || approvedAccounts.get(platform) !== account.accountId) {
+      throw new Error("Every selected platform must use the exact account recorded in the approved campaign plan.");
+    }
+  }
+  if (accountMap.size !== plan.platforms.length || approvedAccounts.size !== plan.platforms.length ||
+      [...approvedAccounts.keys()].some(platform => !plan.platforms.includes(platform))) {
+    throw new Error("Scheduled accounts must match the approved platform and account selection exactly.");
   }
   const posts: ScheduledCampaignPost[] = [];
   const generationJobs: ScheduledGenerationJob[] = [];

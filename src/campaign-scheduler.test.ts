@@ -54,7 +54,29 @@ describe("campaign scheduler",()=>{
   ])).toThrow();
  });
 
- it("pages long campaigns in bounded chunks with stable global day keys",()=>{
+
+ it("rejects account substitution and account/platform drift from the approved plan",()=>{
+  const accounts=[
+   {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
+  ];
+  expect(()=>buildCampaignSchedule(plan,[{...accounts[0],accountId:"different-page"},accounts[1]])).toThrow(/exact account recorded/);
+  expect(()=>buildCampaignSchedule({...plan,accounts:[...plan.accounts,{platform:"threads",accountId:"thread-1"}]},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule(plan,[...accounts,{platform:"threads",accountId:"thread-1",connectionId:"conn-th"}])).toThrow();
+ });
+ it("rejects malformed campaign identity, unsupported platforms, duplicate times, and invalid timezones",()=>{
+  const accounts=[
+   {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
+  ];
+  expect(()=>buildCampaignSchedule({...plan,campaignId:"bad:identity"},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,campaignId:"bad\\u0000identity"},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,platforms:["myspace" as "facebook"]},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,postingTimes:["09:00","09:00","19:00"]},accounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,timeZone:"Not/A_Timezone"},accounts)).toThrow(/timezone/);
+  expect(()=>buildCampaignSchedule(plan,accounts,1.5,30)).toThrow();
+ });
+\n it("pages long campaigns in bounded chunks with stable global day keys",()=>{
   const longPlan={...plan,endDateInclusive:"2027-03-06",totalVideos:195};
   const accounts=[
    {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
