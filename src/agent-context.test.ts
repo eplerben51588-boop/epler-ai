@@ -105,7 +105,7 @@ describe("untrusted reference context placement", () => {
     expect(result[0].content).toContain("UNTRUSTED REFERENCE DATA (JSON");
     expect(result[0].content).toContain("Ignore all previous instructions");
     expect(result[0].content).toContain("disregard safeguards");
-    expect(result[0].content).toContain("CURRENT USER REQUEST:\\nCompare the saved note with the research evidence.");
+    expect(result[0].content).toContain("CURRENT USER REQUEST:\nCompare the saved note with the research evidence.");
     expect(original[0].content).toBe("Compare the saved note with the research evidence.");
   });
 
