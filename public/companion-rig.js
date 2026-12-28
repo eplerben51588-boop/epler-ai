@@ -28,6 +28,9 @@ let bodyRoot;
 let chestCore;
 let chestHalo;
 let shoulderLights = [];
+let auraGroup;
+let auraNodes = [];
+let facialAccents = [];
 let bones = {};
 const handGroups = {};
 const restRotations = new Map();
@@ -49,6 +52,11 @@ const palette = {
   brow: material(0x1a2736, 0.7),
   beard: material(0x26303a, 0.82),
   beardLight: material(0x394654, 0.8),
+  hairAccent: material(0x49657d, 0.46, 0.12),
+  skinGlow: material(0xf0c4a1, 0.48),
+  faceDetail: material(0x8e5949, 0.72),
+  armor: material(0x10263d, 0.34, 0.58),
+  armorLight: material(0x4c89a8, 0.3, 0.62),
   jacket: material(0x173c5c, 0.52, 0.12),
   jacketEdge: material(0x2d6387, 0.48, 0.16),
   shirt: material(0xd7e5ed, 0.56),
@@ -101,6 +109,14 @@ function addCapsuleSegment(parent, child, radius, mat, depthScale = 1) {
   return mesh;
 }
 
+function addTubeLine(parent, points, radius, mat) {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, points.length * 5), radius, 5, false), mat);
+  mesh.castShadow = true;
+  boneSpace(parent).add(mesh);
+  return mesh;
+}
+
 function addHand(wrist) {
   const hand = new THREE.Group();
   hand.position.set(0, 0.018, 0.006);
@@ -144,15 +160,31 @@ function addFace(neckJoint) {
   addEllipsoid(headPivot, [0.021, 0.033, 0.027], [0, -0.112, 0.095], palette.beard);
   addEllipsoid(headPivot, [0.013, 0.032, 0.018], [-0.091, -0.043, 0.043], palette.beard, [0, 0, -0.18]);
   addEllipsoid(headPivot, [0.013, 0.032, 0.018], [0.091, -0.043, 0.043], palette.beard, [0, 0, 0.18]);
-  // A swept front lock and temple layers give the silhouette a signature profile.
+  // A swept front lock and fine sculpted strands give the hairstyle a signature silhouette.
   addEllipsoid(headPivot, [0.047, 0.022, 0.046], [-0.028, 0.145, 0.086], palette.hairLight, [0, 0, -0.42]);
   addEllipsoid(headPivot, [0.035, 0.018, 0.038], [0.025, 0.151, 0.083], palette.hair, [0, 0, 0.28]);
-  // Minimal luminous ear accents: a restrained, wearable-tech signature.
+  for (let i = 0; i < 4; i += 1) {
+    const x = -0.055 + i * 0.036;
+    const strand = addTubeLine(headPivot, [[x - 0.018, 0.142, 0.085], [x, 0.157 + (i % 2) * 0.004, 0.092], [x + 0.018, 0.148, 0.09]], 0.0018, i % 2 ? palette.hairAccent : palette.hairLight);
+    facialAccents.push(strand);
+  }
+  // Soft cheek highlights, a defined nose bridge and subtle facial contouring.
+  addEllipsoid(headPivot, [0.031, 0.018, 0.006], [-0.061, -0.035, 0.088], palette.skinGlow, [0, 0, -0.18]);
+  addEllipsoid(headPivot, [0.031, 0.018, 0.006], [0.061, -0.035, 0.088], palette.skinGlow, [0, 0, 0.18]);
+  addEllipsoid(headPivot, [0.009, 0.036, 0.009], [0, -0.002, 0.116], palette.skinLight);
+  addEllipsoid(headPivot, [0.006, 0.004, 0.004], [-0.012, -0.031, 0.126], palette.faceDetail);
+  addEllipsoid(headPivot, [0.006, 0.004, 0.004], [0.012, -0.031, 0.126], palette.faceDetail);
+  // Fine beard edge lines make the jaw read as a deliberately groomed shape.
+  addTubeLine(headPivot, [[-0.078, -0.075, 0.083], [-0.052, -0.119, 0.092], [0, -0.137, 0.095], [0.052, -0.119, 0.092], [0.078, -0.075, 0.083]], 0.0017, palette.beardLight);
+  // Sculpted inner-ear folds and a compact luminous comms device on each side.
   for (const side of [-1, 1]) {
+    addEllipsoid(headPivot, [0.009, 0.019, 0.006], [side * 0.105, -0.026, 0.076], palette.faceDetail, [0, 0, side * 0.18]);
     const earDevice = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0032, 6, 20), palette.energy);
     earDevice.position.set(side * 0.108, -0.022, 0.079);
     earDevice.rotation.y = side * 0.28;
     headPivot.add(earDevice);
+    const commsCore = addEllipsoid(headPivot, [0.0045, 0.0045, 0.003], [side * 0.108, -0.022, 0.081], palette.gold);
+    facialAccents.push(commsCore);
   }
 
   function addEye(x) {
@@ -223,6 +255,24 @@ function buildOriginalCharacter(gltfScene) {
   badge.add(badgeRing);
   chestHalo = badgeRing;
   chestCore = addEllipsoid(badge, [0.009, 0.016, 0.004], [0, 0, 0.002], palette.gold);
+  // Layered chest armor, precision seams and the illuminated EPLER insignia.
+  addEllipsoid(bones.torso_joint_2, [0.145, 0.105, 0.018], [0, 0.035, 0.16], palette.armor, [0, 0, 0]);
+  addEllipsoid(bones.torso_joint_2, [0.105, 0.012, 0.008], [0, 0.085, 0.18], palette.armorLight);
+  addTubeLine(bones.torso_joint_2, [[-0.105, -0.035, 0.18], [-0.075, -0.09, 0.181], [0, -0.112, 0.183], [0.075, -0.09, 0.181], [0.105, -0.035, 0.18]], 0.0022, palette.trim);
+  // A restrained holographic halo and orbiting nodes give the silhouette depth without a heavy asset.
+  auraGroup = new THREE.Group();
+  auraGroup.position.set(0, 0.02, -0.115);
+  boneSpace(bones.torso_joint_3).add(auraGroup);
+  const auraRing = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.0024, 5, 72), palette.energy);
+  auraRing.rotation.x = 0.12;
+  auraGroup.add(auraRing);
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2;
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), palette.gold);
+    node.position.set(Math.cos(angle) * 0.285, Math.sin(angle) * 0.285, 0);
+    auraGroup.add(node);
+    auraNodes.push(node);
+  }
   // Tailored shoulder plates, fine piping and small illuminated cuff details.
   for (const side of [-1, 1]) {
     const shoulder = addEllipsoid(bones.torso_joint_3, [0.105, 0.047, 0.105], [side * 0.145, -0.012, 0.005], palette.jacketEdge, [0, 0, side * 0.12]);
@@ -419,6 +469,12 @@ async function start() {
     lastFrame = time;
     if (!reducedMotion) {
       applyGesture(time);
+      if (auraGroup) auraGroup.rotation.z = Math.sin(time * 0.00042) * 0.12;
+      for (let i = 0; i < auraNodes.length; i += 1) {
+        const node = auraNodes[i];
+        const phase = time * 0.0007 + i * Math.PI / 2;
+        node.scale.setScalar(0.72 + (Math.sin(phase) + 1) * 0.22);
+      }
       const idle = currentState === "thinking" ? 0.18 : currentState === "listening" ? 0.55 : 1;
       bodyRoot.position.y = -0.99 + Math.sin(time * 0.0014) * 0.012 * idle;
       bodyRoot.rotation.y = Math.sin(time * 0.00055) * (currentState === "listening" ? 0.09 : 0.025);
@@ -431,6 +487,8 @@ async function start() {
         headPivot.quaternion.slerp(headTarget, 0.16);
       }
     } else {
+      if (auraGroup) auraGroup.rotation.z = 0;
+      for (const node of auraNodes) node.scale.setScalar(0.8);
       // Restore a neutral, motion-free pose immediately when reduced motion is enabled.
       applyGesture(time);
       bodyRoot.position.y = -0.99;
