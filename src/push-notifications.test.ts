@@ -172,7 +172,7 @@ describe("push outbox maintenance without FCM configuration", () => {
     const db = {
       prepare(statement: string) {
         statements.push(statement);
-        return { bind() { return { run: async () => ({ meta: { changes: 0 } }) }; } };
+        return { run: async () => ({ meta: { changes: 0 } }), bind() { return { run: async () => ({ meta: { changes: 0 } }) }; } };
       }
     } as unknown as D1Database;
     const result = await processMarketAlertPushDeliveries(
