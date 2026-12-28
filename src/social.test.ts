@@ -3,15 +3,17 @@ import { selectAffiliateLinkPlacement, transitionSocialPost, type SocialPostReco
 
 const planned: SocialPostRecord = { status: "planned", mediaCleanupStatus: "retained" };
 
+function publishingRecord(): SocialPostRecord {
+  const ready = transitionSocialPost(planned, { type: "mark-ready" });
+  if (!ready.ok) throw new Error(ready.error);
+  const publishing = transitionSocialPost(ready.record, { type: "begin-publish" });
+  if (!publishing.ok) throw new Error(publishing.error);
+  return publishing.record;
+}
+
 describe("social publishing safety state machine", () => {
   it("only makes temporary media eligible after a verified successful publish", () => {
-    const ready = transitionSocialPost(planned, { type: "mark-ready" });
-    expect(ready.ok).toBe(true);
-    if (!ready.ok) return;
-    const publishing = transitionSocialPost(ready.record, { type: "begin-publish" });
-    expect(publishing.ok).toBe(true);
-    if (!publishing.ok) return;
-    const published = transitionSocialPost(publishing.record, {
+    const published = transitionSocialPost(publishingRecord(), {
       type: "confirm-published", platformPostId: "post-123", permalink: "https://www.instagram.com/p/example/"
     });
     expect(published.ok).toBe(true);
@@ -23,12 +25,8 @@ describe("social publishing safety state machine", () => {
   });
 
   it("retains temporary media after failed or ambiguous publish outcomes", () => {
-    const ready = transitionSocialPost(planned, { type: "mark-ready" });
-    if (!ready.ok) throw new Error(ready.error);
-    const publishing = transitionSocialPost(ready.record, { type: "begin-publish" });
-    if (!publishing.ok) throw new Error(publishing.error);
     for (const event of [{ type: "mark-failed" }, { type: "mark-unknown" }] as const) {
-      const result = transitionSocialPost(publishing.record, event);
+      const result = transitionSocialPost(publishingRecord(), event);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.record.mediaCleanupStatus).toBe("retained");
@@ -38,20 +36,56 @@ describe("social publishing safety state machine", () => {
   });
 
   it("rejects missing IDs, insecure links, and cleanup before publication", () => {
-    const ready = transitionSocialPost(planned, { type: "mark-ready" });
-    if (!ready.ok) throw new Error(ready.error);
-    const publishing = transitionSocialPost(ready.record, { type: "begin-publish" });
-    if (!publishing.ok) throw new Error(publishing.error);
-    expect(transitionSocialPost(publishing.record, {
+    const current = publishingRecord();
+    expect(transitionSocialPost(current, {
       type: "confirm-published", platformPostId: "", permalink: "https://instagram.com/p/ok"
     }).ok).toBe(false);
-    expect(transitionSocialPost(publishing.record, {
+    expect(transitionSocialPost(current, {
       type: "confirm-published", platformPostId: "post-1", permalink: "http://instagram.com/p/ok"
     }).ok).toBe(false);
     expect(transitionSocialPost(planned, { type: "mark-cleanup-deleted" }).ok).toBe(false);
   });
-});
 
+  it("rejects malformed or internally inconsistent current records", () => {
+    const malformed: unknown[] = [
+      null,
+      {},
+      { status: "published", mediaCleanupStatus: "retained" },
+      { status: "failed", mediaCleanupStatus: "eligible", platformPostId: "old", permalink: "https://instagram.com/p/old" },
+      { status: "planned", mediaCleanupStatus: "retained", unexpected: true },
+      { status: "planned", mediaCleanupStatus: "retained", platformPostId: "only-id" }
+    ];
+    for (const record of malformed) {
+      expect(transitionSocialPost(record as unknown as SocialPostRecord, { type: "mark-ready" }).ok).toBe(false);
+    }
+  });
+
+  it("rejects malformed event payloads and does not truncate platform IDs", () => {
+    const current = publishingRecord();
+    const invalidEvents: unknown[] = [
+      { type: "confirm-published", platformPostId: "x".repeat(257), permalink: "https://instagram.com/p/ok" },
+      { type: "confirm-published", platformPostId: "post\n123", permalink: "https://instagram.com/p/ok" },
+      { type: "confirm-published", platformPostId: "post-1", permalink: "https://user:pass@instagram.com/p/ok" },
+      { type: "confirm-published", platformPostId: "post-1", permalink: "https://instagram.com/" + "x".repeat(2050) },
+      { type: "mark-failed", extra: true },
+      null
+    ];
+    for (const event of invalidEvents) {
+      expect(transitionSocialPost(current, event as never).ok).toBe(false);
+    }
+  });
+
+  it("clears stale publication metadata when a failed post is retried", () => {
+    const failed: SocialPostRecord = { status: "failed", mediaCleanupStatus: "retained" };
+    const ready = transitionSocialPost(failed, { type: "mark-ready" });
+    expect(ready.ok).toBe(true);
+    if (ready.ok) {
+      expect(ready.record.platformPostId).toBeUndefined();
+      expect(ready.record.permalink).toBeUndefined();
+      expect(ready.record.mediaCleanupStatus).toBe("retained");
+    }
+  });
+});
 
 describe("affiliate product-link placement", () => {
   it("uses the dedicated platform field when it accepts affiliate URLs", () => {
