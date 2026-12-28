@@ -41,7 +41,7 @@
       if (!response.ok) throw new Error("status unavailable");
       const data = await response.json();
       providerStatus.textContent = [
-        data.canGenerateImages ? "Free-plan AI image generation is enabled (two images/day)." : "AI image generation is gated until free-plan confirmation, feature enablement, and quota migration.",
+        data.canGenerateImages ? "Free-plan AI image tools are enabled (" + data.dailyImageLimit + " total operations per UTC day, shared by generation and editing)." : "AI image tools are gated until free-plan confirmation, feature enablement, and quota migration.",
         data.canCreateLocalVideo ? "Local slideshow video creation is available in this browser." : "",
         data.canEnhanceLocalMedia ? "Basic local photo/video correction is available." : "",
         "External AI video generation and advanced AI restoration are not enabled."
