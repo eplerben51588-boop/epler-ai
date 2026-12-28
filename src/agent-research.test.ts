@@ -80,8 +80,9 @@ describe("free multi-index public research", () => {
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org./10.1234/example"})).toBe(false);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example"})).toBe(true);
     expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:2026} as unknown as Parameters<typeof isValidPublicResearchItem>[0])).toBe(false);
-    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(true);
-    expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(true);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2026-02-30"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Europe PMC",title:"Topic",snippet:"A source snippet.",url:"https://europepmc.org/article/MED/123",publishedAt:"2026-13"})).toBe(false);
+    expect(isValidPublicResearchItem({source:"Crossref",title:"Topic",snippet:"A source snippet.",url:"https://doi.org/10.1234/example",publishedAt:"2024-02-29"})).toBe(true);
   });
 
   it("excludes malformed source records before ranking or evidence coverage", () => {
@@ -91,9 +92,9 @@ describe("free multi-index public research", () => {
       {source:"Crossref",title:"Impossible date",snippet:"Solar research paper.",url:"https://doi.org/10.1234/test",publishedAt:"2026-02-30"}
     ]};
     const analysis=analyzeResearchEvidence(result);
-    expect(analysis.rankedItems).toHaveLength(2);
-    expect(analysis.evidenceCoverage.total).toBe(2);
-    expect(analysis.rankedItems.find(item => item.title === "Impossible date")?.freshnessScore).toBeNull();
+    expect(analysis.rankedItems).toHaveLength(1);
+    expect(analysis.evidenceCoverage.total).toBe(1);
+    expect(analysis.rankedItems.some(item => item.title === "Impossible date")).toBe(false);
   });
 
   it("does not invent freshness when dates are missing or malformed", () => {
