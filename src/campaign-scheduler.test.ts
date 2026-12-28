@@ -76,7 +76,8 @@ describe("campaign scheduler",()=>{
   expect(()=>buildCampaignSchedule({...plan,timeZone:"Not/A_Timezone"},accounts)).toThrow(/timezone/);
   expect(()=>buildCampaignSchedule(plan,accounts,1.5,30)).toThrow();
  });
-\n it("pages long campaigns in bounded chunks with stable global day keys",()=>{
+
+ it("pages long campaigns in bounded chunks with stable global day keys",()=>{
   const longPlan={...plan,endDateInclusive:"2027-03-06",totalVideos:195};
   const accounts=[
    {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
