@@ -113,3 +113,62 @@ describe("daily image quota enforcement", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 });
+
+
+describe("image quota recovery", () => {
+  it("releases the reserved daily slot when image inference throws", async () => {
+    const quota = createQuotaDb({ image_generations: 1 });
+    const run = vi.fn().mockRejectedValue(new Error("free allocation unavailable"));
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const result = await generateFreeImage(env, "owner-1", { prompt: "A studio product photo" });
+
+    expect(result).toMatchObject({ ok: false, status: 502 });
+    expect(run).toHaveBeenCalledOnce();
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("UPDATE media_usage_daily"));
+    expect(quota.run).toHaveBeenCalledOnce();
+  });
+
+  it("releases the reserved daily slot when the model response is invalid", async () => {
+    const quota = createQuotaDb({ image_generations: 1 });
+    const run = vi.fn().mockResolvedValue({ image: "not valid base64!" });
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const result = await generateFreeImage(env, "owner-1", { prompt: "A studio product photo" });
+
+    expect(result).toMatchObject({ ok: false, status: 502 });
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("UPDATE media_usage_daily"));
+    expect(quota.run).toHaveBeenCalledOnce();
+  });
+
+  it("releases the shared daily slot when image editing fails", async () => {
+    const quota = createQuotaDb({ image_generations: 1 });
+    const run = vi.fn().mockRejectedValue(new Error("free allocation unavailable"));
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const { editFreeImage } = await import("./media-generation");
+    const result = await editFreeImage(env, "owner-1", {
+      prompt: "Restyle the background",
+      imageBase64: smallJpegBase64()
+    });
+
+    expect(result).toMatchObject({ ok: false, status: 502 });
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("UPDATE media_usage_daily"));
+    expect(quota.run).toHaveBeenCalledOnce();
+  });
+});
