@@ -66,6 +66,7 @@ export async function validateCampaignApproval(input: {
     return reject("Campaign automatic-niche selection flag must be a boolean.");
   const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
   if (typeof plan.campaignId !== "string" || !plan.campaignId.trim() ||
+      plan.campaignId.length > 128 || /[\u0000-\u001f\u007f:]/.test(plan.campaignId) ||
       typeof plan.revision !== "string" || !plan.revision.trim() ||
       !["fal.ai","Runway","Replicate"].includes(plan.provider) ||
       typeof plan.modelId !== "string" || !plan.modelId.trim() ||
@@ -103,10 +104,13 @@ export async function validateCampaignApproval(input: {
     return reject("Complete three-videos-per-day volume, valid posting times, unique platforms, and authorized accounts are required.");
   const selectedPlatforms = new Set(plan.platforms);
   const accountKeys = new Set<string>();
+  const accountPlatforms = new Set<ApprovalPlatform>();
   for (const selected of plan.accounts) {
     const key = selected.platform + ":" + selected.accountId;
     if (accountKeys.has(key)) return reject("Duplicate target social account.");
     accountKeys.add(key);
+    if (accountPlatforms.has(selected.platform)) return reject("Only one target account per selected platform is allowed.");
+    accountPlatforms.add(selected.platform);
     if (!selectedPlatforms.has(selected.platform)) return reject("Target account platform is not selected in the campaign.");
     const matchingAccounts = input.accounts.filter(a => a && typeof a === "object" &&
       a.accountId === selected.accountId && a.platform === selected.platform && a.ownerId === ownerId);
