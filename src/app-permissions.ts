@@ -186,3 +186,66 @@ export function isValidAppPermissionCategorySet(provider: string, categories: st
   }
   return categories.every(category => !FINANCIAL_READ_CATEGORIES.has(category));
 }
+
+
+export type AppPermissionTransition = "approved" | "denied" | "revoked";
+
+/**
+ * Apply a permission state transition and its audit record atomically.
+ * The audit INSERT is guarded by SQLite changes() so stale concurrent
+ * requests cannot record an event when their conditional UPDATE changed zero rows.
+ */
+export async function transitionAppPermission(
+  db: D1Database | undefined,
+  permissionId: string,
+  ownerId: string,
+  transition: AppPermissionTransition,
+  now: string,
+  expiresAt?: string
+): Promise<boolean> {
+  if (!db || !nonEmpty(permissionId) || !nonEmpty(ownerId) ||
+      !Number.isFinite(Date.parse(now)) || new Date(now).toISOString() !== now) return false;
+  if (transition === "approved" &&
+      (typeof expiresAt !== "string" || !Number.isFinite(Date.parse(expiresAt)) ||
+       new Date(expiresAt).toISOString() !== expiresAt || expiresAt <= now)) return false;
+  try {
+    const audit = (event: AppPermissionTransition) => db.prepare(
+      "INSERT INTO app_permission_audit (audit_id, permission_id, owner_id, event, occurred_at) " +
+      "SELECT ?, ?, ?, ?, ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), permissionId, ownerId, event, now);
+    let statements: D1PreparedStatement[];
+    if (transition === "approved") {
+      statements = [
+        db.prepare(
+          "UPDATE app_permissions SET status = 'approved', approved_at = ?, expires_at = ?, permission_version = permission_version + 1, updated_at = ? " +
+          "WHERE permission_id = ? AND owner_id = ? AND status = 'pending'"
+        ).bind(now, expiresAt, now, permissionId, ownerId),
+        audit("approved")
+      ];
+    } else if (transition === "denied") {
+      statements = [
+        db.prepare(
+          "UPDATE app_permissions SET status = 'denied', permission_version = permission_version + 1, updated_at = ? " +
+          "WHERE permission_id = ? AND owner_id = ? AND status = 'pending'"
+        ).bind(now, permissionId, ownerId),
+        audit("denied")
+      ];
+    } else {
+      statements = [
+        db.prepare(
+          "UPDATE app_permissions SET status = 'revoked', revoked_at = ?, permission_version = permission_version + 1, updated_at = ? " +
+          "WHERE permission_id = ? AND owner_id = ? AND status IN ('approved','pending')"
+        ).bind(now, now, permissionId, ownerId),
+        audit("revoked"),
+        db.prepare(
+          "UPDATE app_permission_tasks SET status = 'cancelled', updated_at = ? " +
+          "WHERE permission_id = ? AND owner_id = ? AND status = 'running' AND changes() = 1"
+        ).bind(now, permissionId, ownerId)
+      ];
+    }
+    const result = await db.batch(statements);
+    return (result[0]?.meta?.changes || 0) === 1;
+  } catch {
+    return false;
+  }
+}
