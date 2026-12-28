@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkActiveAppPermission, recheckAppPermission, registerPermissionTask,
-  isPermissionTaskActive, isValidAppPermissionCategorySet
+  isPermissionTaskActive, isValidAppPermissionCategorySet, transitionAppPermission
 } from "./app-permissions";
 
 function fakeDb(row: Record<string, unknown> | null, options: { throwOnFirst?: boolean; changes?: number; throwOnRun?: boolean } = {}): D1Database {
@@ -195,5 +195,69 @@ describe("permission category allowlist hardening (30 cases)", () => {
     const polluted = { ...activeRow, provider: "unknown-service", data_categories_json: '["inbox"]' };
     await expect(checkActiveAppPermission(fakeDb(polluted), { ...scope, provider: "unknown-service" }, now))
       .resolves.toMatchObject({ allowed: false });
+  });
+});
+
+
+describe("atomic app-permission state transitions", () => {
+  function transitionDb(firstChanges: number) {
+    const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) { return { sql, values }; }
+        };
+      },
+      async batch(statements: Array<{ sql: string; values: unknown[] }>) {
+        batches.push(statements);
+        return statements.map((_, index) => ({
+          success: true,
+          meta: { changes: index === 0 ? firstChanges : 0 }
+        }));
+      }
+    } as unknown as D1Database;
+    return { db, batches };
+  }
+
+  it("writes approval state and audit record in one guarded batch", async () => {
+    const { db, batches } = transitionDb(1);
+    await expect(transitionAppPermission(
+      db, "permission-1", "owner-1", "approved",
+      "2029-01-01T00:00:00.000Z", "2029-01-02T00:00:00.000Z"
+    )).resolves.toBe(true);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toHaveLength(2);
+    expect(batches[0][0].sql).toContain("status = 'pending'");
+    expect(batches[0][1].sql).toContain("WHERE changes() = 1");
+  });
+
+  it("does not record an audit event when a concurrent transition wins", async () => {
+    const { db, batches } = transitionDb(0);
+    await expect(transitionAppPermission(
+      db, "permission-1", "owner-1", "denied", "2029-01-01T00:00:00.000Z"
+    )).resolves.toBe(false);
+    expect(batches[0][1].sql).toContain("WHERE changes() = 1");
+  });
+
+  it("cancels running tasks only after a successful revoke and audit insert", async () => {
+    const { db, batches } = transitionDb(1);
+    await expect(transitionAppPermission(
+      db, "permission-1", "owner-1", "revoked", "2029-01-01T00:00:00.000Z"
+    )).resolves.toBe(true);
+    expect(batches[0]).toHaveLength(3);
+    expect(batches[0][1].sql).toContain("WHERE changes() = 1");
+    expect(batches[0][2].sql).toContain("AND changes() = 1");
+    const conflict = transitionDb(0);
+    await expect(transitionAppPermission(
+      conflict.db, "permission-1", "owner-1", "revoked", "2029-01-01T00:00:00.000Z"
+    )).resolves.toBe(false);
+  });
+
+  it("rejects invalid identifiers and non-canonical or expired timestamps", async () => {
+    const { db, batches } = transitionDb(1);
+    await expect(transitionAppPermission(db, " ", "owner-1", "denied", "2029-01-01T00:00:00.000Z")).resolves.toBe(false);
+    await expect(transitionAppPermission(db, "permission-1", "owner-1", "approved", "bad-date", "2030-01-01T00:00:00.000Z")).resolves.toBe(false);
+    await expect(transitionAppPermission(db, "permission-1", "owner-1", "approved", "2029-01-01T00:00:00.000Z", "2028-01-01T00:00:00.000Z")).resolves.toBe(false);
+    expect(batches).toHaveLength(0);
   });
 });
