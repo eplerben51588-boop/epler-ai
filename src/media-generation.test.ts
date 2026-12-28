@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DAILY_IMAGE_LIMIT, FREE_IMAGE_MODEL, generateFreeImage, validateImagePrompt } from "./media-generation";
+import { DAILY_IMAGE_LIMIT, FREE_IMAGE_MODEL, generateFreeImage, validateImageEditInput, validateImagePrompt } from "./media-generation";
 import type { Env } from "./types";
 
 describe("free-plan image generation guard", () => {
@@ -154,6 +154,62 @@ describe("image quota recovery", () => {
   it("releases the shared daily slot when image editing fails", async () => {
     const quota = createQuotaDb({ image_generations: 1 });
     const run = vi.fn().mockRejectedValue(new Error("free allocation unavailable"));
+    const env = {
+      AI: { run },
+      MEDIA_DB: quota.db,
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const { editFreeImage } = await import("./media-generation");
+    const result = await editFreeImage(env, "owner-1", {
+      prompt: "Restyle the background",
+      imageBase64: smallJpegBase64()
+    });
+
+    expect(result).toMatchObject({ ok: false, status: 502 });
+    expect(quota.prepare).toHaveBeenCalledWith(expect.stringContaining("UPDATE media_usage_daily"));
+    expect(quota.run).toHaveBeenCalledOnce();
+  });
+});
+
+
+describe("image edit input validation", () => {
+  it("accepts only small JPEG inputs with valid prompts", () => {
+    expect(validateImageEditInput({
+      prompt: "  improve lighting  ",
+      imageBase64: smallJpegBase64()
+    })).toMatchObject({ prompt: "improve lighting" });
+  });
+
+  it("rejects malformed base64, non-JPEG input, and oversized dimensions", () => {
+    expect(validateImageEditInput({ prompt: "edit", imageBase64: "not-base64!" })).toBeNull();
+    expect(validateImageEditInput({
+      prompt: "edit",
+      imageBase64: btoa("not a jpeg image")
+    })).toBeNull();
+    expect(validateImageEditInput({
+      prompt: "edit",
+      imageBase64: smallJpegBase64(512, 100)
+    })).toBeNull();
+    expect(validateImageEditInput({
+      prompt: "edit",
+      imageBase64: smallJpegBase64(100, 512)
+    })).toBeNull();
+  });
+
+  it("rejects an empty prompt even when the JPEG is valid", () => {
+    expect(validateImageEditInput({
+      prompt: "  ",
+      imageBase64: smallJpegBase64()
+    })).toBeNull();
+  });
+});
+
+describe("image edit quota recovery for invalid model output", () => {
+  it("releases the shared daily slot when edit inference returns an invalid image", async () => {
+    const quota = createQuotaDb({ image_generations: 1 });
+    const run = vi.fn().mockResolvedValue({ image: "invalid image data!" });
     const env = {
       AI: { run },
       MEDIA_DB: quota.db,
