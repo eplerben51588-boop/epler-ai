@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkActiveAppPermission, recheckAppPermission, registerPermissionTask,
-  isPermissionTaskActive, isValidAppPermissionCategorySet, transitionAppPermission
+  isPermissionTaskActive, isValidAppPermissionCategorySet, transitionAppPermission, expireAppPermission
 } from "./app-permissions";
 
 function fakeDb(row: Record<string, unknown> | null, options: { throwOnFirst?: boolean; changes?: number; throwOnRun?: boolean } = {}): D1Database {
@@ -258,6 +258,47 @@ describe("atomic app-permission state transitions", () => {
     await expect(transitionAppPermission(db, " ", "owner-1", "denied", "2029-01-01T00:00:00.000Z")).resolves.toBe(false);
     await expect(transitionAppPermission(db, "permission-1", "owner-1", "approved", "bad-date", "2030-01-01T00:00:00.000Z")).resolves.toBe(false);
     await expect(transitionAppPermission(db, "permission-1", "owner-1", "approved", "2029-01-01T00:00:00.000Z", "2028-01-01T00:00:00.000Z")).resolves.toBe(false);
+    expect(batches).toHaveLength(0);
+  });
+});
+
+
+describe("idempotent app-permission expiry", () => {
+  function expiryDb(changes: number) {
+    const batches: Array<Array<{ sql: string; values: unknown[] }>> = [];
+    const db = {
+      prepare(sql: string) {
+        return { bind(...values: unknown[]) { return { sql, values }; } };
+      },
+      async batch(statements: Array<{ sql: string; values: unknown[] }>) {
+        batches.push(statements);
+        return statements.map((_, index) => ({
+          success: true, meta: { changes: index === 0 ? changes : 0 }
+        }));
+      }
+    } as unknown as D1Database;
+    return { db, batches };
+  }
+
+  it("records expiry and cancels tasks only when the approved grant changes", async () => {
+    const { db, batches } = expiryDb(1);
+    await expect(expireAppPermission(db, "permission-1", "owner-1", "2026-12-28T12:00:00.000Z")).resolves.toBe(true);
+    expect(batches[0]).toHaveLength(3);
+    expect(batches[0][0].sql).toContain("status = 'approved'");
+    expect(batches[0][1].sql).toContain("WHERE changes() = 1");
+    expect(batches[0][2].sql).toContain("AND changes() = 1");
+  });
+
+  it("does not duplicate audit or task updates when another request already expired the grant", async () => {
+    const { db, batches } = expiryDb(0);
+    await expect(expireAppPermission(db, "permission-1", "owner-1", "2026-12-28T12:00:00.000Z")).resolves.toBe(false);
+    expect(batches[0][1].sql).toContain("WHERE changes() = 1");
+    expect(batches[0][2].sql).toContain("AND changes() = 1");
+  });
+
+  it("rejects invalid expiry inputs before a database batch", async () => {
+    const { db, batches } = expiryDb(1);
+    await expect(expireAppPermission(db, " ", "owner-1", "bad-date")).resolves.toBe(false);
     expect(batches).toHaveLength(0);
   });
 });
