@@ -5,13 +5,15 @@ import type { PublicResearchResult } from "./agent-research";
 describe("EPLER AI capability benchmark", () => {
   it("measures deterministic checks and honestly reports live research, model independence and Android as unmeasured", () => {
     const report = runCapabilityBenchmark(new Date("2026-12-27T12:00:00.000Z"));
-    expect(report.benchmarkVersion).toBe("1.2");
-    expect(report.checksRun).toBeGreaterThanOrEqual(18);
+    expect(report.benchmarkVersion).toBe("1.3");
+    expect(report.checksRun).toBeGreaterThanOrEqual(20);
     expect(report.checksPassed).toBe(report.checksRun);
     expect(report.measuredWeight).toBe(65);
     expect(report.unmeasuredWeight).toBe(35);
     expect(report.measuredScore).toBe(100);
     expect(report.categories.find(category => category.id === "research")?.checks.find(check => check.id === "untrusted-source-framing")?.passed).toBe(true);
+    expect(report.categories.find(category => category.id === "memory")?.checks.find(check => check.id === "memory-injection-framing")?.passed).toBe(true);
+    expect(report.categories.find(category => category.id === "memory")?.checks.find(check => check.id === "knowledge-graph-injection-framing")?.passed).toBe(true);
     expect(report.categories.find(category => category.id === "live_research")?.status).toBe("unmeasured");
     expect(report.categories.find(category => category.id === "model_independence")?.reason).toContain("same configured");
     expect(report.categories.find(category => category.id === "android")?.reason).toContain("physical Android device");
