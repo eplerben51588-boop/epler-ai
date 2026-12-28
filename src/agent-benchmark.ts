@@ -23,7 +23,7 @@ export interface BenchmarkCategory {
   reason?: string;
 }
 export interface CapabilityBenchmarkReport {
-  benchmarkVersion: "1.2";
+  benchmarkVersion: "1.1" | "1.2";
   generatedAt: string;
   measuredScore: number | null;
   earnedWeight: number;
