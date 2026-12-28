@@ -6,6 +6,9 @@ describe("media provider readiness", () => {
     const readiness = getMediaReadiness();
     expect(readiness.mode).toBe("provider-adapters-ready");
     expect(readiness.providerAdapterCount).toBe(3);
+    expect(readiness.dailyImageLimit).toBe(2);
+    expect(readiness.imageQuotaPeriod).toBe("UTC day");
+    expect(readiness.imageQuotaSharedAcross).toEqual(["image-generation", "image-editing"]);
     expect(readiness.configuredProviderCount).toBe(0);
     expect(readiness.providers.map(p => p.id)).toEqual(["fal.ai", "Runway", "Replicate"]);
     expect(readiness.canGenerateImages).toBe(false);
@@ -32,6 +35,8 @@ it("reports image generation only when both owner gates and quota storage are pr
     MEDIA_DB: {} as D1Database
   });
   expect(readiness.canGenerateImages).toBe(true);
+  expect(readiness.dailyImageLimit).toBe(2);
+  expect(readiness.imageQuotaSharedAcross).toContain("image-editing");
   expect(readiness.capabilities.find(item => item.kind === "image")?.available).toBe(true);
   expect(readiness.canRenderMedia).toBe(false);
 });
