@@ -49,7 +49,7 @@ describe("private image-generation routes", () => {
     }), env);
 
     expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: "Cross-origin request denied." });
+    expect(await response.json()).toMatchObject({ error: "A same-origin request is required." });
     expect(prepare).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
