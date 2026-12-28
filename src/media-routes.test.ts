@@ -70,4 +70,33 @@ describe("private image-generation routes", () => {
     expect(prepare).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
+  
+  it.each([
+    ["/api/media/generate-image", "{invalid json"],
+    ["/api/media/edit-image", "{invalid json"]
+  ])("authenticates before parsing a malformed body on %s", async (path, body) => {
+    const prepare = vi.fn();
+    const run = vi.fn();
+    const env = {
+      MEDIA_DB: { prepare },
+      AI: { run },
+      MEDIA_FREE_PLAN_CONFIRMED: "true",
+      MEDIA_GENERATION_ENABLED: "true"
+    } as unknown as Env;
+
+    const response = await worker.fetch(new Request("https://epler.test" + path, {
+      method: "POST",
+      headers: {
+        origin: "https://epler.test",
+        "content-type": "application/json"
+      },
+      body
+    }), env);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: "Sign in to EPLER AI first." });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
 });
