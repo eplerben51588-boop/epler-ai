@@ -37,6 +37,22 @@ describe("campaign duration planner", () => {
     expect(result.plan.totalVideos).toBe(21);
   });
 
+
+  it("rejects arrays, unknown fields, and non-plain campaign objects", () => {
+    expect(buildCampaignPlan([]).ok).toBe(false);
+    expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", unexpected: true }).ok).toBe(false);
+    expect(buildCampaignPlan(Object.assign(Object.create(null), { durationValue: 1, durationUnit: "days" })).ok).toBe(false);
+  });
+
+  it("rejects duplicate platforms instead of silently removing them", () => {
+    expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", platforms: ["facebook", "facebook"] }).ok).toBe(false);
+  });
+
+  it("rejects non-text or overlong niches instead of coercing or truncating them", () => {
+    expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", niche: 42 }).ok).toBe(false);
+    expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", niche: "x".repeat(161) }).ok).toBe(false);
+  });
+
   it("rejects invalid dates, time zones, and unsupported platforms", () => {
     expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", startDate: "2027-02-30" }).ok).toBe(false);
     expect(buildCampaignPlan({ durationValue: 1, durationUnit: "days", startDate: "2027-01-01", timeZone: "Mars/Olympus" }).ok).toBe(false);

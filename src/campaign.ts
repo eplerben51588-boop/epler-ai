@@ -57,8 +57,20 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 export function buildCampaignPlan(input: unknown):
   | { ok: true; plan: CampaignPlan }
   | { ok: false; error: string } {
-  if (!input || typeof input !== "object") return { ok: false, error: "A campaign plan object is required." };
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
+    return { ok: false, error: "A plain campaign plan object is required." };
+  }
   const value = input as Record<string, unknown>;
+  const allowedKeys = new Set(["durationValue", "durationUnit", "niche", "startDate", "timeZone", "platforms"]);
+  if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
+    return { ok: false, error: "The campaign plan contains an unsupported field." };
+  }
+  if (Object.hasOwn(value, "niche") && typeof value.niche !== "string") {
+    return { ok: false, error: "niche must be text when supplied." };
+  }
+  if (typeof value.niche === "string" && value.niche.trim().length > 160) {
+    return { ok: false, error: "niche must be 160 characters or fewer." };
+  }
   if (!Number.isInteger(value.durationValue) || (value.durationValue as number) < 1 || (value.durationValue as number) > 120) {
     return { ok: false, error: "durationValue must be a whole number from 1 to 120." };
   }
@@ -85,14 +97,17 @@ export function buildCampaignPlan(input: unknown):
   const days = Math.round((endExclusive.getTime() - start.getTime()) / 86_400_000);
   if (days < 1 || days > MAX_CAMPAIGN_DAYS) return { ok: false, error: "The requested campaign must cover between 1 and 3,660 calendar days." };
 
-  const niche = typeof value.niche === "string" && value.niche.trim() ? value.niche.trim().slice(0, 160) : DEFAULT_NICHE;
+  const niche = typeof value.niche === "string" && value.niche.trim() ? value.niche.trim() : DEFAULT_NICHE;
   const nicheWasAutoSelected = !(typeof value.niche === "string" && value.niche.trim());
   let platforms: CampaignPlatform[] = [...DEFAULT_CAMPAIGN_PLATFORMS];
   if (Array.isArray(value.platforms)) {
     if (value.platforms.length === 0 || value.platforms.some((item) => typeof item !== "string" || !PLATFORM_SET.has(item))) {
       return { ok: false, error: "Choose one or more supported platforms: Facebook, TikTok, Threads, Instagram." };
     }
-    platforms = [...new Set(value.platforms as CampaignPlatform[])];
+    if (new Set(value.platforms).size !== value.platforms.length) {
+      return { ok: false, error: "Each platform may be selected only once." };
+    }
+    platforms = [...value.platforms] as CampaignPlatform[];
   }
 
   return {
