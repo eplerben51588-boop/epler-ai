@@ -31,19 +31,31 @@ function validTime(value: number): boolean {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {
-  return Object.keys(value).every((key) => allowed.includes(key));
+  try {
+    return Reflect.ownKeys(value).every((key) => {
+      if (typeof key !== "string" || !allowed.includes(key)) return false;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return !!descriptor && Object.prototype.hasOwnProperty.call(descriptor, "value");
+    });
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Pure state transition used by queue consumers. Persistence must use a
  * conditional update/CAS so two workers cannot claim the same due job.
  */
-export function transitionCampaignJob(
+function transitionCampaignJobUnsafe(
   current: CampaignJobRecord,
   event: CampaignJobEvent
 ): CampaignJobTransition {
@@ -183,4 +195,20 @@ export function campaignJobIdempotencyKey(
     throw new Error("Invalid campaign job identity.");
   }
   return ["campaign", campaignId, "day", dayNumber, "video", videoNumber, platform, task].join(":");
+}
+
+
+/**
+ * Treat runtime records as untrusted input. Proxies can throw from reflection
+ * or property access, so malformed values must fail closed rather than escape.
+ */
+export function transitionCampaignJob(
+  current: CampaignJobRecord,
+  event: CampaignJobEvent
+): CampaignJobTransition {
+  try {
+    return transitionCampaignJobUnsafe(current, event);
+  } catch {
+    return { ok: false, error: "Campaign job record or event is malformed." };
+  }
 }
