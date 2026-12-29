@@ -85,6 +85,20 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
   return new Date(uniqueCandidates[0]).toISOString();
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
+}
+
+function hasOnlyKeys(value: object, allowed: string[]): boolean {
+  return Reflect.ownKeys(value).every(key => typeof key === "string" && allowed.includes(key));
+}
+
 export function buildCampaignSchedule(
   plan: CampaignApprovalPlan,
   accounts: ScheduledCampaignAccount[],
@@ -92,20 +106,36 @@ export function buildCampaignSchedule(
   maxDays = 30
 ): CampaignSchedule {
   const allowedPlatforms = new Set<ApprovalPlatform>(["facebook", "tiktok", "threads", "instagram"]);
-  if (!plan || typeof plan !== "object" || Array.isArray(plan) ||
+  const planKeys = ["campaignId","revision","startDate","endDateInclusive","timeZone","niche","nicheWasAutoSelected",
+    "videosPerDay","totalVideos","postingTimes","platforms","accounts","provider","modelId","catalogRevision",
+    "estimatedCostUsd","maxSpendUsd"];
+  const planAccountsValid = isPlainObject(plan) && Array.isArray(plan.accounts) &&
+    Array.from(plan.accounts).every(account => isPlainObject(account) &&
+      hasOnlyKeys(account, ["platform","accountId"]) &&
+      allowedPlatforms.has(account.platform as ApprovalPlatform) &&
+      typeof account.accountId === "string" && !!account.accountId.trim());
+  const runtimeAccountsValid = Array.isArray(accounts) &&
+    Array.from(accounts).every(account => isPlainObject(account) &&
+      hasOnlyKeys(account, ["platform","accountId","connectionId"]) &&
+      allowedPlatforms.has(account.platform as ApprovalPlatform) &&
+      typeof account.accountId === "string" && !!account.accountId.trim() &&
+      typeof account.connectionId === "string" && !!account.connectionId.trim());
+  if (!isPlainObject(plan) || !hasOnlyKeys(plan, planKeys) ||
+      (plan.nicheWasAutoSelected !== undefined && typeof plan.nicheWasAutoSelected !== "boolean") ||
+      typeof plan.timeZone !== "string" || typeof plan.niche !== "string" ||
+      !planAccountsValid || !runtimeAccountsValid ||
       typeof plan.campaignId !== "string" || !plan.campaignId.trim() || plan.campaignId.length > 128 ||
       /[\u0000-\u001f\u007f:]/.test(plan.campaignId) ||
       plan.videosPerDay !== 3 || !Number.isSafeInteger(plan.totalVideos) || plan.totalVideos < 3 ||
       !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
-      plan.postingTimes.some(time => typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
+      Array.from(plan.postingTimes).some(time => typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
       new Set(plan.postingTimes).size !== 3 ||
       !Array.isArray(plan.platforms) || !plan.platforms.length ||
-      plan.platforms.some(platform => !allowedPlatforms.has(platform)) ||
+      Array.from(plan.platforms).some(platform => !allowedPlatforms.has(platform)) ||
       new Set(plan.platforms).size !== plan.platforms.length ||
-      !Array.isArray(plan.accounts) || !Array.isArray(accounts) ||
       !Number.isSafeInteger(startDay) || startDay < 1 ||
       !Number.isSafeInteger(maxDays) || maxDays < 1 || maxDays > 30) {
-    throw new Error("Campaign schedule must contain a valid identity, three unique daily posting slots, supported platforms, and a bounded page.");
+    throw new Error("Campaign schedule must contain a valid identity, strict account records, three unique daily posting slots, supported platforms, and a bounded page.");
   }
   const validDate = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

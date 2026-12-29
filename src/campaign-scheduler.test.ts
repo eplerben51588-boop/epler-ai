@@ -72,6 +72,25 @@ describe("campaign scheduler",()=>{
   expect(()=>buildCampaignSchedule({...plan,accounts:[...plan.accounts,{platform:"threads",accountId:"thread-1"}]},accounts)).toThrow();
   expect(()=>buildCampaignSchedule(plan,[...accounts,{platform:"threads",accountId:"thread-1",connectionId:"conn-th"}])).toThrow();
  });
+ it("rejects extra fields, inherited objects, and sparse runtime schedule arrays",()=>{
+  const validAccounts=[
+   {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
+  ];
+  expect(()=>buildCampaignSchedule({...plan,unexpected:"field"} as never,validAccounts)).toThrow();
+  expect(()=>buildCampaignSchedule({...plan,accounts:[{...plan.accounts[0],ownerId:"other"},plan.accounts[1]]} as never,validAccounts)).toThrow();
+  const inheritedPlan=Object.assign(Object.create({inherited:true}),plan);
+  expect(()=>buildCampaignSchedule(inheritedPlan,validAccounts)).toThrow();
+  const sparseTimes=["09:00","14:00"] as string[];
+  sparseTimes.length=3;
+  expect(()=>buildCampaignSchedule({...plan,postingTimes:sparseTimes},validAccounts)).toThrow();
+  const sparsePlatforms=["facebook"] as ("facebook"|"tiktok")[];
+  sparsePlatforms.length=2;
+  expect(()=>buildCampaignSchedule({...plan,platforms:sparsePlatforms},validAccounts)).toThrow();
+  const sparseAccounts=validAccounts.slice();
+  delete (sparseAccounts as unknown[])[1];
+  expect(()=>buildCampaignSchedule(plan,sparseAccounts)).toThrow();
+ });
  it("rejects malformed campaign identity, unsupported platforms, duplicate times, and invalid timezones",()=>{
   const accounts=[
    {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
