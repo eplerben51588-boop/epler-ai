@@ -150,4 +150,34 @@ describe("durable campaign job lifecycle", () => {
       .not.toBe(campaignJobIdempotencyKey("abc", 2, 1, "tiktok", "publish"));
     expect(() => campaignJobIdempotencyKey("abc", 0, 1, "facebook", "publish")).toThrow();
   });
+
+  it("rejects symbol keys and accessor properties without invoking getters", () => {
+    const accessorRecord = Object.defineProperty({...queued}, "status", {
+      enumerable: true,
+      get() { throw new Error("getter must not run"); }
+    });
+    expect(transitionCampaignJob(accessorRecord as never, {type:"cancel"})).toMatchObject({ok:false});
+    const symbolRecord = {...queued, [Symbol("hidden")]: "value"} as never;
+    expect(transitionCampaignJob(symbolRecord, {type:"cancel"})).toMatchObject({ok:false});
+    const accessorEvent = Object.defineProperty({type:"cancel"}, "type", {
+      enumerable: true,
+      get() { throw new Error("getter must not run"); }
+    });
+    expect(transitionCampaignJob(queued, accessorEvent as never)).toMatchObject({ok:false});
+  });
+
+  it("fails closed when hostile proxies throw during reflection or property access", () => {
+    const reflectionProxy = new Proxy(queued, {
+      getPrototypeOf() { throw new Error("blocked reflection"); }
+    });
+    expect(transitionCampaignJob(reflectionProxy, {type:"cancel"})).toMatchObject({ok:false});
+    const readProxy = new Proxy(queued, {
+      get(target, property, receiver) {
+        if (property === "status") throw new Error("blocked property read");
+        return Reflect.get(target, property, receiver);
+      }
+    });
+    expect(transitionCampaignJob(readProxy, {type:"cancel"})).toMatchObject({ok:false});
+  });
+
 });
