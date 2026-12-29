@@ -96,10 +96,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function hasOnlyKeys(value: object, allowed: string[]): boolean {
-  return Reflect.ownKeys(value).every(key => typeof key === "string" && allowed.includes(key));
+  try {
+    return Reflect.ownKeys(value).every(key => {
+      if (typeof key !== "string" || !allowed.includes(key)) return false;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return !!descriptor && descriptor.enumerable === true &&
+        Object.prototype.hasOwnProperty.call(descriptor, "value");
+    });
+  } catch {
+    return false;
+  }
 }
 
-export function buildCampaignSchedule(
+function isSafeDenseArray(value: unknown): value is unknown[] {
+  try {
+    if (!Array.isArray(value)) return false;
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== value.length + 1 || !keys.includes("length")) return false;
+    for (let index = 0; index < value.length; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || descriptor.enumerable !== true ||
+          !Object.prototype.hasOwnProperty.call(descriptor, "value")) return false;
+    }
+    return keys.every(key => key === "length" ||
+      (typeof key === "string" && /^(0|[1-9]\d*)$/.test(key) &&
+       Number(key) < value.length));
+  } catch {
+    return false;
+  }
+}
+
+function buildCampaignScheduleUnchecked(
   plan: CampaignApprovalPlan,
   accounts: ScheduledCampaignAccount[],
   startDay = 1,
@@ -109,12 +136,12 @@ export function buildCampaignSchedule(
   const planKeys = ["campaignId","revision","startDate","endDateInclusive","timeZone","niche","nicheWasAutoSelected",
     "videosPerDay","totalVideos","postingTimes","platforms","accounts","provider","modelId","catalogRevision",
     "estimatedCostUsd","maxSpendUsd"];
-  const planAccountsValid = isPlainObject(plan) && Array.isArray(plan.accounts) &&
+  const planAccountsValid = isPlainObject(plan) && isSafeDenseArray(plan.accounts) &&
     Array.from(plan.accounts).every(account => isPlainObject(account) &&
       hasOnlyKeys(account, ["platform","accountId"]) &&
       allowedPlatforms.has(account.platform as ApprovalPlatform) &&
       typeof account.accountId === "string" && !!account.accountId.trim());
-  const runtimeAccountsValid = Array.isArray(accounts) &&
+  const runtimeAccountsValid = isSafeDenseArray(accounts) &&
     Array.from(accounts).every(account => isPlainObject(account) &&
       hasOnlyKeys(account, ["platform","accountId","connectionId"]) &&
       allowedPlatforms.has(account.platform as ApprovalPlatform) &&
@@ -127,10 +154,10 @@ export function buildCampaignSchedule(
       typeof plan.campaignId !== "string" || !plan.campaignId.trim() || plan.campaignId.length > 128 ||
       /[\u0000-\u001f\u007f:]/.test(plan.campaignId) ||
       plan.videosPerDay !== 3 || !Number.isSafeInteger(plan.totalVideos) || plan.totalVideos < 3 ||
-      !Array.isArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
+      !isSafeDenseArray(plan.postingTimes) || plan.postingTimes.length !== 3 ||
       Array.from(plan.postingTimes).some(time => typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
       new Set(plan.postingTimes).size !== 3 ||
-      !Array.isArray(plan.platforms) || !plan.platforms.length ||
+      !isSafeDenseArray(plan.platforms) || !plan.platforms.length ||
       Array.from(plan.platforms).some(platform => !allowedPlatforms.has(platform)) ||
       new Set(plan.platforms).size !== plan.platforms.length ||
       !Number.isSafeInteger(startDay) || startDay < 1 ||
@@ -206,4 +233,19 @@ export function buildCampaignSchedule(
     }
   }
   return {posts,generationJobs};
+}
+
+
+/** Reject hostile proxies and accessor-backed inputs without leaking reflection errors. */
+export function buildCampaignSchedule(
+  plan: CampaignApprovalPlan,
+  accounts: ScheduledCampaignAccount[],
+  startDay = 1,
+  maxDays = 30
+): CampaignSchedule {
+  try {
+    return buildCampaignScheduleUnchecked(plan, accounts, startDay, maxDays);
+  } catch {
+    throw new Error("Campaign schedule input is malformed or could not be safely inspected.");
+  }
 }

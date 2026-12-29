@@ -104,6 +104,37 @@ describe("campaign scheduler",()=>{
   expect(()=>buildCampaignSchedule(plan,accounts,1.5,30)).toThrow();
  });
 
+ it("rejects non-enumerable and accessor-backed records without invoking getters",()=>{
+  const validAccounts=[
+   {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
+  ];
+  const hiddenPlan={...plan};
+  Object.defineProperty(hiddenPlan,"niche",{value:"hidden",enumerable:false});
+  expect(()=>buildCampaignSchedule(hiddenPlan as never,validAccounts)).toThrow();
+  const hiddenAccount={...validAccounts[0]};
+  Object.defineProperty(hiddenAccount,"accountId",{value:"page-1",enumerable:false});
+  expect(()=>buildCampaignSchedule(plan,[hiddenAccount as never,validAccounts[1]])).toThrow();
+  let getterCalled=false;
+  const getterPlan={...plan};
+  Object.defineProperty(getterPlan,"niche",{enumerable:true,get(){getterCalled=true;return "general";}});
+  expect(()=>buildCampaignSchedule(getterPlan as never,validAccounts)).toThrow();
+  expect(getterCalled).toBe(false);
+  const accessorTimes=["09:00","14:00","19:00"];
+  Object.defineProperty(accessorTimes,"1",{enumerable:true,configurable:true,get(){getterCalled=true;return "14:00";}});
+  expect(()=>buildCampaignSchedule({...plan,postingTimes:accessorTimes},validAccounts)).toThrow();
+  expect(getterCalled).toBe(false);
+ });
+ it("fails closed when proxy reflection traps throw",()=>{
+  const validAccounts=[
+   {platform:"facebook" as const,accountId:"page-1",connectionId:"conn-fb"},
+   {platform:"tiktok" as const,accountId:"user-1",connectionId:"conn-tt"}
+  ];
+  const hostilePlan=new Proxy(plan,{ownKeys(){throw new Error("blocked");}});
+  expect(()=>buildCampaignSchedule(hostilePlan,validAccounts)).toThrow(/malformed|safely inspected/);
+  const hostileArray=new Proxy(validAccounts,{getOwnPropertyDescriptor(){throw new Error("blocked");}});
+  expect(()=>buildCampaignSchedule(plan,hostileArray)).toThrow(/malformed|safely inspected/);
+ });
  it("pages long campaigns in bounded chunks with stable global day keys",()=>{
   const longPlan={...plan,endDateInclusive:"2027-03-06",totalVideos:195};
   const accounts=[
