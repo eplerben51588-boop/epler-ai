@@ -65,12 +65,18 @@ describe("durable campaign job lifecycle", () => {
     expect(stopped.ok && stopped.record.status).toBe("cancelled");
   });
 
-  it("rejects malformed runtime records and events without throwing", () => {
+  it("rejects malformed runtime records, extra fields, and impossible state combinations", () => {
     expect(transitionCampaignJob(null as never, {type:"cancel"})).toMatchObject({ok:false});
     expect(transitionCampaignJob({...queued,status:"mystery"} as never, {type:"cancel"})).toMatchObject({ok:false});
     expect(transitionCampaignJob({...queued,attemptCount:Number.NaN}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,unexpected:"value"} as never, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,status:"retry_wait",attemptCount:0,lastErrorCode:"timeout"}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,status:"retry_wait",attemptCount:1}, {type:"cancel"})).toMatchObject({ok:false});
+    expect(transitionCampaignJob({...queued,cancellationRequested:true}, {type:"cancel"})).toMatchObject({ok:false});
     expect(transitionCampaignJob(queued, null as never)).toMatchObject({ok:false});
     expect(transitionCampaignJob(queued, {type:"unknown"} as never)).toMatchObject({ok:false});
+    expect(transitionCampaignJob(queued, {type:"cancel",unexpected:true} as never)).toMatchObject({ok:false});
+    expect(transitionCampaignJob(queued, {type:"claim",now:1000,leaseMs:1000,unexpected:true} as never)).toMatchObject({ok:false});
   });
 
   it("rejects stale lease completions and failures at the exact expiry boundary", () => {

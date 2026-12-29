@@ -29,6 +29,16 @@ function validTime(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
 /**
  * Pure state transition used by queue consumers. Persistence must use a
  * conditional update/CAS so two workers cannot claim the same due job.
@@ -37,22 +47,39 @@ export function transitionCampaignJob(
   current: CampaignJobRecord,
   event: CampaignJobEvent
 ): CampaignJobTransition {
-  if (!current || typeof current !== "object" || Array.isArray(current) ||
-      !event || typeof event !== "object" || Array.isArray(event)) {
+  if (!isPlainRecord(current) || !isPlainRecord(event)) {
     return { ok: false, error: "Campaign job record or event is malformed." };
   }
+  const recordKeys = ["status", "attemptCount", "maxAttempts", "availableAt", "leaseUntil", "cancellationRequested", "lastErrorCode"];
+  if (!hasOnlyKeys(current, recordKeys)) {
+    return { ok: false, error: "Campaign job record contains unsupported fields." };
+  }
   const statuses = ["queued", "leased", "retry_wait", "succeeded", "failed", "cancelled"];
-  if (!statuses.includes(current.status) ||
-      !Number.isSafeInteger(current.attemptCount) || current.attemptCount < 0 ||
-      !Number.isSafeInteger(current.maxAttempts) || current.maxAttempts < 1 ||
-      current.attemptCount > current.maxAttempts || !validTime(current.availableAt) ||
+  if (!statuses.includes(current.status as string) ||
+      !Number.isSafeInteger(current.attemptCount) || (current.attemptCount as number) < 0 ||
+      !Number.isSafeInteger(current.maxAttempts) || (current.maxAttempts as number) < 1 ||
+      (current.attemptCount as number) > (current.maxAttempts as number) || !validTime(current.availableAt as number) ||
       (current.status === "leased"
         ? typeof current.leaseUntil !== "number" || !validTime(current.leaseUntil)
         : current.leaseUntil !== undefined) ||
       (current.cancellationRequested !== undefined && typeof current.cancellationRequested !== "boolean") ||
       (current.lastErrorCode !== undefined &&
-        (typeof current.lastErrorCode !== "string" || !current.lastErrorCode.trim() || current.lastErrorCode.length > 100))) {
+        (typeof current.lastErrorCode !== "string" || !current.lastErrorCode.trim() || current.lastErrorCode.length > 100)) ||
+      (["leased", "retry_wait", "succeeded", "failed"].includes(current.status as string) && (current.attemptCount as number) < 1) ||
+      (current.status === "retry_wait" && typeof current.lastErrorCode !== "string") ||
+      (current.cancellationRequested === true && current.status !== "leased" && current.status !== "cancelled")) {
     return { ok: false, error: "Campaign job record has invalid status, counters, or timestamps." };
+  }
+  const eventKeys: Record<string, string[]> = {
+    claim: ["type", "now", "leaseMs"],
+    renew: ["type", "now", "leaseMs"],
+    succeed: ["type", "now"],
+    "retryable-failure": ["type", "now", "retryDelayMs", "errorCode"],
+    "permanent-failure": ["type", "now", "errorCode"],
+    cancel: ["type"]
+  };
+  if (typeof event.type !== "string" || !eventKeys[event.type] || !hasOnlyKeys(event, eventKeys[event.type])) {
+    return { ok: false, error: "Campaign job event contains unsupported fields or type." };
   }
   const next = { ...current };
 
