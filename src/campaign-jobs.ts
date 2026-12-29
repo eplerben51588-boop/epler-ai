@@ -44,7 +44,7 @@ function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean
     return Reflect.ownKeys(value).every((key) => {
       if (typeof key !== "string" || !allowed.includes(key)) return false;
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      return !!descriptor && Object.prototype.hasOwnProperty.call(descriptor, "value");
+      return !!descriptor && descriptor.enumerable === true && Object.prototype.hasOwnProperty.call(descriptor, "value");
     });
   } catch {
     return false;
