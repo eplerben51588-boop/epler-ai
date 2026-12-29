@@ -136,7 +136,8 @@ function buildCampaignScheduleUnchecked(
   const planKeys = ["campaignId","revision","startDate","endDateInclusive","timeZone","niche","nicheWasAutoSelected",
     "videosPerDay","totalVideos","postingTimes","platforms","accounts","provider","modelId","catalogRevision",
     "estimatedCostUsd","maxSpendUsd"];
-  const planAccountsValid = isPlainObject(plan) && isSafeDenseArray(plan.accounts) &&
+  const planAccountsValid = isPlainObject(plan) && hasOnlyKeys(plan, planKeys) &&
+    isSafeDenseArray(plan.accounts) &&
     Array.from(plan.accounts).every(account => isPlainObject(account) &&
       hasOnlyKeys(account, ["platform","accountId"]) &&
       allowedPlatforms.has(account.platform as ApprovalPlatform) &&

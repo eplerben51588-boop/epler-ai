@@ -120,6 +120,10 @@ describe("campaign scheduler",()=>{
   Object.defineProperty(getterPlan,"niche",{enumerable:true,get(){getterCalled=true;return "general";}});
   expect(()=>buildCampaignSchedule(getterPlan as never,validAccounts)).toThrow();
   expect(getterCalled).toBe(false);
+  const getterAccountsPlan={...plan};
+  Object.defineProperty(getterAccountsPlan,"accounts",{enumerable:true,get(){getterCalled=true;return plan.accounts;}});
+  expect(()=>buildCampaignSchedule(getterAccountsPlan as never,validAccounts)).toThrow();
+  expect(getterCalled).toBe(false);
   const accessorTimes=["09:00","14:00","19:00"];
   Object.defineProperty(accessorTimes,"1",{enumerable:true,configurable:true,get(){getterCalled=true;return "14:00";}});
   expect(()=>buildCampaignSchedule({...plan,postingTimes:accessorTimes},validAccounts)).toThrow();
