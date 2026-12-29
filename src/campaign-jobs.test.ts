@@ -166,6 +166,18 @@ describe("durable campaign job lifecycle", () => {
     expect(transitionCampaignJob(queued, accessorEvent as never)).toMatchObject({ok:false});
   });
 
+  it("rejects non-enumerable record and event fields", () => {
+    const hiddenStatus = Object.defineProperty({...queued}, "status", {
+      value: "queued", enumerable: false, configurable: true
+    });
+    expect(transitionCampaignJob(hiddenStatus as never, {type:"cancel"})).toMatchObject({ok:false});
+
+    const hiddenType = Object.defineProperty({type:"cancel"}, "type", {
+      value: "cancel", enumerable: false, configurable: true
+    });
+    expect(transitionCampaignJob(queued, hiddenType as never)).toMatchObject({ok:false});
+  });
+
   it("fails closed when hostile proxies throw during reflection or property access", () => {
     const reflectionProxy = new Proxy(queued, {
       getPrototypeOf() { throw new Error("blocked reflection"); }
