@@ -65,7 +65,7 @@ export function buildCampaignPlan(input: unknown):
   if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
     return { ok: false, error: "The campaign plan contains an unsupported field." };
   }
-  if (Object.hasOwn(value, "niche") && typeof value.niche !== "string") {
+  if (Object.prototype.hasOwnProperty.call(value, "niche") && typeof value.niche !== "string") {
     return { ok: false, error: "niche must be text when supplied." };
   }
   if (typeof value.niche === "string" && value.niche.trim().length > 160) {
