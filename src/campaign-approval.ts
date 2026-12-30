@@ -41,7 +41,7 @@ function isSafeDenseArray(value: unknown): value is unknown[] {
   try {
     if (!Array.isArray(value)) return false;
     const keys = Reflect.ownKeys(value);
-    if (keys.some(key => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))) return false;
+    if (keys.some(key => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\d*)$/.test(key)))) return false;
     if (keys.length !== value.length + 1) return false;
     for (let i=0;i<value.length;i++) {
       const d=Object.getOwnPropertyDescriptor(value,String(i));
