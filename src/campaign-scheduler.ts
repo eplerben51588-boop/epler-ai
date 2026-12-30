@@ -1,6 +1,7 @@
 import type { CampaignApprovalPlan, ApprovalPlatform } from "./campaign-approval";
 
 class CampaignScheduleValidationError extends Error {}
+class CampaignScheduleInspectionError extends Error {}
 
 export interface ScheduledCampaignAccount {
   platform: ApprovalPlatform;
@@ -93,7 +94,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     const prototype = Object.getPrototypeOf(value);
     return prototype === Object.prototype || prototype === null;
   } catch {
-    return false;
+    throw new CampaignScheduleInspectionError("Campaign schedule input could not be safely inspected.");
   }
 }
 
@@ -106,7 +107,7 @@ function hasOnlyKeys(value: object, allowed: string[]): boolean {
         Object.prototype.hasOwnProperty.call(descriptor, "value");
     });
   } catch {
-    return false;
+    throw new CampaignScheduleInspectionError("Campaign schedule input could not be safely inspected.");
   }
 }
 
@@ -124,7 +125,7 @@ function isSafeDenseArray(value: unknown): value is unknown[] {
       (typeof key === "string" && /^(0|[1-9]\d*)$/.test(key) &&
        Number(key) < value.length));
   } catch {
-    return false;
+    throw new CampaignScheduleInspectionError("Campaign schedule input could not be safely inspected.");
   }
 }
 
