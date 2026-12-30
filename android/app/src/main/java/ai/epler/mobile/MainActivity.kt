@@ -55,9 +55,20 @@ class MainActivity : Activity() {
         "telegram" to "org.telegram.messenger"
     )
 
+    private fun isTrustedOrigin(uri: Uri): Boolean {
+        // The JavaScript bridge is privileged. Never trust an HTTP origin,
+        // credential-bearing URL, or an origin different from the configured HTTPS host.
+        return trustedOrigin.scheme == "https" &&
+            !trustedOrigin.host.isNullOrBlank() &&
+            trustedOrigin.userInfo == null &&
+            uri.scheme == "https" &&
+            uri.host == trustedOrigin.host &&
+            uri.port == trustedOrigin.port
+    }
+
     private fun isTrustedPage(): Boolean {
         val uri = Uri.parse(webView.url ?: return false)
-        return uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port
+        return isTrustedOrigin(uri)
     }
 
     @Volatile private var activeSpeechUtteranceId: String? = null
@@ -415,6 +426,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!isTrustedOrigin(trustedOrigin)) {
+            finish()
+            return
+        }
         val pushFilter = IntentFilter(ACTION_PUSH_TOKEN_UPDATED)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(pushTokenReceiver, pushFilter, android.content.Context.RECEIVER_NOT_EXPORTED)
@@ -487,8 +502,10 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
-                    if (uri.scheme == trustedOrigin.scheme && uri.host == trustedOrigin.host && uri.port == trustedOrigin.port) return false
-                    openExternalUri(uri)
+                    if (isTrustedOrigin(uri)) return false
+                    // Do not let third-party frames load into the privileged WebView.
+                    // Only top-level external navigation may leave through Android.
+                    if (request.isForMainFrame) openExternalUri(uri)
                     return true
                 }
 
