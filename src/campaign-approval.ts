@@ -19,6 +19,50 @@ export interface CampaignApproval {
 export interface ApprovalCheck {
   ok: boolean; reason: string; planSnapshot?: string; planDigest?: string;
 }
+
+const PLAN_KEYS = ["campaignId","revision","startDate","endDateInclusive","timeZone","niche","nicheWasAutoSelected","videosPerDay","totalVideos","postingTimes","platforms","accounts","provider","modelId","catalogRevision","estimatedCostUsd","maxSpendUsd"];
+const TARGET_KEYS = ["platform","accountId"];
+const ACCOUNT_KEYS = ["platform","accountId","ownerId","active","grantedScopes"];
+const APPROVAL_KEYS = ["ownerId","planSnapshot","planDigest","status","approvedAt","expiresAt","approvedBy"];
+const INPUT_KEYS = ["ownerId","actorId","plan","approval","accounts","now"];
+function hasOnlyDataKeys(value: unknown, allowed: string[]): boolean {
+  try {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return false;
+    return Reflect.ownKeys(value).every(key => {
+      if (typeof key !== "string" || !allowed.includes(key)) return false;
+      const d = Object.getOwnPropertyDescriptor(value, key);
+      return !!d && d.enumerable === true && Object.prototype.hasOwnProperty.call(d, "value");
+    });
+  } catch { return false; }
+}
+function isSafeDenseArray(value: unknown): value is unknown[] {
+  try {
+    if (!Array.isArray(value)) return false;
+    const keys = Reflect.ownKeys(value);
+    if (keys.some(key => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))) return false;
+    if (keys.length !== value.length + 1) return false;
+    for (let i=0;i<value.length;i++) {
+      const d=Object.getOwnPropertyDescriptor(value,String(i));
+      if (!d || d.enumerable !== true || !Object.prototype.hasOwnProperty.call(d,"value")) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+function isSafeApprovalInput(input: unknown): boolean {
+  if (!hasOnlyDataKeys(input, INPUT_KEYS)) return false;
+  const v=input as Record<string,unknown>;
+  if (!hasOnlyDataKeys(v.plan,PLAN_KEYS) || !isSafeDenseArray(v.accounts)) return false;
+  const p=v.plan as Record<string,unknown>;
+  if (!isSafeDenseArray(p.postingTimes) || !isSafeDenseArray(p.platforms) || !isSafeDenseArray(p.accounts)) return false;
+  if (!(p.accounts as unknown[]).every(a=>hasOnlyDataKeys(a,TARGET_KEYS))) return false;
+  if (!(v.accounts as unknown[]).every(a=>hasOnlyDataKeys(a,ACCOUNT_KEYS))) return false;
+  for (const a of v.accounts as Record<string,unknown>[]) if (!isSafeDenseArray(a.grantedScopes)) return false;
+  if (v.approval !== undefined && v.approval !== null && !hasOnlyDataKeys(v.approval,APPROVAL_KEYS)) return false;
+  return true;
+}
+
 function stable(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return "[" + value.map(stable).join(",") + "]";
