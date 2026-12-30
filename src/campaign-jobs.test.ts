@@ -166,6 +166,16 @@ describe("durable campaign job lifecycle", () => {
     expect(transitionCampaignJob(queued, accessorEvent as never)).toMatchObject({ok:false});
   });
 
+  it("does not invoke event accessors while validating the event type", () => {
+    let getterCalls = 0;
+    const event = Object.defineProperty({}, "type", {
+      enumerable: true,
+      get() { getterCalls++; return "cancel"; }
+    });
+    expect(transitionCampaignJob(queued, event as never)).toMatchObject({ok:false});
+    expect(getterCalls).toBe(0);
+  });
+
   it("rejects non-enumerable record and event fields", () => {
     const hiddenStatus = Object.defineProperty({...queued}, "status", {
       value: "queued", enumerable: false, configurable: true

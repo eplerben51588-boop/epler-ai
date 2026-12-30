@@ -90,7 +90,9 @@ function transitionCampaignJobUnsafe(
     "permanent-failure": ["type", "now", "errorCode"],
     cancel: ["type"]
   };
-  if (typeof event.type !== "string" || !eventKeys[event.type] || !hasOnlyKeys(event, eventKeys[event.type])) {
+  const allEventKeys = ["type", "now", "leaseMs", "retryDelayMs", "errorCode"];
+  if (!hasOnlyKeys(event, allEventKeys) || typeof event.type !== "string" ||
+      !eventKeys[event.type] || !hasOnlyKeys(event, eventKeys[event.type])) {
     return { ok: false, error: "Campaign job event contains unsupported fields or type." };
   }
   const next = { ...current };
