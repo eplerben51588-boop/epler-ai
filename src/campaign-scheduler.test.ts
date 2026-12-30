@@ -25,6 +25,10 @@ describe("campaign scheduler",()=>{
   expect(zonedTimeToUtc("2027-01-01","09:00","Asia/Manila")).toBe("2027-01-01T01:00:00.000Z");
   expect(zonedTimeToUtc("2027-01-01","09:00","UTC")).toBe("2027-01-01T09:00:00.000Z");
  });
+ it("preserves ISO years below 0100 during timezone conversion",()=>{
+  expect(zonedTimeToUtc("0001-01-01","09:00","UTC")).toBe("0001-01-01T09:00:00.000Z");
+  expect(zonedTimeToUtc("0099-12-31","23:30","UTC")).toBe("0099-12-31T23:30:00.000Z");
+ });
  it("rejects impossible local calendar dates in the timezone conversion helper",()=>{
   expect(()=>zonedTimeToUtc("2027-02-30","09:00","Asia/Manila")).toThrow(/calendar date/);
   expect(()=>zonedTimeToUtc("2027-13-01","09:00","UTC")).toThrow(/calendar date/);

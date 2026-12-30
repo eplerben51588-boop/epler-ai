@@ -71,8 +71,12 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
   const offsets = new Set<number>();
   for (const sample of [target - 36 * 60 * 60 * 1000, target, target + 36 * 60 * 60 * 1000]) {
     const parts = localParts(sample);
-    const represented = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-    offsets.add(represented - sample);
+    // Date.UTC remaps years 0000–0099 to 1900–1999. Build the
+    // represented wall-clock value with setUTCFullYear to preserve the year.
+    const representedDate = new Date(0);
+    representedDate.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+    representedDate.setUTCHours(parts.hour, parts.minute, 0, 0);
+    offsets.add(representedDate.getTime() - sample);
   }
   const candidates = [...offsets]
     .map(offset => target - offset)
