@@ -82,7 +82,8 @@ function isValidSocialPostRecord(value: unknown): value is SocialPostRecord {
 }
 
 function isValidSocialPostEvent(value: unknown): value is SocialPostEvent {
-  if (!isPlainRecord(value) || typeof value.type !== "string") return false;
+  if (!isPlainRecord(value) || !hasOnlyKeys(value, ["type", "platformPostId", "permalink"]) ||
+      typeof value.type !== "string") return false;
   switch (value.type) {
     case "mark-ready":
     case "begin-publish":
