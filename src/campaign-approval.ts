@@ -69,9 +69,20 @@ function stable(value: unknown): string {
   const obj = value as Record<string, unknown>;
   return "{" + Object.keys(obj).sort().map(k => JSON.stringify(k) + ":" + stable(obj[k])).join(",") + "}";
 }
+function isSafeCampaignApprovalPlan(value: unknown): value is CampaignApprovalPlan {
+  if (!hasOnlyDataKeys(value, PLAN_KEYS)) return false;
+  const plan = value as Record<string, unknown>;
+  if (!isSafeDenseArray(plan.postingTimes) || !isSafeDenseArray(plan.platforms) ||
+      !isSafeDenseArray(plan.accounts)) return false;
+  return (plan.accounts as unknown[]).every(account =>
+    hasOnlyDataKeys(account, TARGET_KEYS) &&
+    Object.prototype.hasOwnProperty.call(account, "platform") &&
+    Object.prototype.hasOwnProperty.call(account, "accountId"));
+}
+
 export function canonicalCampaignApprovalSnapshot(plan: CampaignApprovalPlan): string {
-  if (!plan || typeof plan !== "object" || Array.isArray(plan))
-    throw new TypeError("Campaign approval plan must be an object.");
+  if (!isSafeCampaignApprovalPlan(plan))
+    throw new TypeError("Campaign approval plan must contain only safe, enumerable data properties and dense arrays.");
   if (plan.nicheWasAutoSelected !== undefined && typeof plan.nicheWasAutoSelected !== "boolean")
     throw new TypeError("Campaign automatic-niche selection flag must be a boolean.");
   const normalized = {
