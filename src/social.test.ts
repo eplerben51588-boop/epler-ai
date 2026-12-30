@@ -75,6 +75,30 @@ describe("social publishing safety state machine", () => {
     }
   });
 
+  it("rejects symbol, hidden, accessor-backed, and hostile proxy records without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorRecord = { status: "planned", mediaCleanupStatus: "retained" } as Record<string, unknown>;
+    Object.defineProperty(accessorRecord, "status", { enumerable: true, get() { getterCalls++; return "planned"; } });
+    const hiddenRecord = { status: "planned", mediaCleanupStatus: "retained" };
+    Object.defineProperty(hiddenRecord, "hidden", { enumerable: false, value: true });
+    const symbolRecord = { status: "planned", mediaCleanupStatus: "retained", [Symbol("extra")]: true };
+    const hostileProxy = new Proxy({}, { ownKeys() { throw new Error("blocked"); } });
+    for (const record of [accessorRecord, hiddenRecord, symbolRecord, hostileProxy]) {
+      expect(transitionSocialPost(record as never, { type: "mark-ready" }).ok).toBe(false);
+    }
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed and symbol-bearing events without invoking getters", () => {
+    let getterCalls = 0;
+    const event = { type: "mark-failed" } as Record<string, unknown>;
+    Object.defineProperty(event, "type", { enumerable: true, get() { getterCalls++; return "mark-failed"; } });
+    const symbolEvent = { type: "mark-failed", [Symbol("extra")]: true };
+    expect(transitionSocialPost(publishingRecord(), event as never).ok).toBe(false);
+    expect(transitionSocialPost(publishingRecord(), symbolEvent as never).ok).toBe(false);
+    expect(getterCalls).toBe(0);
+  });
+
   it("clears stale publication metadata when a failed post is retried", () => {
     const failed: SocialPostRecord = { status: "failed", mediaCleanupStatus: "retained" };
     const ready = transitionSocialPost(failed, { type: "mark-ready" });
