@@ -1,5 +1,7 @@
 import type { CampaignApprovalPlan, ApprovalPlatform } from "./campaign-approval";
 
+class CampaignScheduleValidationError extends Error {}
+
 export interface ScheduledCampaignAccount {
   platform: ApprovalPlatform;
   accountId: string;
@@ -35,7 +37,7 @@ function addDays(date: string, count: number): string {
 /** Convert a wall-clock time in an IANA timezone to an unambiguous UTC instant. */
 export function zonedTimeToUtc(date: string, time: string, timeZone: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    throw new Error("Invalid local campaign date or posting time.");
+    throw new CampaignScheduleValidationError("Invalid local campaign date or posting time.");
   }
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
@@ -45,7 +47,7 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
   calendarDate.setUTCHours(hour, minute, 0, 0);
   if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 ||
       calendarDate.getUTCDate() !== day) {
-    throw new Error("Invalid local campaign calendar date.");
+    throw new CampaignScheduleValidationError("Invalid local campaign calendar date.");
   }
   const target = calendarDate.getTime();
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -77,10 +79,10 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
   const uniqueCandidates = [...new Set(candidates)];
 
   if (uniqueCandidates.length === 0) {
-    throw new Error("A requested posting time does not exist in the selected timezone because of a clock transition.");
+    throw new CampaignScheduleValidationError("A requested posting time does not exist in the selected timezone because of a clock transition.");
   }
   if (uniqueCandidates.length > 1) {
-    throw new Error("A requested posting time is ambiguous in the selected timezone because the clock repeats.");
+    throw new CampaignScheduleValidationError("A requested posting time is ambiguous in the selected timezone because the clock repeats.");
   }
   return new Date(uniqueCandidates[0]).toISOString();
 }
@@ -163,7 +165,7 @@ function buildCampaignScheduleUnchecked(
       new Set(plan.platforms).size !== plan.platforms.length ||
       !Number.isSafeInteger(startDay) || startDay < 1 ||
       !Number.isSafeInteger(maxDays) || maxDays < 1 || maxDays > 30) {
-    throw new Error("Campaign schedule must contain a valid identity, strict account records, three unique daily posting slots, supported platforms, and a bounded page.");
+    throw new CampaignScheduleValidationError("Campaign schedule must contain a valid identity, strict account records, three unique daily posting slots, supported platforms, and a bounded page.");
   }
   const validDate = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -171,24 +173,24 @@ function buildCampaignScheduleUnchecked(
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
   if (!validDate(plan.startDate) || !validDate(plan.endDateInclusive)) {
-    throw new Error("Campaign dates must be valid calendar dates.");
+    throw new CampaignScheduleValidationError("Campaign dates must be valid calendar dates.");
   }
   const start = Date.parse(plan.startDate + "T00:00:00Z");
   const end = Date.parse(plan.endDateInclusive + "T00:00:00Z");
   if (end < start || Math.floor((end - start) / 86400000 + 1) * 3 !== plan.totalVideos) {
-    throw new Error("Campaign dates and total video count do not match.");
+    throw new CampaignScheduleValidationError("Campaign dates and total video count do not match.");
   }
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: plan.timeZone }).format(new Date(0));
   } catch {
-    throw new Error("Campaign timezone must be a valid IANA timezone.");
+    throw new CampaignScheduleValidationError("Campaign timezone must be a valid IANA timezone.");
   }
   const approvedAccounts = new Map<ApprovalPlatform, string>();
   for (const approved of plan.accounts) {
     if (!approved || typeof approved !== "object" || !allowedPlatforms.has(approved.platform) ||
         typeof approved.accountId !== "string" || !approved.accountId.trim() ||
         approvedAccounts.has(approved.platform)) {
-      throw new Error("Approved campaign accounts must have one unambiguous account per platform.");
+      throw new CampaignScheduleValidationError("Approved campaign accounts must have one unambiguous account per platform.");
     }
     approvedAccounts.set(approved.platform, approved.accountId);
   }
@@ -198,24 +200,24 @@ function buildCampaignScheduleUnchecked(
         typeof account.accountId !== "string" || !account.accountId.trim() ||
         typeof account.connectionId !== "string" || !account.connectionId.trim() ||
         accountMap.has(account.platform)) {
-      throw new Error("Each selected platform must map to exactly one unique authorized account and connection.");
+      throw new CampaignScheduleValidationError("Each selected platform must map to exactly one unique authorized account and connection.");
     }
     accountMap.set(account.platform, account);
   }
   for (const platform of plan.platforms) {
     const account = accountMap.get(platform);
     if (!account || approvedAccounts.get(platform) !== account.accountId) {
-      throw new Error("Every selected platform must use the exact account recorded in the approved campaign plan.");
+      throw new CampaignScheduleValidationError("Every selected platform must use the exact account recorded in the approved campaign plan.");
     }
   }
   if (accountMap.size !== plan.platforms.length || approvedAccounts.size !== plan.platforms.length ||
       [...approvedAccounts.keys()].some(platform => !plan.platforms.includes(platform))) {
-    throw new Error("Scheduled accounts must match the approved platform and account selection exactly.");
+    throw new CampaignScheduleValidationError("Scheduled accounts must match the approved platform and account selection exactly.");
   }
   const posts: ScheduledCampaignPost[] = [];
   const generationJobs: ScheduledGenerationJob[] = [];
   const days = Math.floor((end - start) / 86400000) + 1;
-  if (startDay > days) throw new Error("Campaign schedule page starts after the campaign end date.");
+  if (startDay > days) throw new CampaignScheduleValidationError("Campaign schedule page starts after the campaign end date.");
   for (let day = startDay; day <= Math.min(days, startDay + maxDays - 1); day++) {
     const date = addDays(plan.startDate, day - 1);
     for (let video = 1; video <= 3; video++) {
@@ -246,7 +248,8 @@ export function buildCampaignSchedule(
 ): CampaignSchedule {
   try {
     return buildCampaignScheduleUnchecked(plan, accounts, startDay, maxDays);
-  } catch {
+  } catch (error) {
+    if (error instanceof CampaignScheduleValidationError) throw error;
     throw new Error("Campaign schedule input is malformed or could not be safely inspected.");
   }
 }
