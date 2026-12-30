@@ -56,7 +56,7 @@ export async function validateCampaignApproval(input: {
   approval?: CampaignApproval; accounts: AuthorizedSocialAccount[]; now?: number;
 }): Promise<ApprovalCheck> {
   const reject = (reason: string): ApprovalCheck => ({ ok:false, reason });
-  if (!input || typeof input !== "object") return reject("Campaign approval input is malformed.");
+  if (!isSafeApprovalInput(input)) return reject("Campaign approval input contains malformed, hidden, accessor-backed, or unsupported data.");
   const { ownerId, actorId, plan, approval } = input;
   if (typeof ownerId !== "string" || !ownerId || typeof actorId !== "string" || !actorId || ownerId !== actorId)
     return reject("Authenticated actor does not own this campaign.");
