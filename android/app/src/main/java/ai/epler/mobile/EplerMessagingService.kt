@@ -29,7 +29,7 @@ class EplerMessagingService : FirebaseMessagingService() {
         val alertId = message.data["alertId"] ?: return
         if (!alertId.matches(Regex("^[A-Za-z0-9_-]{1,96}$"))) return
         fun safeText(value: String?, fallback: String, maxLength: Int): String {
-            val cleaned = value.orEmpty().filter { it == '\\n' || it == '\\t' || it.code >= 0x20 && it.code != 0x7f }
+            val cleaned = value.orEmpty().filter { it == '\n' || it == '\t' || it.code >= 0x20 && it.code != 0x7f }
                 .trim().take(maxLength)
             return cleaned.ifBlank { fallback }
         }
