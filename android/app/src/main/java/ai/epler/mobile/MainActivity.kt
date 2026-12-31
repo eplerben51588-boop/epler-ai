@@ -237,7 +237,9 @@ class MainActivity : Activity() {
             .remove("fcm_token")
             .apply()
         cancelActiveMarketAlerts()
-        FirebaseMessaging.getInstance().deleteToken()
+        if (EplerFirebase.app(this) != null) {
+            FirebaseMessaging.getInstance().deleteToken()
+        }
     }
 
     private fun fetchPushToken() {
