@@ -246,7 +246,19 @@ class MainActivity : Activity() {
     }
 
     private fun openExternalUri(uri: Uri): Boolean {
-        if (uri.scheme !in setOf("https", "mailto", "tel")) return false
+        // Keep external intents deliberately narrow. Reject oversized or control-
+        // character URLs, credential-bearing HTTPS links, and malformed contact links.
+        val raw = uri.toString()
+        if (raw.length > 2048 || raw.any { it.code < 0x20 || it.code == 0x7f }) return false
+        val safe = when (uri.scheme?.lowercase()) {
+            "https" -> !uri.host.isNullOrBlank() && uri.userInfo == null &&
+                uri.port in -1..65535 && uri.encodedPath?.startsWith("//") != true
+            "mailto", "tel" -> uri.encodedAuthority == null &&
+                !uri.schemeSpecificPart.isNullOrBlank() &&
+                uri.schemeSpecificPart.length <= 512
+            else -> false
+        }
+        if (!safe) return false
         return try {
             val intent = Intent(Intent.ACTION_VIEW, uri)
             if (intent.resolveActivity(packageManager) == null) false
