@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             publishPushResult(null, "Market alerts are not enabled on this device.")
             return
         }
-        FirebaseMessaging.getInstance().token
+        FirebaseMessaging.getInstance(app).token
             .addOnSuccessListener { token ->
                 // Sign-out or opt-out may have happened while the token request was in flight.
                 if (preferences.getBoolean("push_enabled", false)) {
