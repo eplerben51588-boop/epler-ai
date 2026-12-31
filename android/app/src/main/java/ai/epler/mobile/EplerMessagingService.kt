@@ -24,8 +24,18 @@ class EplerMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val title = message.data["title"]?.take(120) ?: "EPLER AI market alert"
-        val body = message.data["body"]?.take(240) ?: "A new market opportunity alert is available."
+        // Push is an informational alert channel only. Ignore arbitrary data
+        // payloads and never interpret a notification as an instruction/action.
+        if (message.data["type"] != "market_opportunity") return
+        val alertId = message.data["alertId"] ?: return
+        if (!alertId.matches(Regex("^[A-Za-z0-9_-]{1,96}$"))) return
+        fun safeText(value: String?, fallback: String, maxLength: Int): String {
+            val cleaned = value.orEmpty().filter { it == '\\n' || it == '\\t' || it.code >= 0x20 && it.code != 0x7f }
+                .trim().take(maxLength)
+            return cleaned.ifBlank { fallback }
+        }
+        val title = safeText(message.data["title"], "EPLER AI market alert", 120)
+        val body = safeText(message.data["body"], "A new market opportunity alert is available.", 240)
         val channelId = "epler-market-opportunities"
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -35,10 +45,10 @@ class EplerMessagingService : FirebaseMessagingService() {
         }
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra("epler_alert_id", message.data["alertId"])
+            putExtra("epler_alert_id", alertId)
         }
         val pending = launch?.let {
-            PendingIntent.getActivity(this, (message.data["alertId"] ?: title).hashCode(),
+            PendingIntent.getActivity(this, alertId.hashCode(),
                 it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val notification = Notification.Builder(this, channelId)
@@ -50,6 +60,6 @@ class EplerMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        manager.notify((message.data["alertId"] ?: title).hashCode(), notification)
+        manager.notify(alertId.hashCode(), notification)
     }
 }
