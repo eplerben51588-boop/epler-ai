@@ -36,5 +36,8 @@
   },
   "dependencies": {
     "pdfjs-serverless": "2.1.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }
