@@ -323,9 +323,7 @@ class MainActivity : Activity() {
                 .putBoolean("push_enabled", false)
                 .remove("fcm_token")
                 .apply()
-            EplerFirebase.app(this@MainActivity)?.let { app ->
-                FirebaseMessaging.getInstance(app).deleteToken()
-            }
+            FirebaseMessaging.getInstance().deleteToken()
             return true
         }
 
