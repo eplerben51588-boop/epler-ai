@@ -62,6 +62,8 @@ class MainActivity : Activity() {
             !trustedOrigin.host.isNullOrBlank() &&
             trustedOrigin.userInfo == null &&
             uri.scheme == "https" &&
+            uri.userInfo == null &&
+            !uri.host.isNullOrBlank() &&
             uri.host == trustedOrigin.host &&
             uri.port == trustedOrigin.port
     }
