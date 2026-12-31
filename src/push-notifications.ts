@@ -7,6 +7,18 @@ type GoogleToken={access_token:string;expires_in:number;token_type:string};
 export const PUSH_DELIVERY_SELECT_SQL = "SELECT d.alert_id,d.device_token,a.owner_id,d.status,d.attempts,a.market,a.symbol,a.direction,a.score,a.reference_price,a.created_at FROM market_alert_push_deliveries d JOIN market_alert_events a ON a.alert_id=d.alert_id JOIN market_alert_push_devices p ON p.device_token=d.device_token AND p.owner_id=a.owner_id WHERE d.status='pending' AND d.next_attempt_at<=? AND a.created_at>=? ORDER BY d.next_attempt_at LIMIT 30";
 export const PUSH_DELIVERY_PRUNE_SQL = "DELETE FROM market_alert_push_deliveries WHERE status='pending' AND NOT EXISTS (SELECT 1 FROM market_alert_events a JOIN market_alert_push_devices p ON p.device_token=market_alert_push_deliveries.device_token AND p.owner_id=a.owner_id WHERE a.alert_id=market_alert_push_deliveries.alert_id)";
 export const DELETE_INVALID_TOKEN_SQL = "DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?";
+export function buildMarketAlertPushData(row: Pick<DeliveryRow, "alert_id" | "market" | "symbol" | "direction" | "score">): Record<string,string> {
+ return {
+  type: "market_opportunity",
+  title: "EPLER AI · " + (row.direction === "buy_watch" ? "BUY WATCH" : "SELL WATCH"),
+  body: row.symbol + " · " + row.score + "/100 setup score · Review the evidence and risk. No trade was placed.",
+  alertId: row.alert_id,
+  symbol: row.symbol,
+  direction: row.direction,
+  score: String(row.score),
+  market: row.market
+ };
+}
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
 async function readPushRequestBody(request:Request):Promise<{ok:true;body:Record<string,unknown>}|{ok:false;status:400|413}>{
  const declared=request.headers.get("content-length");
@@ -100,12 +112,10 @@ export async function processMarketAlertPushDeliveries(env:Env,now=new Date()):P
  let sent=0,failed=0,pending=0,accessToken:string;
  try{accessToken=await googleAccessToken(env)}catch{return{sent:0,failed:0,pending:(due.results||[]).length}}
  for(const row of due.results||[]){
-  const title=row.direction==="buy_watch"?"BUY WATCH":"SELL WATCH";
-  const body=row.symbol+" · "+row.score+"/100 setup score · Review the evidence and risk. No trade was placed.";
   try{
    const response=await fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(env.FCM_PROJECT_ID)+"/messages:send",{
     method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},
-    body:JSON.stringify({message:{token:row.device_token,data:{title:"EPLER AI · "+title,body,alertId:row.alert_id,symbol:row.symbol,direction:row.direction,score:String(row.score),market:row.market},android:{priority:"HIGH",ttl:"86400s"}}})
+    body:JSON.stringify({message:{token:row.device_token,data:buildMarketAlertPushData(row),android:{priority:"HIGH",ttl:"86400s"}}})
    });
    if(response.ok){
     await env.MEDIA_DB.prepare("UPDATE market_alert_push_deliveries SET status='sent',sent_at=?,attempts=attempts+1,last_error=NULL WHERE alert_id=? AND device_token=? AND status='pending'")

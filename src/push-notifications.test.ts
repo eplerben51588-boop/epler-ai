@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, processMarketAlertPushDeliveries, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL, DELETE_INVALID_TOKEN_SQL } from "./push-notifications";
+import { buildMarketAlertPushData, handlePushNotificationRoutes, isUnregisteredFirebaseToken, isValidFirebaseRegistrationToken, processMarketAlertPushDeliveries, PUSH_DELIVERY_PRUNE_SQL, PUSH_DELIVERY_SELECT_SQL, DELETE_INVALID_TOKEN_SQL } from "./push-notifications";
+
+describe("safe Android market alert payload",()=>{
+  it("marks the notification as an informational market alert and explicitly says no trade was placed",()=>{
+    const payload=buildMarketAlertPushData({
+      alert_id:"alert-1",market:"crypto",symbol:"BTC/USD",direction:"buy_watch",score:87
+    });
+    expect(payload.type).toBe("market_opportunity");
+    expect(payload.alertId).toBe("alert-1");
+    expect(payload.title).toContain("BUY WATCH");
+    expect(payload.body).toContain("No trade was placed.");
+    expect(payload.direction).toBe("buy_watch");
+  });
+  it("uses a bounded, known watch label for non-buy alert directions",()=>{
+    const payload=buildMarketAlertPushData({
+      alert_id:"alert-2",market:"forex",symbol:"EUR/USD",direction:"sell_watch",score:61
+    });
+    expect(payload.title).toContain("SELL WATCH");
+    expect(payload.type).toBe("market_opportunity");
+  });
+});
 
 describe("Firebase registration token validation",()=>{
   it("accepts a plausible bounded Firebase token",()=>{
