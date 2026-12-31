@@ -245,10 +245,17 @@ class MainActivity : Activity() {
     }
 
     private fun requestPushRegistration() {
+        val preferences = getSharedPreferences("epler-push", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            // Keep registration disabled until Android has explicitly granted the
+            // notification permission. A token refresh during the prompt must not
+            // silently register a device the user has not approved.
+            preferences.edit().putBoolean("push_enable_pending", true).apply()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), pushPermissionRequest)
         } else {
+            preferences.edit().putBoolean("push_enabled", true)
+                .remove("push_enable_pending").apply()
             fetchPushToken()
         }
     }
@@ -321,6 +328,7 @@ class MainActivity : Activity() {
             // silently re-register this device after sign-out or opt-out.
             getSharedPreferences("epler-push", MODE_PRIVATE).edit()
                 .putBoolean("push_enabled", false)
+                .remove("push_enable_pending")
                 .remove("fcm_token")
                 .apply()
             FirebaseMessaging.getInstance().deleteToken()
@@ -330,7 +338,6 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun requestMarketAlertPush(): Boolean {
             if (!isTrustedPage()) return false
-            getSharedPreferences("epler-push", MODE_PRIVATE).edit().putBoolean("push_enabled", true).apply()
             runOnUiThread { requestPushRegistration() }
             return true
         }
@@ -596,8 +603,17 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == pushPermissionRequest) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchPushToken()
-            else publishPushResult(null, "Android notification permission was not granted.")
+            val preferences = getSharedPreferences("epler-push", MODE_PRIVATE)
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+                preferences.getBoolean("push_enable_pending", false)) {
+                preferences.edit().putBoolean("push_enabled", true)
+                    .remove("push_enable_pending").apply()
+                fetchPushToken()
+            } else {
+                preferences.edit().putBoolean("push_enabled", false)
+                    .remove("push_enable_pending").remove("fcm_token").apply()
+                publishPushResult(null, "Android notification permission was not granted.")
+            }
         } else if (requestCode == nativeMicPermissionRequest) {
             val languageTag = pendingOnDeviceLanguage
             pendingOnDeviceLanguage = null
