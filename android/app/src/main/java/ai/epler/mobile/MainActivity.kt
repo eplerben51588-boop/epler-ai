@@ -1,6 +1,7 @@
 package ai.epler.mobile
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -222,6 +223,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun cancelActiveMarketAlerts() {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.activeNotifications
+            .filter { it.notification.channelId == "epler-market-opportunities" }
+            .forEach { manager.cancel(it.tag, it.id) }
+    }
+
+    private fun disableLocalMarketAlerts() {
+        getSharedPreferences("epler-push", MODE_PRIVATE).edit()
+            .putBoolean("push_enabled", false)
+            .remove("push_enable_pending")
+            .remove("fcm_token")
+            .apply()
+        cancelActiveMarketAlerts()
+        FirebaseMessaging.getInstance().deleteToken()
+    }
+
     private fun fetchPushToken() {
         val app = EplerFirebase.app(this)
         if (app == null) {
@@ -326,12 +344,7 @@ class MainActivity : Activity() {
             if (!isTrustedPage()) return false
             // Disable first so a racing token callback or onNewToken event cannot
             // silently re-register this device after sign-out or opt-out.
-            getSharedPreferences("epler-push", MODE_PRIVATE).edit()
-                .putBoolean("push_enabled", false)
-                .remove("push_enable_pending")
-                .remove("fcm_token")
-                .apply()
-            FirebaseMessaging.getInstance().deleteToken()
+            disableLocalMarketAlerts()
             return true
         }
 
@@ -615,8 +628,7 @@ class MainActivity : Activity() {
                     .remove("push_enable_pending").apply()
                 fetchPushToken()
             } else {
-                preferences.edit().putBoolean("push_enabled", false)
-                    .remove("push_enable_pending").remove("fcm_token").apply()
+                disableLocalMarketAlerts()
                 publishPushResult(null, "Android notification permission was not granted.")
             }
         } else if (requestCode == nativeMicPermissionRequest) {
