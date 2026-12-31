@@ -559,6 +559,11 @@ class MainActivity : Activity() {
                     filePathCallback: android.webkit.ValueCallback<Array<Uri>>,
                     fileChooserParams: FileChooserParams
                 ): Boolean {
+                    // Native document selection is exposed only to the trusted EPLER page.
+                    if (!isTrustedPage() || view !== webView) {
+                        filePathCallback.onReceiveValue(null)
+                        return true
+                    }
                     pendingFileChooser?.onReceiveValue(null)
                     pendingFileChooser = filePathCallback
                     return try {
@@ -653,14 +658,17 @@ class MainActivity : Activity() {
                 }
             }
         } else if (requestCode == filePicker) {
-            val results = if (resultCode == RESULT_OK && data != null) {
+            val selected = if (resultCode == RESULT_OK && data != null && isTrustedPage()) {
                 val clip = data.clipData
                 when {
-                    clip != null -> Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                    clip != null -> Array(clip.itemCount.coerceAtMost(10)) { i -> clip.getItemAt(i).uri }
                     data.data != null -> arrayOf(data.data!!)
-                    else -> null
+                    else -> emptyArray()
                 }
-            } else null
+            } else emptyArray()
+            // Only system content URIs are handed to the WebView; cap multi-select.
+            val results = selected.filter { it.scheme == "content" }.take(10)
+                .toTypedArray().takeIf { it.isNotEmpty() }
             pendingFileChooser?.onReceiveValue(results)
             pendingFileChooser = null
         }
