@@ -19,6 +19,12 @@ export function buildMarketAlertPushData(row: Pick<DeliveryRow, "alert_id" | "ma
   market: row.market
  };
 }
+function isExactTokenRequestBody(body:Record<string,unknown>):boolean {
+ const keys=Object.keys(body);
+ return keys.length===1 && keys[0]==="token" &&
+  Object.getOwnPropertyDescriptor(body,"token")?.enumerable===true &&
+  Object.prototype.hasOwnProperty.call(body,"token");
+}
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
 async function readPushRequestBody(request:Request):Promise<{ok:true;body:Record<string,unknown>}|{ok:false;status:400|413}>{
  const declared=request.headers.get("content-length");
@@ -75,6 +81,7 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
  if(request.method==="POST"){
   const parsed=await readPushRequestBody(request);
   if(!parsed.ok)return json({error:parsed.status===413?"Request too large.":"Request body must be a JSON object."},parsed.status);
+  if(!isExactTokenRequestBody(parsed.body))return json({error:"Only the device token field is accepted."},400);
   const token=typeof parsed.body.token==="string"?parsed.body.token.trim():"";
   if(!isValidFirebaseRegistrationToken(token))return json({error:"Invalid Firebase device token."},400);
   const now=new Date().toISOString();
@@ -92,6 +99,7 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
  if(request.method==="DELETE"){
   const parsed=await readPushRequestBody(request);
   if(!parsed.ok)return json({error:parsed.status===413?"Request too large.":"Request body must be a JSON object."},parsed.status);
+  if(!isExactTokenRequestBody(parsed.body))return json({error:"Only the device token field is accepted."},400);
   const token=typeof parsed.body.token==="string"?parsed.body.token.trim():"";
   if(!token||token.length>4096)return json({error:"Provide the registered device token."},400);
   const result=await env.MEDIA_DB.prepare(DELETE_INVALID_TOKEN_SQL).bind(token,session.ownerId).run();

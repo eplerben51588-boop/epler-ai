@@ -109,6 +109,23 @@ describe("owner-safe device token registration",()=> {
     expect(batches).toHaveLength(0);
   });
 
+  it("rejects unexpected request fields before registration or deletion writes",async()=>{
+    const token="f".repeat(160);
+    const {db,batches}=registrationDb("owner-1");
+    const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
+    const post=new Request("https://epler.example/api/market-alerts/push-token",{
+      method:"POST",headers,body:JSON.stringify({token,ownerId:"attacker"})
+    });
+    const postResponse=await handlePushNotificationRoutes(post,{MEDIA_DB:db} as unknown as Env,new URL(post.url));
+    expect(postResponse.status).toBe(400);
+    const del=new Request("https://epler.example/api/market-alerts/push-token",{
+      method:"DELETE",headers,body:JSON.stringify({token,ownerId:"attacker"})
+    });
+    const deleteResponse=await handlePushNotificationRoutes(del,{MEDIA_DB:db} as unknown as Env,new URL(del.url));
+    expect(deleteResponse.status).toBe(400);
+    expect(batches).toHaveLength(0);
+  });
+
   it("rejects JSON primitives and arrays without attempting property access",async()=>{
     const {db,batches}=registrationDb("owner-1");
     const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
