@@ -2,6 +2,9 @@ name: EPLER AI Preview Deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - epler-ai-foundation
 
 permissions:
   contents: read
@@ -12,6 +15,9 @@ concurrency:
 
 jobs:
   deploy-preview:
+    # Push-triggered deployment is opt-in through an explicit [preview] commit.
+    # Routine development commits never deploy; production has a separate workflow.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[preview]')
     runs-on: ubuntu-latest
     steps:
       - name: Check out development branch
