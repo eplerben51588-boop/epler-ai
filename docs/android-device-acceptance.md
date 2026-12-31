@@ -31,6 +31,20 @@ This checklist is for the owner-operated TECNO Camon 50 Ultra acceptance pass. A
 - [ ] Observe idle, listening, thinking, and speaking states; record any missing or stuck expression.
 - [ ] Confirm reduced-motion settings do not cause excessive animation.
 
+## Market alert push and permission revocation
+
+- [ ] Build from a commit with all four Android FCM values configured; confirm a build with all values absent still launches but reports that Firebase is not configured.
+- [ ] Before opt-in, confirm no device token is stored or registered with the Worker.
+- [ ] On Android 13+, deny notification permission; confirm the app reports that alerts remain disabled and no token is registered.
+- [ ] Grant notification permission and explicitly enable Market Alerts; confirm the device is registered to the currently signed-in owner.
+- [ ] Send a harmless test alert and confirm it appears only while opt-in and Android notification permission are both active.
+- [ ] Revoke notification permission in Android Settings, return to EPLER AI, and confirm local opt-in is disabled and existing market-alert notifications are cleared.
+- [ ] With connectivity available, confirm the app sends a token-scoped DELETE using the authenticated session. If offline or signed out, confirm the pending unregister is retained and retried only from the trusted EPLER page.
+- [ ] Sign out and sign in as a different owner; confirm the previous owner's pending deliveries are not shown to the new owner and a new registration is owner-scoped.
+- [ ] Confirm push content is informational only and cannot trigger trades, transfers, withdrawals, or other account actions.
+
+A CI APK build and emulator launch do not prove live Firebase delivery. Record live push delivery as **not tested** until the Firebase Android values, Worker sender secrets, target D1 migration, and physical-device/background acceptance pass are all complete.
+
 ## Floating overlay
 
 - [ ] Open the floating assistant and grant Android's display-over-other-apps permission only after the OS explains the permission.
