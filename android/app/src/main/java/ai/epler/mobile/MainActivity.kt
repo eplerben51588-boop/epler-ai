@@ -228,10 +228,18 @@ class MainActivity : Activity() {
             publishPushResult(null, "Firebase is not configured for this Android build yet.")
             return
         }
+        val preferences = getSharedPreferences("epler-push", MODE_PRIVATE)
+        if (!preferences.getBoolean("push_enabled", false)) {
+            publishPushResult(null, "Market alerts are not enabled on this device.")
+            return
+        }
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
-                getSharedPreferences("epler-push", MODE_PRIVATE).edit().putString("fcm_token", token).apply()
-                publishPushResult(token)
+                // Sign-out or opt-out may have happened while the token request was in flight.
+                if (preferences.getBoolean("push_enabled", false)) {
+                    preferences.edit().putString("fcm_token", token).apply()
+                    publishPushResult(token)
+                }
             }
             .addOnFailureListener { publishPushResult(null, "Could not register this device with Firebase.") }
     }
@@ -309,13 +317,22 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun clearStoredPushToken(): Boolean {
             if (!isTrustedPage()) return false
-            getSharedPreferences("epler-push", MODE_PRIVATE).edit().remove("fcm_token").apply()
+            // Disable first so a racing token callback or onNewToken event cannot
+            // silently re-register this device after sign-out or opt-out.
+            getSharedPreferences("epler-push", MODE_PRIVATE).edit()
+                .putBoolean("push_enabled", false)
+                .remove("fcm_token")
+                .apply()
+            EplerFirebase.app(this@MainActivity)?.let { app ->
+                FirebaseMessaging.getInstance(app).deleteToken()
+            }
             return true
         }
 
         @JavascriptInterface
         fun requestMarketAlertPush(): Boolean {
             if (!isTrustedPage()) return false
+            getSharedPreferences("epler-push", MODE_PRIVATE).edit().putBoolean("push_enabled", true).apply()
             runOnUiThread { requestPushRegistration() }
             return true
         }

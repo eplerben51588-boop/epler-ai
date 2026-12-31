@@ -12,10 +12,9 @@ import com.google.firebase.messaging.RemoteMessage
 
 class EplerMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        getSharedPreferences("epler-push", Context.MODE_PRIVATE)
-            .edit()
-            .putString("fcm_token", token)
-            .apply()
+        val preferences = getSharedPreferences("epler-push", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("push_enabled", false)) return
+        preferences.edit().putString("fcm_token", token).apply()
         // If EPLER is open, immediately refresh the owner-scoped server registration.
         // If it is closed, MainActivity will publish the stored token on the next launch.
         sendBroadcast(Intent(MainActivity.ACTION_PUSH_TOKEN_UPDATED)
