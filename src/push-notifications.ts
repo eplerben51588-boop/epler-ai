@@ -8,6 +8,19 @@ export const PUSH_DELIVERY_SELECT_SQL = "SELECT d.alert_id,d.device_token,a.owne
 export const PUSH_DELIVERY_PRUNE_SQL = "DELETE FROM market_alert_push_deliveries WHERE status='pending' AND NOT EXISTS (SELECT 1 FROM market_alert_events a JOIN market_alert_push_devices p ON p.device_token=market_alert_push_deliveries.device_token AND p.owner_id=a.owner_id WHERE a.alert_id=market_alert_push_deliveries.alert_id)";
 export const DELETE_INVALID_TOKEN_SQL = "DELETE FROM market_alert_push_devices WHERE device_token=? AND owner_id=?";
 export function isValidFirebaseRegistrationToken(value:string):boolean{return value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value)}
+async function readPushRequestBody(request:Request):Promise<{ok:true;body:Record<string,unknown>}|{ok:false;status:400|413}>{
+ const declared=request.headers.get("content-length");
+ if(declared!==null&&/^\d+$/.test(declared)&&Number(declared)>8192)return{ok:false,status:413};
+ let raw:string;
+ try{raw=await request.text()}catch{return{ok:false,status:400}}
+ if(new TextEncoder().encode(raw).byteLength>8192)return{ok:false,status:413};
+ let parsed:unknown;
+ try{parsed=JSON.parse(raw)}catch{return{ok:false,status:400}}
+ if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return{ok:false,status:400};
+ const prototype=Object.getPrototypeOf(parsed);
+ if(prototype!==Object.prototype&&prototype!==null)return{ok:false,status:400};
+ return{ok:true,body:parsed as Record<string,unknown>};
+}
 export function isUnregisteredFirebaseToken(status:number,responseBody:string):boolean{
  if(status!==400&&status!==404)return false;
  try{
@@ -48,9 +61,9 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
  if(origin.protocol!=="https:"||request.headers.get("origin")!==origin.origin)return json({error:"Same-origin HTTPS request required."},403);
  const session=await requireSessionOwner(request,env);if(session instanceof Response)return session;
  if(request.method==="POST"){
-  const raw=await request.text();if(raw.length>8192)return json({error:"Request too large."},413);
-  let body:Record<string,unknown>;try{body=JSON.parse(raw) as Record<string,unknown>}catch{return json({error:"Invalid JSON."},400)}
-  const token=typeof body.token==="string"?body.token.trim():"";
+  const parsed=await readPushRequestBody(request);
+  if(!parsed.ok)return json({error:parsed.status===413?"Request too large.":"Request body must be a JSON object."},parsed.status);
+  const token=typeof parsed.body.token==="string"?parsed.body.token.trim():"";
   if(!isValidFirebaseRegistrationToken(token))return json({error:"Invalid Firebase device token."},400);
   const now=new Date().toISOString();
   // A device token is globally unique. If a device signs into a different owner,
@@ -65,9 +78,9 @@ export async function handlePushNotificationRoutes(request:Request,env:Env,url:U
   return json({registered:true,platform:"android",deliveryConfigured:!!(env.FCM_PROJECT_ID&&env.FCM_CLIENT_EMAIL&&env.FCM_PRIVATE_KEY),note:"This device is registered. Push delivery becomes active after server-side Firebase credentials are configured."},201);
  }
  if(request.method==="DELETE"){
-  const raw=await request.text();if(raw.length>8192)return json({error:"Request too large."},413);
-  let body:Record<string,unknown>;try{body=JSON.parse(raw) as Record<string,unknown>}catch{return json({error:"Invalid JSON."},400)}
-  const token=typeof body.token==="string"?body.token.trim():"";
+  const parsed=await readPushRequestBody(request);
+  if(!parsed.ok)return json({error:parsed.status===413?"Request too large.":"Request body must be a JSON object."},parsed.status);
+  const token=typeof parsed.body.token==="string"?parsed.body.token.trim():"";
   if(!token||token.length>4096)return json({error:"Provide the registered device token."},400);
   const result=await env.MEDIA_DB.prepare(DELETE_INVALID_TOKEN_SQL).bind(token,session.ownerId).run();
   return json({unregistered:result.meta.changes>0});

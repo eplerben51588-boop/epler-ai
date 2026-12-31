@@ -89,6 +89,27 @@ describe("owner-safe device token registration",()=> {
     expect(batches).toHaveLength(0);
   });
 
+  it("rejects JSON primitives and arrays without attempting property access",async()=>{
+    const {db,batches}=registrationDb("owner-1");
+    const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
+    for(const body of ["null","[]","false","42",JSON.stringify("token")]){
+      const request=new Request("https://epler.example/api/market-alerts/push-token",{method:"POST",headers,body});
+      const response=await handlePushNotificationRoutes(request,{MEDIA_DB:db} as unknown as Env,new URL(request.url));
+      expect(response.status).toBe(400);
+    }
+    expect(batches).toHaveLength(0);
+  });
+
+  it("measures request limits in UTF-8 bytes for multibyte payloads",async()=>{
+    const {db,batches}=registrationDb("owner-1");
+    const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
+    const body=JSON.stringify({token:"x".repeat(20),note:"💠".repeat(2100)});
+    const request=new Request("https://epler.example/api/market-alerts/push-token",{method:"POST",headers,body});
+    const response=await handlePushNotificationRoutes(request,{MEDIA_DB:db} as unknown as Env,new URL(request.url));
+    expect(response.status).toBe(413);
+    expect(batches).toHaveLength(0);
+  });
+
   it("rejects malformed JSON, oversized bodies, and invalid tokens",async()=>{
     const {db,batches}=registrationDb("owner-1");
     const headers={origin:"https://epler.example",cookie:"__Host-epler_session="+"s".repeat(43),"content-type":"application/json"};
